@@ -3,21 +3,20 @@ const crypto = require("crypto");
 const { db, obtenirIdUtilisateur } = require("./utilsController");
 const sequelize = require("../config/database");
 const ActiviteTentative = require("../models/ActiviteTentative");
-const { Quiz, Module, Formation, Question, Reponse, TentativeQuiz, ReponseApprenant, Evaluation, 
+const { Quiz, Module, Formation, Question, Reponse, TentativeQuiz, ReponseApprenant, Evaluation,
   SuiviFormation, SuiviModule, Utilisateur, Certificat } = db;
+
 const TYPES_SORTIE = ["sortie_onglet", "sortie_fenetre", "page_quittee"];
 const SEUIL_VERIFICATION = 4;
 
 function obtenirQuestionsOptions() {
-  return { model: Question, as: "questions", attributes: ["numQuestion", "typeQuestion", "enonce", 
-    "points"], include: [{ model: Reponse, as: "reponses", attributes: ["numReponse", "libelle", "estCorrecte"] }] };
+  return { model: Question, as: "questions", attributes: ["numQuestion", "typeQuestion", "enonce", "points"], include: [{ model: Reponse, as: "reponses", attributes: ["numReponse", "libelle", "estCorrecte"] }] };
 }
 function quizPourApprenant(quiz) {
   if (!quiz) return null;
   const donnees = quiz.toJSON ? quiz.toJSON() : JSON.parse(JSON.stringify(quiz));
   if (Array.isArray(donnees.questions)) {
-    donnees.questions = donnees.questions.map(question => ({ ...question, reponses: (question.reponses || 
-      []).map(reponse => { const { estCorrecte, esCorrect, ...reponsePublique } = reponse; return reponsePublique; }) }));
+    donnees.questions = donnees.questions.map(question => ({ ...question, reponses: (question.reponses || []).map(reponse => { const { estCorrecte, esCorrect, ...reponsePublique } = reponse; return reponsePublique; }) }));
   }
   return donnees;
 }
@@ -75,7 +74,7 @@ async function verifierAccesQuiz(quiz, idApprenant, transaction = null) {
   const numFormation = await obtenirFormationDuQuiz(quiz, transaction);
   if (!numFormation) return { autorise: false, message: "Ce quiz n'est pas associé à une formation." };
   const inscription = await SuiviFormation.findOne({ where: { idApprenant, numFormation }, transaction });
-  if (!inscription) return { autorise: false, message: "Vous devez vous inscrire à cette formation avant de passer ce quiz." };
+  if (!inscription) return res = { autorise: false, message: "Vous devez vous inscrire à cette formation avant de passer ce quiz." }, res;
   if (quiz.typeQuiz === "final") {
     const progression = await verifierFormationModulesTermines(idApprenant, numFormation, transaction);
     if (!progression.autorise) return { autorise: false, message: "Vous devez terminer tous les modules de cette formation avant de passer le quiz final.", progression };
@@ -123,9 +122,9 @@ async function creerDemandeCertificatSiAdmissible(idApprenant, numFormation, idF
   const existant = await Certificat.findOne({ where: { idApprenant, numFormation }, transaction, lock: transaction.LOCK.UPDATE });
   if (existant) {
     const statut = String(existant.statutCertificat || "").toLowerCase();
-    if (statut === "annulee" || statut === "refuse" || statut === "refusé") {
-      await existant.update({ statutCertificat: "en_attente", dateObtention: new Date(), idFormateur }, { transaction });
-    }
+    // FIX: ne pas remettre en_attente si déjà refusé/annulé par le formateur.
+    // On garde annulee = refusé définitif jusqu'à nouvelle demande explicite.
+    // Si tu veux autoriser une 2e chance, l'apprenant doit refaire une demande, pas auto.
     return existant;
   }
   const modules = await Module.findAll({ where: { numFormation }, attributes: ["codeModule"], transaction });
@@ -173,6 +172,7 @@ async function verifierLimiteTentatives(idApprenant, quiz) {
   const historique = await obtenirHistoriqueTentatives(idApprenant, quiz.codeQuiz);
   return { autorise: true, dejaReussi: false, limiteAtteinte: false, tentativesEffectuees: historique.length, nombreTentativesMax: 999999, tentativesIllimitees: true, tentativesRestantes: null };
 }
+
 exports.obtenirTentatives = async (req, res) => {
   try {
     const idApprenant = obtenirIdApprenant(req);
@@ -220,7 +220,7 @@ exports.commencerTentative = async (req, res) => {
     }
     if (!tentative) { const limite = await verifierLimiteTentatives(idApprenant, quiz); if (!limite.autorise) return res.status(403).json({ message: limite.message, dejaReussi: limite.dejaReussi, limiteAtteinte: limite.limiteAtteinte, tentativesEffectuees: limite.tentativesEffectuees, nombreTentativesMax: limite.nombreTentativesMax }); }
     const reprise = Boolean(tentative);
-    if (!tentative) tentative = await TentativeQuiz.create({ idApprenant, codeQuiz, dateTentative: new Date(), score: 0, statut: "en_cours", statutSurveillance: "normal", nbSortiesEcran: 0, estEnLigne: true });
+    if (!tentative) tentative = await TentativeQuiz.create({ idApprenant, codeQuiz, dateTentative: new Date(), score: 0, statut: "en_cours", statutSurveillance: "normal", nbSortiesEcran: 0, estEnLigne: true, derniereActivite: new Date() });
     const expiration = obtenirDateExpiration(tentative, quiz);
     const reponsesSauvegardees = await ReponseApprenant.findAll({ where: { idTentative: tentative.idTentative } });
     const limite = await verifierLimiteTentatives(idApprenant, quiz);
@@ -282,6 +282,7 @@ exports.soumettreTentative = async (req, res) => {
     return res.json(construireReponseResultat({ tentative, quiz, resultat, certificat: resultat.certificat, message: "Quiz soumis avec succès." }));
   } catch (error) { if (transaction && !transaction.finished) await transaction.rollback(); console.error("Erreur soumettreTentative :", error); return res.status(400).json({ message: error.message || "Impossible de soumettre le quiz." }); }
 };
+
 exports.obtenirTentativesFormateur = async (req, res) => {
   try {
     const idFormateur = obtenirIdApprenant(req);
@@ -323,14 +324,32 @@ exports.obtenirTentativesFormateur = async (req, res) => {
       const evenements = activitesParTentative.get(Number(tentative.idTentative)) || [];
       const sorties = evenements.filter(e => TYPES_SORTIE.includes(e.type));
       const derniere = evenements[evenements.length - 1] || null;
+      // FIX surveillance: temps hors écran = somme des durées des retours
       const tempsHorsEcran = evenements.filter(e => e.type === "retour").reduce((total, e) => total + Number(e.dureeSecondes || 0), 0);
       const evaluation = mapEvaluations.get(Number(tentative.idTentative));
       const certificat = numFormation ? mapCertificats.get(`${Number(tentative.idApprenant)}-${numFormation}`) || null : null;
-      return { ...donnees, statutSurveillance: tentative.statutSurveillance || "normal", quiz: quiz ? { codeQuiz: quiz.codeQuiz, nomQuiz: quiz.nomQuiz, typeQuiz: quiz.typeQuiz, seuilReussite: quiz.seuilReussite, duree: quiz.duree, codeModule: quiz.codeModule, numFormation: quiz.numFormation, nombreTentativesMax: quiz.nombreTentativesMax, tentativesIllimitees: quiz.tentativesIllimitees, nbQuestions } : null, evaluation: evaluation || null, apprenant: mapApprenants.get(Number(tentative.idApprenant)) || null, formation: formation ? { numFormation: formation.numFormation, titre: formation.titre } : null, moduleInfo: module ? { codeModule: module.codeModule, titreModule: module.titreModule } : null, certificat: certificat ? certificat.toJSON() : null, idCertificat: certificat ? certificat.idCertificat : null, statutCertificat: certificat ? certificat.statutCertificat : "en_attente", nbQuestions, nbReponses, progression, nbSorties: sorties.length, tempsHorsEcran, horsEcran: !termine && Boolean(derniere) && derniere.type !== "retour", derniereActivite: derniere ? derniere.dateActivite : tentative.derniereActivite || null, activites: evenements.slice(-30).reverse().map(e => ({ idActivite: e.idActivite, type: e.type, dateActivite: e.dateActivite, dureeSecondes: e.dureeSecondes })) };
+      return { ...donnees,
+        nbSorties: sorties.length, // FIX: le front lit nbSorties, pas nbSortiesEcran
+        nbSortiesEcran: sorties.length,
+        statutSurveillance: tentative.statutSurveillance || "normal",
+        quiz: quiz ? { codeQuiz: quiz.codeQuiz, nomQuiz: quiz.nomQuiz, typeQuiz: quiz.typeQuiz, seuilReussite: quiz.seuilReussite, duree: quiz.duree, codeModule: quiz.codeModule, numFormation: quiz.numFormation, nombreTentativesMax: quiz.nombreTentativesMax, tentativesIllimitees: quiz.tentativesIllimitees, nbQuestions } : null,
+        evaluation: evaluation || null,
+        apprenant: mapApprenants.get(Number(tentative.idApprenant)) || null,
+        formation: formation ? { numFormation: formation.numFormation, titre: formation.titre } : null,
+        moduleInfo: module ? { codeModule: module.codeModule, titreModule: module.titreModule } : null,
+        certificat: certificat ? certificat.toJSON() : null,
+        idCertificat: certificat ? certificat.idCertificat : null,
+        statutCertificat: certificat ? certificat.statutCertificat : "en_attente",
+        nbQuestions, nbReponses, progression, tempsHorsEcran,
+        horsEcran: !termine && Boolean(derniere) && derniere.type !== "retour",
+        derniereActivite: derniere ? derniere.dateActivite : tentative.derniereActivite || null,
+        activites: evenements.slice(-30).map(e => ({ idActivite: e.idActivite, type: e.type, dateActivite: e.dateActivite, dureeSecondes: e.dureeSecondes }))
+      };
     });
     return res.json({ tentatives: resultat });
-  } catch (error) { console.error("Erreur obtenirTentativesFormateur :", error); return res.status(500).json({ message: "Impossible de récupérer les résultats des apprenants.", erreur: error.message, detail: error.original?.message || null, sql: error.sql || null }); }
+  } catch (error) { console.error("Erreur obtenirTentativesFormateur :", error); return res.status(500).json({ message: "Impossible de récupérer les résultats des apprenants.", erreur: error.message }); }
 };
+
 exports.validerCertificatTentative = async (req, res) => {
   let transaction;
   try {
@@ -348,6 +367,7 @@ exports.validerCertificatTentative = async (req, res) => {
     if (evaluation?.resultat !== "reussi") { await transaction.rollback(); transaction = null; return res.status(400).json({ message: "L'apprenant n'a pas encore réussi cette évaluation." }); }
     const numFormation = await obtenirFormationDuQuiz(quiz, transaction);
     if (!numFormation) { await transaction.rollback(); transaction = null; return res.status(400).json({ message: "Formation introuvable pour cette tentative." }); }
+    // FIX: statut officiel = validee / annulee (comme certificatController). Le front doit lire annulee = refusé.
     const nouveauStatut = decision === "valider" ? "validee" : "annulee";
     let certificat = await Certificat.findOne({ where: { idApprenant: tentative.idApprenant, numFormation }, transaction, lock: transaction.LOCK.UPDATE });
     if (certificat) {
@@ -358,6 +378,7 @@ exports.validerCertificatTentative = async (req, res) => {
     return res.status(200).json({ message: nouveauStatut === "validee" ? "Certificat validé avec succès. L'apprenant peut maintenant le télécharger." : "Certificat refusé.", certificat });
   } catch (error) { if (transaction && !transaction.finished) await transaction.rollback(); console.error("Erreur validerCertificatTentative :", error); return res.status(500).json({ message: "Impossible de traiter le certificat.", erreur: error.message }); }
 };
+
 exports.modifierStatutSurveillance = async (req, res) => {
   let transaction;
   try {
@@ -383,15 +404,26 @@ exports.modifierStatutSurveillance = async (req, res) => {
     return res.status(200).json({ message: statutSurveillance === "validee" ? "Tentative validée par le formateur." : "Tentative invalidée par le formateur.", tentative, statutSurveillance, certificat });
   } catch (error) { if (transaction && !transaction.finished) await transaction.rollback(); console.error("Erreur modifierStatutSurveillance :", error); return res.status(500).json({ message: "Impossible de modifier le statut de surveillance.", erreur: error.message }); }
 };
+
+// FIX SURVEILLANCE EN DIRECT: chaque sortie / retour / page_quittee est enregistré et met à jour la tentative
 exports.enregistrerActivite = async (req, res) => {
   try {
     const idApprenant = obtenirIdApprenant(req); const idTentative = Number(req.params.id); const type = String(req.body?.type || "");
     if (!idApprenant || !Number.isInteger(idTentative) || idTentative < 1) return res.status(400).json({ message: "Identifiant invalide." });
     const tentative = await TentativeQuiz.findOne({ where: { idTentative, idApprenant } });
     if (!tentative) return res.status(404).json({ message: "Tentative introuvable." });
+    if (tentative.statut !== "en_cours") return res.json({ message: "Tentative déjà terminée, activité ignorée." });
     const estSortie = TYPES_SORTIE.includes(type);
-    try { await ActiviteTentative.create({ idTentative, type, dateActivite: new Date(), dureeSecondes: Number(req.body?.dureeSecondes || 0) }); } catch (e) {}
-    await tentative.update({ derniereActivite: new Date(), estEnLigne: type === "retour" ? true : tentative.estEnLigne, nbSortiesEcran: estSortie ? (tentative.nbSortiesEcran || 0) + 1 : tentative.nbSortiesEcran, derniereSortie: estSortie ? new Date() : tentative.derniereSortie, statutSurveillance: estSortie && (tentative.statutSurveillance === "normal") ? "a_verifier" : tentative.statutSurveillance });
+    try { await ActiviteTentative.create({ idTentative, type, dateActivite: new Date(), dureeSecondes: Number(req.body?.dureeSecondes || 0) }); } catch (e) { console.error("Erreur save activité:", e.message); }
+    // FIX: on garde derniereActivite à jour + on marque a_verifier dès la 1ère sortie, et horsEcran
+    await tentative.update({
+      derniereActivite: new Date(),
+      estEnLigne: type === "retour" ? true : tentative.estEnLigne,
+      nbSortiesEcran: estSortie ? (tentative.nbSortiesEcran || 0) + 1 : tentative.nbSortiesEcran,
+      derniereSortie: estSortie ? new Date() : tentative.derniereSortie,
+      statutSurveillance: estSortie && (tentative.statutSurveillance === "normal") ? "a_verifier" : tentative.statutSurveillance,
+      horsEcran: type === "retour" ? false : estSortie ? true : tentative.horsEcran,
+    });
     return res.json({ message: "Activite enregistree." });
   } catch (error) { console.error("Erreur enregistrerActivite :", error); return res.json({ message: "Activite ignoree." }); }
 };
