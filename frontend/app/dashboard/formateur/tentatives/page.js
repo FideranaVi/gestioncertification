@@ -99,6 +99,14 @@ function classeStatut(s) {
   return styles.en_cours;
 }
 
+// --- NOUVEAU : aide pour format YYYY-MM-DD pour input type="date" ---
+function toInputDate(d) {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
 export default function TentativesFormateurPage() {
   const router = useRouter();
   const [tentatives, setTentatives] = useState([]);
@@ -112,6 +120,10 @@ export default function TentativesFormateurPage() {
   const [maintenant, setMaintenant] = useState(() => Date.now());
   const [validationsEnCours, setValidationsEnCours] = useState({});
   const [messagesValidation, setMessagesValidation] = useState({});
+  // --- NOUVEAU : filtre date ---
+  const [periode, setPeriode] = useState("toutes");
+  const [dateDebut, setDateDebut] = useState("");
+  const [dateFin, setDateFin] = useState("");
   const requeteEnCours = useRef(false);
   const pageActive = useRef(true);
 
@@ -146,6 +158,22 @@ export default function TentativesFormateurPage() {
     return () => { pageActive.current = false; clearInterval(poll); clearInterval(horloge); };
   }, [chargerTentatives]);
 
+  // --- NOUVEAU : quand on choisit un raccourci, on remplit les 2 dates ---
+  const changerPeriode = (valeur) => {
+    setPeriode(valeur);
+    const now = new Date();
+    if (valeur === "toutes") { setDateDebut(""); setDateFin(""); return; }
+    if (valeur === "aujourd_hui") { const j = toInputDate(now); setDateDebut(j); setDateFin(j); return; }
+    if (valeur === "7_jours") { const fin = new Date(now); const debut = new Date(now); debut.setDate(debut.getDate() - 6); setDateDebut(toInputDate(debut)); setDateFin(toInputDate(fin)); return; }
+    if (valeur === "30_jours") { const fin = new Date(now); const debut = new Date(now); debut.setDate(debut.getDate() - 29); setDateDebut(toInputDate(debut)); setDateFin(toInputDate(fin)); return; }
+    if (valeur === "ce_mois") { const debut = new Date(now.getFullYear(), now.getMonth(), 1); setDateDebut(toInputDate(debut)); setDateFin(toInputDate(now)); return; }
+    // personnalise : on garde les dates déjà choisies
+  };
+
+  const reinitialiserFiltresDate = () => {
+    setPeriode("toutes"); setDateDebut(""); setDateFin("");
+  };
+
   const formations = useMemo(() => {
     const map = new Map();
     tentatives.forEach((t) => { if (t.formation?.numFormation) map.set(Number(t.formation.numFormation), t.formation.titre || "Formation sans titre"); });
@@ -167,17 +195,27 @@ export default function TentativesFormateurPage() {
 
   const filtrees = useMemo(() => {
     const terme = recherche.trim().toLowerCase();
+    // --- NOUVEAU : bornes de dates ---
+    const debutMs = dateDebut ? new Date(dateDebut + "T00:00:00").getTime() : null;
+    const finMs = dateFin ? new Date(dateFin + "T23:59:59").getTime() : null;
     return tentatives.filter((t) => {
       if (filtre !== "toutes") {
         if (filtre === "avec_sorties") { if (Number(t.nbSorties || 0) <= 0) return false; }
         else if (statutTentative(t, maintenant) !== filtre) return false;
       }
       if (formationSelectionnee !== "toutes" && Number(t.formation?.numFormation) !== Number(formationSelectionnee)) return false;
+      // --- NOUVEAU : filtre entre deux dates sur dateTentative ---
+      if (debutMs !== null || finMs !== null) {
+        const d = new Date(t.dateTentative || 0).getTime();
+        if (Number.isNaN(d)) return false;
+        if (debutMs !== null && d < debutMs) return false;
+        if (finMs !== null && d > finMs) return false;
+      }
       if (!terme) return true;
       const textes = [nomApprenant(t), t.apprenant?.email, t.quiz?.nomQuiz, t.formation?.titre, t.statut];
       return textes.some((x) => String(x || "").toLowerCase().includes(terme));
     });
-  }, [tentatives, recherche, filtre, formationSelectionnee, maintenant]);
+  }, [tentatives, recherche, filtre, formationSelectionnee, maintenant, dateDebut, dateFin]);
 
   const validerCertificat = async (tentative, decision) => {
     const id = tentative.idTentative;
@@ -263,6 +301,32 @@ export default function TentativesFormateurPage() {
             {formations.map((f) => <option key={f.id} value={f.id}>{f.titre}</option>)}
           </select>
         </div>
+        {/* --- NOUVEAU : filtre période --- */}
+        <div className={styles.filtreFormation}>
+          <label htmlFor="periode">Période</label>
+          <select id="periode" value={periode} onChange={(e) => changerPeriode(e.target.value)}>
+            <option value="toutes">Toutes les dates</option>
+            <option value="aujourd_hui">Aujourd&apos;hui</option>
+            <option value="7_jours">7 derniers jours</option>
+            <option value="30_jours">30 derniers jours</option>
+            <option value="ce_mois">Ce mois</option>
+            <option value="personnalise">Personnalisée</option>
+          </select>
+        </div>
+        <div className={styles.filtreFormation}>
+          <label htmlFor="dateDebut">Date début</label>
+          <input id="dateDebut" type="date" value={dateDebut} onChange={(e) => { setDateDebut(e.target.value); setPeriode("personnalise"); }} max={dateFin || undefined} />
+        </div>
+        <div className={styles.filtreFormation}>
+          <label htmlFor="dateFin">Date fin</label>
+          <input id="dateFin" type="date" value={dateFin} onChange={(e) => { setDateFin(e.target.value); setPeriode("personnalise"); }} min={dateDebut || undefined} />
+        </div>
+        {(dateDebut || dateFin) && (
+          <div className={styles.filtreFormation} style={{ justifyContent: "flex-end" }}>
+            <label>&nbsp;</label>
+            <button type="button" className={styles.boutonActualiser} onClick={reinitialiserFiltresDate}>Effacer les dates</button>
+          </div>
+        )}
       </section>
 
       <nav className={styles.filtresStatut}>
