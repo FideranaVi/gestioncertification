@@ -13,13 +13,11 @@ function obtenirToken() {
   if (typeof window === "undefined") return "";
   return sessionStorage.getItem("token") || localStorage.getItem("token") || "";
 }
-
 function dateLisible(date) {
   if (!date) return "Non disponible";
   const v = new Date(date);
   return Number.isNaN(v.getTime()) ? "Non disponible" : v.toLocaleString("fr-FR");
 }
-
 function dureeLisible(sec) {
   const total = Math.max(0, Number(sec || 0));
   const m = Math.floor(total / 60);
@@ -27,7 +25,6 @@ function dureeLisible(sec) {
   if (m > 0) return `${m} min ${s} s`;
   return `${s} s`;
 }
-
 function nomApprenant(t) {
   const a = t.apprenant;
   if (!a) return `Apprenant #${t.idApprenant || "?"}`;
@@ -36,53 +33,39 @@ function nomApprenant(t) {
   if (prenom) prenom = prenom.charAt(0).toUpperCase() + prenom.slice(1).toLowerCase();
   return [nom, prenom].filter(Boolean).join(" ") || `Apprenant #${t.idApprenant}`;
 }
-
 function obtenirScore(t) {
   if (t.evaluation?.score != null) return Number(t.evaluation.score);
   if (t.score != null) return Number(t.score);
   return null;
 }
-
 function typeActiviteTexte(type) {
-  const map = {
-    sortie_onglet: "Sortie de l'onglet",
-    sortie_fenetre: "Sortie de la fenêtre",
-    page_quittee: "Page quittée",
-    retour: "Retour sur la page",
-  };
+  const map = { sortie_onglet: "Sortie de l'onglet", sortie_fenetre: "Sortie de la fenêtre", page_quittee: "Page quittée", retour: "Retour sur la page" };
   return map[type] || type || "Activité";
 }
-
 function derniereActiviteMs(t) {
   const d = new Date(t.derniereActivite || t.dateTentative || 0).getTime();
   return Number.isNaN(d) ? 0 : d;
 }
-
 function estSortie(type) {
   return ["sortie_onglet", "sortie_fenetre", "page_quittee", "sortie", "hors_ecran", "hidden", "blur"].includes(String(type || "").toLowerCase());
 }
-
 function derniereActiviteJournal(t) {
   const acts = Array.isArray(t.activites) ? t.activites : [];
   if (!acts.length) return null;
   return acts[acts.length - 1];
 }
-
 function statutTentative(t, maintenant) {
   const base = String(t.statut || "").toLowerCase();
   if (base === "terminee" || base === "terminée") return "terminee";
   if (base === "abandonnee" || base === "abandonnée") return "abandonnee";
   if (base !== "en_cours") return "hors_ligne";
-
   const age = maintenant - derniereActiviteMs(t);
   const derniere = derniereActiviteJournal(t);
-
   if (derniere && estSortie(derniere.type)) return "hors_ecran";
   if (t.horsEcran === true) return "hors_ecran";
   if (age > DELAI_HORS_LIGNE_MS) return "hors_ligne";
   return "en_cours";
 }
-
 function statutTexte(s) {
   if (s === "terminee") return "Terminée";
   if (s === "hors_ecran") return "Hors écran";
@@ -90,7 +73,6 @@ function statutTexte(s) {
   if (s === "abandonnee") return "Abandonnée";
   return "En cours";
 }
-
 function classeStatut(s) {
   if (s === "terminee") return styles.terminee;
   if (s === "hors_ecran") return styles.hors_ecran;
@@ -98,12 +80,8 @@ function classeStatut(s) {
   if (s === "abandonnee") return styles.abandonnee;
   return styles.en_cours;
 }
-
-// --- NOUVEAU : aide pour format YYYY-MM-DD pour input type="date" ---
 function toInputDate(d) {
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
+  const y = d.getFullYear(); const m = String(d.getMonth() + 1).padStart(2, "0"); const day = String(d.getDate()).padStart(2, "0");
   return `${y}-${m}-${day}`;
 }
 
@@ -120,7 +98,6 @@ export default function TentativesFormateurPage() {
   const [maintenant, setMaintenant] = useState(() => Date.now());
   const [validationsEnCours, setValidationsEnCours] = useState({});
   const [messagesValidation, setMessagesValidation] = useState({});
-  // --- NOUVEAU : filtre date ---
   const [periode, setPeriode] = useState("toutes");
   const [dateDebut, setDateDebut] = useState("");
   const [dateFin, setDateFin] = useState("");
@@ -158,7 +135,6 @@ export default function TentativesFormateurPage() {
     return () => { pageActive.current = false; clearInterval(poll); clearInterval(horloge); };
   }, [chargerTentatives]);
 
-  // --- NOUVEAU : quand on choisit un raccourci, on remplit les 2 dates ---
   const changerPeriode = (valeur) => {
     setPeriode(valeur);
     const now = new Date();
@@ -167,12 +143,8 @@ export default function TentativesFormateurPage() {
     if (valeur === "7_jours") { const fin = new Date(now); const debut = new Date(now); debut.setDate(debut.getDate() - 6); setDateDebut(toInputDate(debut)); setDateFin(toInputDate(fin)); return; }
     if (valeur === "30_jours") { const fin = new Date(now); const debut = new Date(now); debut.setDate(debut.getDate() - 29); setDateDebut(toInputDate(debut)); setDateFin(toInputDate(fin)); return; }
     if (valeur === "ce_mois") { const debut = new Date(now.getFullYear(), now.getMonth(), 1); setDateDebut(toInputDate(debut)); setDateFin(toInputDate(now)); return; }
-    // personnalise : on garde les dates déjà choisies
   };
-
-  const reinitialiserFiltresDate = () => {
-    setPeriode("toutes"); setDateDebut(""); setDateFin("");
-  };
+  const reinitialiserFiltresDate = () => { setPeriode("toutes"); setDateDebut(""); setDateFin(""); };
 
   const formations = useMemo(() => {
     const map = new Map();
@@ -182,29 +154,19 @@ export default function TentativesFormateurPage() {
 
   const stats = useMemo(() => {
     const compte = (s) => tentatives.filter((t) => statutTentative(t, maintenant) === s).length;
-    return {
-      total: tentatives.length,
-      enCours: compte("en_cours"),
-      horsEcran: compte("hors_ecran"),
-      horsLigne: compte("hors_ligne"),
-      terminees: compte("terminee"),
-      abandonnees: compte("abandonnee"),
-      sorties: tentatives.reduce((a, t) => a + Number(t.nbSorties || 0), 0),
-    };
+    return { total: tentatives.length, enCours: compte("en_cours"), horsEcran: compte("hors_ecran"), horsLigne: compte("hors_ligne"), terminees: compte("terminee"), abandonnees: compte("abandonnee"), sorties: tentatives.reduce((a, t) => a + Number(t.nbSorties || t.nbSortiesEcran || 0), 0) };
   }, [tentatives, maintenant]);
 
   const filtrees = useMemo(() => {
     const terme = recherche.trim().toLowerCase();
-    // --- NOUVEAU : bornes de dates ---
     const debutMs = dateDebut ? new Date(dateDebut + "T00:00:00").getTime() : null;
     const finMs = dateFin ? new Date(dateFin + "T23:59:59").getTime() : null;
     return tentatives.filter((t) => {
       if (filtre !== "toutes") {
-        if (filtre === "avec_sorties") { if (Number(t.nbSorties || 0) <= 0) return false; }
+        if (filtre === "avec_sorties") { if (Number(t.nbSorties || t.nbSortiesEcran || 0) <= 0) return false; }
         else if (statutTentative(t, maintenant) !== filtre) return false;
       }
       if (formationSelectionnee !== "toutes" && Number(t.formation?.numFormation) !== Number(formationSelectionnee)) return false;
-      // --- NOUVEAU : filtre entre deux dates sur dateTentative ---
       if (debutMs !== null || finMs !== null) {
         const d = new Date(t.dateTentative || 0).getTime();
         if (Number.isNaN(d)) return false;
@@ -226,14 +188,13 @@ export default function TentativesFormateurPage() {
     setValidationsEnCours((p) => ({ ...p, [id]: true }));
     setMessagesValidation((p) => ({ ...p, [id]: "" }));
     try {
-      const res = await fetch(`${API}/${id}/certificat`, {
-        method: "PATCH",
-        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", Accept: "application/json" },
-        body: JSON.stringify({ decision }),
-      });
+      const res = await fetch(`${API}/${id}/certificat`, { method: "PATCH", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify({ decision }) });
       const data = await res.json().catch(() => ({}));
       if (res.status === 401 || res.status === 403) { router.push("/connexion"); return; }
       if (!res.ok) throw new Error(data.message || "Impossible de traiter le certificat.");
+      // FIX: mise à jour optimiste locale pour que Refusé reste Refusé même avant le refresh
+      const nouveauStatut = decision === "valider" ? "validee" : "annulee";
+      setTentatives((prev) => prev.map((t) => t.idTentative === id ? { ...t, certificat: { ...(t.certificat || {}), statutCertificat: nouveauStatut }, statutCertificat: nouveauStatut } : t));
       await chargerTentatives(true);
       setMessagesValidation((p) => ({ ...p, [id]: data.message || (decision === "valider" ? "Certificat validé." : "Certificat refusé.") }));
     } catch (e) {
@@ -248,36 +209,21 @@ export default function TentativesFormateurPage() {
   const recharger = () => { setChargement(true); chargerTentatives(true); };
 
   if (chargement && tentatives.length === 0) {
-    return (
-      <div className={styles.page}>
-        <div className={styles.chargement}>
-          <div className={styles.spinner}></div>
-          <p>Chargement des tentatives...</p>
-        </div>
-      </div>
-    );
+    return (<div className={styles.page}><div className={styles.chargement}><div className={styles.spinner}></div><p>Chargement des tentatives...</p></div></div>);
   }
 
   return (
     <div className={styles.page}>
-      <header className={styles.header}>
-        <div className={styles.headerContent}>
+      <div className={styles.topBar}>
+        <div className={styles.topBarInner}>
           <Link href="/dashboard/formateur" className={styles.retour}>← Dashboard</Link>
-          <span className={styles.eyebrow}>ESPACE FORMATEUR</span>
-          <h1>Suivi des tentatives</h1>
-          <p className={styles.sousTitre}>Qui fait le quiz en ce moment, qui est hors écran, qui a changé d&apos;onglet.</p>
+          <div className={styles.topBarTitre}><span className={styles.eyebrow}>ESPACE FORMATEUR</span><h1>Suivi des tentatives</h1></div>
+          <button type="button" className={styles.boutonActualiser} onClick={recharger} disabled={chargement}>↻ {chargement ? "..." : "Actualiser"}</button>
         </div>
-        <button type="button" className={styles.boutonActualiser} onClick={recharger} disabled={chargement}>
-          ↻ {chargement ? "Actualisation..." : "Actualiser"}
-        </button>
-      </header>
+        <p className={styles.sousTitre}>Qui fait le quiz en ce moment, qui est hors écran, qui a changé d&apos;onglet.</p>
+      </div>
 
-      {erreur && (
-        <div className={styles.erreur}>
-          <strong>Erreur :</strong> {erreur}
-          <button type="button" onClick={recharger}>Réessayer</button>
-        </div>
-      )}
+      {erreur && (<div className={styles.erreur}><strong>Erreur :</strong> {erreur}<button type="button" onClick={recharger}>Réessayer</button></div>)}
 
       <div className={styles.statistiques}>
         <div className={styles.statCard}><span className={styles.statLabel}>Total</span><strong>{stats.total}</strong></div>
@@ -290,43 +236,12 @@ export default function TentativesFormateurPage() {
       </div>
 
       <section className={styles.filtres}>
-        <div className={styles.filtreRecherche}>
-          <label htmlFor="recherche">Rechercher</label>
-          <input id="recherche" type="search" value={recherche} onChange={(e) => setRecherche(e.target.value)} placeholder="Apprenant, quiz, formation..." />
-        </div>
-        <div className={styles.filtreFormation}>
-          <label htmlFor="formation">Formation</label>
-          <select id="formation" value={formationSelectionnee} onChange={(e) => setFormationSelectionnee(e.target.value)}>
-            <option value="toutes">Toutes les formations</option>
-            {formations.map((f) => <option key={f.id} value={f.id}>{f.titre}</option>)}
-          </select>
-        </div>
-        {/* --- NOUVEAU : filtre période --- */}
-        <div className={styles.filtreFormation}>
-          <label htmlFor="periode">Période</label>
-          <select id="periode" value={periode} onChange={(e) => changerPeriode(e.target.value)}>
-            <option value="toutes">Toutes les dates</option>
-            <option value="aujourd_hui">Aujourd&apos;hui</option>
-            <option value="7_jours">7 derniers jours</option>
-            <option value="30_jours">30 derniers jours</option>
-            <option value="ce_mois">Ce mois</option>
-            <option value="personnalise">Personnalisée</option>
-          </select>
-        </div>
-        <div className={styles.filtreFormation}>
-          <label htmlFor="dateDebut">Date début</label>
-          <input id="dateDebut" type="date" value={dateDebut} onChange={(e) => { setDateDebut(e.target.value); setPeriode("personnalise"); }} max={dateFin || undefined} />
-        </div>
-        <div className={styles.filtreFormation}>
-          <label htmlFor="dateFin">Date fin</label>
-          <input id="dateFin" type="date" value={dateFin} onChange={(e) => { setDateFin(e.target.value); setPeriode("personnalise"); }} min={dateDebut || undefined} />
-        </div>
-        {(dateDebut || dateFin) && (
-          <div className={styles.filtreFormation} style={{ justifyContent: "flex-end" }}>
-            <label>&nbsp;</label>
-            <button type="button" className={styles.boutonActualiser} onClick={reinitialiserFiltresDate}>Effacer les dates</button>
-          </div>
-        )}
+        <div className={styles.filtreRecherche}><label htmlFor="recherche">Rechercher</label><input id="recherche" type="search" value={recherche} onChange={(e) => setRecherche(e.target.value)} placeholder="Apprenant, quiz, formation..." /></div>
+        <div className={styles.filtreFormation}><label htmlFor="formation">Formation</label><select id="formation" value={formationSelectionnee} onChange={(e) => setFormationSelectionnee(e.target.value)}><option value="toutes">Toutes les formations</option>{formations.map((f) => <option key={f.id} value={f.id}>{f.titre}</option>)}</select></div>
+        <div className={styles.filtreFormation}><label htmlFor="periode">Période</label><select id="periode" value={periode} onChange={(e) => changerPeriode(e.target.value)}><option value="toutes">Toutes les dates</option><option value="aujourd_hui">Aujourd&apos;hui</option><option value="7_jours">7 derniers jours</option><option value="30_jours">30 derniers jours</option><option value="ce_mois">Ce mois</option><option value="personnalise">Personnalisée</option></select></div>
+        <div className={styles.filtreFormation}><label htmlFor="dateDebut">Date début</label><input id="dateDebut" type="date" value={dateDebut} onChange={(e) => { setDateDebut(e.target.value); setPeriode("personnalise"); }} max={dateFin || undefined} /></div>
+        <div className={styles.filtreFormation}><label htmlFor="dateFin">Date fin</label><input id="dateFin" type="date" value={dateFin} onChange={(e) => { setDateFin(e.target.value); setPeriode("personnalise"); }} min={dateDebut || undefined} /></div>
+        {(dateDebut || dateFin) && (<div className={styles.filtreFormation} style={{ justifyContent: "flex-end" }}><label>&nbsp;</label><button type="button" className={styles.boutonActualiser} onClick={reinitialiserFiltresDate}>Effacer les dates</button></div>)}
       </section>
 
       <nav className={styles.filtresStatut}>
@@ -335,18 +250,11 @@ export default function TentativesFormateurPage() {
         ))}
       </nav>
 
-      <div className={styles.infoActualisation}>
-        <span className={styles.pointLive}></span>
-        Actualisation automatique toutes les 5 secondes
-        {actualisation && <span className={styles.dateActualisation}>Dernière mise à jour : {dateLisible(actualisation)}</span>}
-      </div>
+      <div className={styles.infoActualisation}><span className={styles.pointLive}></span>Actualisation automatique toutes les 5 secondes{actualisation && <span className={styles.dateActualisation}>Dernière mise à jour : {dateLisible(actualisation)}</span>}</div>
 
       <section className={styles.liste}>
         {filtrees.length === 0 ? (
-          <div className={styles.vide}>
-            <h3>Aucune tentative trouvée</h3>
-            <p>{filtre === "en_cours" ? "Personne ne fait le quiz en ce moment." : "Les tentatives des apprenants apparaîtront ici dès qu'ils commenceront un quiz."}</p>
-          </div>
+          <div className={styles.vide}><h3>Aucune tentative trouvée</h3><p>{filtre === "en_cours" ? "Personne ne fait le quiz en ce moment." : "Les tentatives des apprenants apparaîtront ici dès qu'ils commenceront un quiz."}</p></div>
         ) : filtrees.map((t) => {
           const id = t.idTentative;
           const statut = statutTentative(t, maintenant);
@@ -355,66 +263,40 @@ export default function TentativesFormateurPage() {
           const reussie = ["reussi", "réussi", "reussie", "réussie"].includes(resultat);
           const cert = t.certificat || {};
           const certStatut = String(cert.statutCertificat || cert.statut || t.statutCertificat || "").toLowerCase();
-          const certValide = ["valide", "validé", "validee", "validée"].includes(certStatut);
-          const certRefuse = ["refuse", "refusé", "refusee", "refusée"].includes(certStatut);
+          // FIX: annulee = refusé, sinon ça restait en attente
+          const certValide = ["valide", "validé", "validee", "validée", "valider"].includes(certStatut);
+          const certRefuse = ["refuse", "refusé", "refusee", "refusée", "refuser", "annulee", "annulée", "annule", "rejete", "rejeté", "rejetee"].includes(certStatut);
           const ouvert = Boolean(detailsOuverts[id]);
           const activites = Array.isArray(t.activites) ? t.activites : [];
           const nbQuestions = Number(t.nbQuestions || 0);
           const nbReponses = Number(t.nbReponses || 0);
           const progression = Math.max(0, Math.min(100, Number(t.progression || 0)));
-          const sorties = Number(t.nbSorties || 0);
+          const sorties = Number(t.nbSorties || t.nbSortiesEcran || 0);
           const tempsHorsEcran = Number(t.tempsHorsEcran || 0);
-
           return (
             <article className={styles.tentativeCard} key={id}>
               <div className={styles.cardHeader}>
-                <div className={styles.identite}>
-                  <div className={styles.avatar}>{nomApprenant(t).slice(0, 1).toUpperCase()}</div>
-                  <div>
-                    <h3>{nomApprenant(t)} {statut === "en_cours" && <span className={styles.dotEnLigne}>● En ligne</span>}</h3>
-                    <p>{t.apprenant?.email || `ID apprenant : ${t.idApprenant}`}</p>
-                  </div>
-                </div>
+                <div className={styles.identite}><div className={styles.avatar}>{nomApprenant(t).slice(0, 1).toUpperCase()}</div><div><h3>{nomApprenant(t)} {statut === "en_cours" && <span className={styles.dotEnLigne}>● En ligne</span>}</h3><p>{t.apprenant?.email || `ID apprenant : ${t.idApprenant}`}</p></div></div>
                 <span className={`${styles.statut} ${classeStatut(statut)}`}>{statutTexte(statut)}</span>
               </div>
-
-              {statut === "hors_ecran" && (
-                <div className={styles.alerteSorties}>
-                  <strong>⚠ Hors écran / Changement d&apos;onglet</strong>
-                  <span>Le dernier événement = sortie. Pas de retour. Sorties : {sorties} · Temps hors écran : {dureeLisible(tempsHorsEcran)}</span>
-                </div>
-              )}
-              {statut === "hors_ligne" && (
-                <div className={styles.alerteSorties}>
-                  <strong>Hors ligne</strong>
-                  <span>Plus de 30 secondes sans activité. Dernière activité : {dateLisible(t.derniereActivite)}</span>
-                </div>
-              )}
-
+              {statut === "hors_ecran" && (<div className={styles.alerteSorties}><strong>⚠ Hors écran / Changement d&apos;onglet</strong><span>Le dernier événement = sortie. Pas de retour. Sorties : {sorties} · Temps hors écran : {dureeLisible(tempsHorsEcran)}</span></div>)}
+              {statut === "hors_ligne" && (<div className={styles.alerteSorties}><strong>Hors ligne</strong><span>Plus de 30 secondes sans activité. Dernière activité : {dateLisible(t.derniereActivite)}</span></div>)}
               <div className={styles.infosQuiz}>
                 <div><span className={styles.label}>Quiz</span><strong>{t.quiz?.nomQuiz || "Quiz"}</strong></div>
                 <div><span className={styles.label}>Formation</span><strong>{t.formation?.titre || "Formation non identifiée"}</strong></div>
                 <div><span className={styles.label}>Module</span><strong>{t.moduleInfo?.titreModule || (t.quiz?.typeQuiz === "final" ? "Quiz final" : "Non précisé")}</strong></div>
                 <div><span className={styles.label}>Début</span><strong>{dateLisible(t.dateTentative)}</strong></div>
               </div>
-
-              <div className={styles.progressionSection}>
-                <div className={styles.progressionEntete}><span>Progression des réponses</span><strong>{nbReponses} / {nbQuestions}</strong></div>
-                <div className={styles.progressionBarre}><div className={styles.progressionValeur} style={{ width: `${progression}%` }}></div></div>
-                <span className={styles.progressionPourcentage}>{progression} %</span>
-              </div>
-
+              <div className={styles.progressionSection}><div className={styles.progressionEntete}><span>Progression des réponses</span><strong>{nbReponses} / {nbQuestions}</strong></div><div className={styles.progressionBarre}><div className={styles.progressionValeur} style={{ width: `${progression}%` }}></div></div><span className={styles.progressionPourcentage}>{progression} %</span></div>
               <div className={styles.resume}>
                 <div className={styles.resumeItem}><span>Sorties</span><strong>{sorties}</strong></div>
                 <div className={styles.resumeItem}><span>Temps hors écran</span><strong>{dureeLisible(tempsHorsEcran)}</strong></div>
                 <div className={styles.resumeItem}><span>Score</span><strong>{score !== null ? `${score} %` : "En attente"}</strong></div>
                 <div className={styles.resumeItem}><span>Résultat</span><strong>{reussie ? "Réussi" : resultat === "echoue" || resultat === "échoué" ? "Échoué" : "En attente"}</strong></div>
               </div>
-
               {statut === "terminee" && reussie && (
                 <div className={styles.validationCertificat}>
-                  <div className={styles.validationEntete}>
-                    <div><strong>Validation du certificat</strong><p>L&apos;apprenant a réussi.{score !== null ? ` Score : ${score} %.` : ""}</p></div>
+                  <div className={styles.validationEntete}><div><strong>Validation du certificat</strong><p>L&apos;apprenant a réussi.{score !== null ? ` Score : ${score} %.` : ""}</p></div>
                     {certValide && <span className={styles.certificatValide}>✓ Certificat validé</span>}
                     {certRefuse && <span className={styles.certificatRefuse}>Certificat refusé</span>}
                     {!certValide && !certRefuse && <span className={styles.certificatAttente}>En attente de validation</span>}
@@ -428,48 +310,31 @@ export default function TentativesFormateurPage() {
                   {messagesValidation[id] && <p className={styles.messageValidation}>{messagesValidation[id]}</p>}
                 </div>
               )}
-
-              {sorties > 0 && (
-                <div className={styles.alerteSorties}>
-                  <strong>{sorties} sortie(s) enregistrée(s)</strong>
-                  <span>Les changements d&apos;onglet ou de fenêtre figurent dans l&apos;historique.</span>
-                </div>
-              )}
-
+              {sorties > 0 && (<div className={styles.alerteSorties}><strong>{sorties} sortie(s) enregistrée(s)</strong><span>Les changements d&apos;onglet ou de fenêtre figurent dans l&apos;historique.</span></div>)}
               <button type="button" className={styles.boutonDetails} onClick={() => toggleDetails(id)} aria-expanded={ouvert}>{ouvert ? "Masquer les activités ▲" : "Voir les activités ▼"}</button>
-
               {ouvert && (
-                <div className={styles.details}>
-                  <h4>Historique des activités</h4>
-                  {activites.length === 0 ? (
-                    <p className={styles.aucuneActivite}>Aucune activité de surveillance enregistrée.</p>
-                  ) : (
-                    <div className={styles.timeline}>
-                      {activites.map((a, i) => (
-                        <div className={styles.activite} key={a.idActivite || i}>
-                          <div className={a.type === "retour" ? styles.pointRetour : styles.pointSortie}></div>
-                          <div className={styles.activiteContenu}>
-                            <strong>{typeActiviteTexte(a.type)}</strong>
-                            <span>{dateLisible(a.dateActivite)}</span>
-                            {a.dureeSecondes != null && <span>Durée : {dureeLisible(a.dureeSecondes)}</span>}
-                          </div>
-                        </div>
-                      ))}
-                    </div>
+                <div className={styles.details}><h4>Historique des activités</h4>
+                  {activites.length === 0 ? (<p className={styles.aucuneActivite}>Aucune activité de surveillance enregistrée.</p>) : (
+                    <div className={styles.timeline}>{activites.map((a, i) => (<div className={styles.activite} key={a.idActivite || i}><div className={a.type === "retour" ? styles.pointRetour : styles.pointSortie}></div><div className={styles.activiteContenu}><strong>{typeActiviteTexte(a.type)}</strong><span>{dateLisible(a.dateActivite)}</span>{a.dureeSecondes != null && <span>Durée : {dureeLisible(a.dureeSecondes)}</span>}</div></div>))}</div>
                   )}
-                  <div className={styles.detailsInformations}>
-                    <p><strong>ID tentative :</strong> {id}</p>
-                    <p><strong>ID quiz :</strong> {t.codeQuiz}</p>
-                    <p><strong>Dernière activité :</strong> {dateLisible(t.derniereActivite)}</p>
-                    <p><strong>Statut en base :</strong> {t.statut || "Non précisé"}</p>
-                    <p><strong>État interprété :</strong> {statutTexte(statut)}</p>
-                  </div>
+                  <div className={styles.detailsInformations}><p><strong>ID tentative :</strong> {id}</p><p><strong>ID quiz :</strong> {t.codeQuiz}</p><p><strong>Dernière activité :</strong> {dateLisible(t.derniereActivite)}</p><p><strong>Statut en base :</strong> {t.statut || "Non précisé"}</p><p><strong>État interprété :</strong> {statutTexte(statut)}</p><p><strong>Surveillance :</strong> {t.statutSurveillance || "normal"}</p></div>
                 </div>
               )}
             </article>
           );
         })}
       </section>
+
+      <nav className={styles.bottomBar}>
+        <Link href="/dashboard/formateur" className={styles.bottomLink}><span>🏠</span><small>Dashboard</small></Link>
+        <Link href="/dashboard/formateur/formations" className={styles.bottomLink}><span>📚</span><small>Formations</small></Link>
+        <Link href="/dashboard/formateur/modules" className={styles.bottomLink}><span>📦</span><small>Modules</small></Link>
+        <Link href="/dashboard/formateur/tentatives" className={`${styles.bottomLink} ${styles.bottomLinkActif}`}><span>👀</span><small>Tentatives</small></Link>
+        <Link href="/dashboard/formateur/quiz" className={styles.bottomLink}><span>📝</span><small>Quiz</small></Link>
+        <Link href="/dashboard/formateur/resultats" className={styles.bottomLink}><span>📊</span><small>Résultats</small></Link>
+        <Link href="/dashboard/formateur/certificat" className={styles.bottomLink}><span>🎓</span><small>Certificats</small></Link>
+        <Link href="/dashboard/formateur/profil" className={styles.bottomLink}><span>👤</span><small>Profil</small></Link>
+      </nav>
     </div>
   );
 }
