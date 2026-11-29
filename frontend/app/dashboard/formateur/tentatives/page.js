@@ -192,7 +192,6 @@ export default function TentativesFormateurPage() {
       const data = await res.json().catch(() => ({}));
       if (res.status === 401 || res.status === 403) { router.push("/connexion"); return; }
       if (!res.ok) throw new Error(data.message || "Impossible de traiter le certificat.");
-      // FIX: mise à jour optimiste locale pour que Refusé reste Refusé même avant le refresh
       const nouveauStatut = decision === "valider" ? "validee" : "annulee";
       setTentatives((prev) => prev.map((t) => t.idTentative === id ? { ...t, certificat: { ...(t.certificat || {}), statutCertificat: nouveauStatut }, statutCertificat: nouveauStatut } : t));
       await chargerTentatives(true);
@@ -218,7 +217,7 @@ export default function TentativesFormateurPage() {
         <div className={styles.topBarInner}>
           <Link href="/dashboard/formateur" className={styles.retour}>← Dashboard</Link>
           <div className={styles.topBarTitre}><span className={styles.eyebrow}>ESPACE FORMATEUR</span><h1>Suivi des tentatives</h1></div>
-          <button type="button" className={styles.boutonActualiser} onClick={recharger} disabled={chargement}>↻ {chargement ? "..." : "Actualiser"}</button>
+          <button type="button" className={styles.boutonActualiser} onClick={recharger} disabled={chargement}>Actualiser</button>
         </div>
         <p className={styles.sousTitre}>Qui fait le quiz en ce moment, qui est hors écran, qui a changé d&apos;onglet.</p>
       </div>
@@ -263,7 +262,6 @@ export default function TentativesFormateurPage() {
           const reussie = ["reussi", "réussi", "reussie", "réussie"].includes(resultat);
           const cert = t.certificat || {};
           const certStatut = String(cert.statutCertificat || cert.statut || t.statutCertificat || "").toLowerCase();
-          // FIX: annulee = refusé, sinon ça restait en attente
           const certValide = ["valide", "validé", "validee", "validée", "valider"].includes(certStatut);
           const certRefuse = ["refuse", "refusé", "refusee", "refusée", "refuser", "annulee", "annulée", "annule", "rejete", "rejeté", "rejetee"].includes(certStatut);
           const ouvert = Boolean(detailsOuverts[id]);
@@ -276,10 +274,10 @@ export default function TentativesFormateurPage() {
           return (
             <article className={styles.tentativeCard} key={id}>
               <div className={styles.cardHeader}>
-                <div className={styles.identite}><div className={styles.avatar}>{nomApprenant(t).slice(0, 1).toUpperCase()}</div><div><h3>{nomApprenant(t)} {statut === "en_cours" && <span className={styles.dotEnLigne}>● En ligne</span>}</h3><p>{t.apprenant?.email || `ID apprenant : ${t.idApprenant}`}</p></div></div>
+                <div className={styles.identite}><div className={styles.avatar}>{nomApprenant(t).slice(0, 1).toUpperCase()}</div><div><h3>{nomApprenant(t)} {statut === "en_cours" && <span className={styles.dotEnLigne}>En ligne</span>}</h3><p>{t.apprenant?.email || `ID apprenant : ${t.idApprenant}`}</p></div></div>
                 <span className={`${styles.statut} ${classeStatut(statut)}`}>{statutTexte(statut)}</span>
               </div>
-              {statut === "hors_ecran" && (<div className={styles.alerteSorties}><strong>⚠ Hors écran / Changement d&apos;onglet</strong><span>Le dernier événement = sortie. Pas de retour. Sorties : {sorties} · Temps hors écran : {dureeLisible(tempsHorsEcran)}</span></div>)}
+              {statut === "hors_ecran" && (<div className={styles.alerteSorties}><strong>Hors écran / Changement d&apos;onglet</strong><span>Le dernier événement = sortie. Pas de retour. Sorties : {sorties} · Temps hors écran : {dureeLisible(tempsHorsEcran)}</span></div>)}
               {statut === "hors_ligne" && (<div className={styles.alerteSorties}><strong>Hors ligne</strong><span>Plus de 30 secondes sans activité. Dernière activité : {dateLisible(t.derniereActivite)}</span></div>)}
               <div className={styles.infosQuiz}>
                 <div><span className={styles.label}>Quiz</span><strong>{t.quiz?.nomQuiz || "Quiz"}</strong></div>
@@ -297,13 +295,13 @@ export default function TentativesFormateurPage() {
               {statut === "terminee" && reussie && (
                 <div className={styles.validationCertificat}>
                   <div className={styles.validationEntete}><div><strong>Validation du certificat</strong><p>L&apos;apprenant a réussi.{score !== null ? ` Score : ${score} %.` : ""}</p></div>
-                    {certValide && <span className={styles.certificatValide}>✓ Certificat validé</span>}
+                    {certValide && <span className={styles.certificatValide}>Certificat validé</span>}
                     {certRefuse && <span className={styles.certificatRefuse}>Certificat refusé</span>}
                     {!certValide && !certRefuse && <span className={styles.certificatAttente}>En attente de validation</span>}
                   </div>
                   {!certValide && !certRefuse && (
                     <div className={styles.actionsCertificat}>
-                      <button type="button" className={styles.boutonValiderCertificat} onClick={() => validerCertificat(t, "valider")} disabled={Boolean(validationsEnCours[id])}>{validationsEnCours[id] ? "Traitement..." : "✓ Valider le certificat"}</button>
+                      <button type="button" className={styles.boutonValiderCertificat} onClick={() => validerCertificat(t, "valider")} disabled={Boolean(validationsEnCours[id])}>{validationsEnCours[id] ? "Traitement..." : "Valider le certificat"}</button>
                       <button type="button" className={styles.boutonRefuserCertificat} onClick={() => validerCertificat(t, "refuser")} disabled={Boolean(validationsEnCours[id])}>Refuser</button>
                     </div>
                   )}
@@ -311,7 +309,7 @@ export default function TentativesFormateurPage() {
                 </div>
               )}
               {sorties > 0 && (<div className={styles.alerteSorties}><strong>{sorties} sortie(s) enregistrée(s)</strong><span>Les changements d&apos;onglet ou de fenêtre figurent dans l&apos;historique.</span></div>)}
-              <button type="button" className={styles.boutonDetails} onClick={() => toggleDetails(id)} aria-expanded={ouvert}>{ouvert ? "Masquer les activités ▲" : "Voir les activités ▼"}</button>
+              <button type="button" className={styles.boutonDetails} onClick={() => toggleDetails(id)} aria-expanded={ouvert}>{ouvert ? "Masquer les activités" : "Voir les activités"}</button>
               {ouvert && (
                 <div className={styles.details}><h4>Historique des activités</h4>
                   {activites.length === 0 ? (<p className={styles.aucuneActivite}>Aucune activité de surveillance enregistrée.</p>) : (
@@ -326,14 +324,14 @@ export default function TentativesFormateurPage() {
       </section>
 
       <nav className={styles.bottomBar}>
-        <Link href="/dashboard/formateur" className={styles.bottomLink}><span>🏠</span><small>Dashboard</small></Link>
-        <Link href="/dashboard/formateur/formations" className={styles.bottomLink}><span>📚</span><small>Formations</small></Link>
-        <Link href="/dashboard/formateur/modules" className={styles.bottomLink}><span>📦</span><small>Modules</small></Link>
-        <Link href="/dashboard/formateur/tentatives" className={`${styles.bottomLink} ${styles.bottomLinkActif}`}><span>👀</span><small>Tentatives</small></Link>
-        <Link href="/dashboard/formateur/quiz" className={styles.bottomLink}><span>📝</span><small>Quiz</small></Link>
-        <Link href="/dashboard/formateur/resultats" className={styles.bottomLink}><span>📊</span><small>Résultats</small></Link>
-        <Link href="/dashboard/formateur/certificat" className={styles.bottomLink}><span>🎓</span><small>Certificats</small></Link>
-        <Link href="/dashboard/formateur/profil" className={styles.bottomLink}><span>👤</span><small>Profil</small></Link>
+        <Link href="/dashboard/formateur" className={styles.bottomLink}>Dashboard</Link>
+        <Link href="/dashboard/formateur/formations" className={styles.bottomLink}>Formations</Link>
+        <Link href="/dashboard/formateur/modules" className={styles.bottomLink}>Modules</Link>
+        <Link href="/dashboard/formateur/tentatives" className={`${styles.bottomLink} ${styles.bottomLinkActif}`}>Tentatives</Link>
+        <Link href="/dashboard/formateur/quiz" className={styles.bottomLink}>Quiz</Link>
+        <Link href="/dashboard/formateur/resultats" className={styles.bottomLink}>Résultats</Link>
+        <Link href="/dashboard/formateur/certificat" className={styles.bottomLink}>Certificats</Link>
+        <Link href="/dashboard/formateur/profil" className={styles.bottomLink}>Profil</Link>
       </nav>
     </div>
   );
