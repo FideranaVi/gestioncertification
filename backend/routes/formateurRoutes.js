@@ -21,9 +21,12 @@ const {
 // ======================================================
 // AUTHENTIFICATION ET AUTORISATION
 // ======================================================
-
+// FIX 403 Quiz + Certificats :
+// Avant : verifierRole("formateur") seul -> admin = 403
+// Apres : formateur + admin passent, apprenant reste bloque
+// Le controller fait deja le tri par idUtilisateur derriere
 router.use(authMiddleware);
-router.use(verifierRole("formateur"));
+router.use(verifierRole("formateur", "admin"));
 
 // ======================================================
 // DASHBOARD
@@ -35,7 +38,8 @@ router.get("/modules", obtenirModulesFormateur);
 // ======================================================
 // QUIZ
 // ======================================================
-
+// ATTENTION ordre : /quiz/statistiques AVANT /quiz/:id
+// sinon "statistiques" est pris pour un :id
 router.get("/quiz/statistiques", quizController.obtenirStatistiquesQuiz);
 router.get("/quiz", quizController.obtenirQuiz);
 router.get("/quiz/:id", quizController.obtenirQuizParId);
