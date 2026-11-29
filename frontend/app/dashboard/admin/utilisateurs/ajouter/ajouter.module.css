@@ -1,56 +1,334 @@
-/* ===== PAGE AJOUTER - MÊME THÈME QUE DASHBOARD ADMIN / FORMATEUR ===== */
-.page { min-height: 100vh; background: #f4f8f5; color: #111827; padding: 24px 28px 32px; display: flex; flex-direction: column; gap: 22px; max-width: 1100px; width: 100%; margin: 0 auto; }
+/* ======================================================
+   ADMIN - AJOUTER UTILISATEUR - THEME 【entity-FACEBOOK¦canonical_name=Facebook】
+   Fond #f0f2f5 | Bleu #1877f2 | Cartes blanches
+   ====================================================== */
 
-/* ===== HEADER ===== */
-.header { background: #fff; border: 1px solid #eef2f0; border-radius: 16px; padding: 22px; display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
-.eyebrow { font-size: 11px; font-weight: 700; letter-spacing: 1.2px; color: #16834a; text-transform: uppercase; }
-.header h1 { margin: 6px 0 4px; font-size: 22px; color: #183b2b; }
-.header p { margin: 0; font-size: 13px; color: #6b7280; }
-.backButton { display: inline-flex; align-items: center; gap: 8px; background: #f9fafb; border: 1px solid #e5e7eb; color: #374151; text-decoration: none; font-weight: 600; font-size: 14px; padding: 11px 16px; border-radius: 10px; white-space: nowrap; }
-.backButton:hover { background: #f4f8f5; color: #166534; border-color: #d1fae5; }
-
-/* ===== CARTE FORMULAIRE ===== */
-.formCard { background: #fff; border: 1px solid #eef2f0; border-radius: 16px; padding: 22px; display: flex; flex-direction: column; gap: 20px; }
-.formHeader { display: flex; gap: 14px; align-items: flex-start; padding-bottom: 18px; border-bottom: 1px solid #f3f4f6; }
-.formIcon { width: 46px; height: 46px; min-width: 46px; border-radius: 12px; background: #e6f4ec; color: #166534; display: flex; align-items: center; justify-content: center; }
-.formHeader h2 { margin: 0 0 4px; font-size: 18px; color: #183b2b; }
-.formHeader p { margin: 0; font-size: 13px; color: #6b7280; }
-
-.error { display: flex; align-items: center; gap: 10px; background: #fee2e2; color: #991b1b; padding: 12px 16px; border-radius: 12px; font-size: 14px; font-weight: 500; }
-
-/* ===== GRILLE CHAMPS - COMME FORMATEUR ===== */
-.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
-.field { display: flex; flex-direction: column; gap: 6px; }
-.field label { font-size: 13px; font-weight: 600; color: #374151; }
-.field input, .field select { padding: 11px 12px; border: 1px solid #e5e7eb; border-radius: 10px; font-size: 14px; background: #fff; width: 100%; box-sizing: border-box; color: #111827; outline: none; }
-.field input:focus, .field select:focus { border-color: #16834a; box-shadow: 0 0 0 3px #dcfce7; }
-.field input::placeholder { color: #9ca3af; }
-.field small { font-size: 12px; color: #6b7280; }
-
-.passwordField { display: flex; align-items: center; gap: 0; border: 1px solid #e5e7eb; border-radius: 10px; background: #fff; overflow: hidden; }
-.passwordField:focus-within { border-color: #16834a; box-shadow: 0 0 0 3px #dcfce7; }
-.passwordField input { border: none; box-shadow: none !important; }
-.passwordField button { display: inline-flex; align-items: center; gap: 6px; background: #f9fafb; border: none; border-left: 1px solid #e5e7eb; color: #374151; font-size: 13px; font-weight: 600; padding: 0 14px; height: 100%; min-height: 42px; cursor: pointer; white-space: nowrap; }
-.passwordField button:hover { color: #166534; background: #e6f4ec; }
-
-/* ===== ACTIONS ===== */
-.formActions { display: flex; justify-content: flex-end; gap: 10px; padding-top: 16px; border-top: 1px solid #f3f4f6; flex-wrap: wrap; }
-.cancelButton { background: #fff; border: 1px solid #e5e7eb; color: #374151; font-weight: 600; padding: 11px 18px; border-radius: 10px; cursor: pointer; text-decoration: none; font-size: 14px; }
-.cancelButton:hover { background: #f9fafb; }
-.submitButton { display: inline-flex; align-items: center; gap: 8px; background: #16834a; color: #fff; border: none; font-weight: 700; padding: 11px 18px; border-radius: 10px; cursor: pointer; font-size: 14px; }
-.submitButton:hover { background: #116638; }
-.submitButton:disabled { opacity: 0.6; cursor: not-allowed; }
-
-.footer { display: flex; justify-content: space-between; gap: 12px; font-size: 12px; color: #9ca3af; padding-top: 8px; border-top: 1px solid #eef2f0; }
-
-/* ===== RESPONSIVE - COMME DASHBOARD ===== */
-@media (max-width: 900px) {
-  .page { padding: 18px 16px 28px; }
-  .grid { grid-template-columns: 1fr; }
-  .header { flex-direction: column; }
+.page {
+  min-height: 100vh;
+  background: #f0f2f5;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  color: #1c1e21;
+  padding: 20px 20px 28px;
 }
-@media (max-width: 600px) {
-  .formCard { padding: 18px 16px; }
-  .formActions { flex-direction: column; }
-  .cancelButton, .submitButton { width: 100%; justify-content: center; }
+
+/* ---------- HEADER ---------- */
+.header {
+  max-width: 880px;
+  margin: 0 auto 18px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.eyebrow {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.6px;
+  color: #1877f2;
+  text-transform: uppercase;
+}
+
+.header h1 {
+  font-size: 26px;
+  font-weight: 700;
+  margin: 6px 0 6px;
+  line-height: 1.2;
+}
+
+.header p {
+  color: #65676b;
+  font-size: 14px;
+  margin: 0;
+}
+
+.backButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  background: #fff;
+  border: 1px solid #dddfe2;
+  color: #1c1e21;
+  padding: 10px 14px;
+  border-radius: 999px;
+  text-decoration: none;
+  font-weight: 600;
+  font-size: 14px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+  transition: background 0.2s, transform 0.15s;
+  white-space: nowrap;
+}
+
+.backButton:hover {
+  background: #f0f2f5;
+  transform: translateY(-1px);
+}
+
+/* ---------- CARD ---------- */
+.formCard {
+  max-width: 880px;
+  margin: 0 auto;
+  background: #fff;
+  border-radius: 12px;
+  padding: 22px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
+}
+
+.formHeader {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding-bottom: 18px;
+  margin-bottom: 18px;
+  border-bottom: 1px solid #f0f2f5;
+}
+
+.formIcon {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: #e7f3ff;
+  color: #1877f2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.formHeader h2 {
+  font-size: 18px;
+  font-weight: 700;
+  margin: 0 0 4px;
+}
+
+.formHeader p {
+  font-size: 13px;
+  color: #65676b;
+  margin: 0;
+}
+
+/* ---------- ERREUR ---------- */
+.error {
+  background: #ffebe9;
+  border: 1px solid #ffccd0;
+  color: #a8000f;
+  padding: 12px 14px;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.5;
+  margin-bottom: 18px;
+}
+
+/* ---------- FORM ---------- */
+.grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.field label {
+  font-size: 14px;
+  font-weight: 600;
+  color: #1c1e21;
+}
+
+.field input,
+.field select {
+  width: 100%;
+  background: #f0f2f5;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  padding: 12px 14px;
+  font-size: 14px;
+  color: #1c1e21;
+  outline: none;
+  transition: background 0.2s, border-color 0.2s, box-shadow 0.2s;
+  box-sizing: border-box;
+}
+
+.field input::placeholder {
+  color: #8a8d91;
+}
+
+.field input:focus,
+.field select:focus {
+  background: #fff;
+  border-color: #1877f2;
+  box-shadow: 0 0 0 2px rgba(24, 119, 242, 0.18);
+}
+
+.field select {
+  cursor: pointer;
+  appearance: none;
+}
+
+.field small {
+  font-size: 12px;
+  color: #65676b;
+  line-height: 1.4;
+}
+
+/* Password avec bouton Afficher / Masquer */
+.passwordField {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: #f0f2f5;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  padding-right: 8px;
+  transition: border-color 0.2s, box-shadow 0.2s, background 0.2s;
+}
+
+.passwordField:focus-within {
+  background: #fff;
+  border-color: #1877f2;
+  box-shadow: 0 0 0 2px rgba(24, 119, 242, 0.18);
+}
+
+.passwordField input {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  padding: 12px 14px;
+}
+
+.passwordField input:focus {
+  box-shadow: none;
+  border: none;
+}
+
+.passwordField button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+  background: #fff;
+  border: 1px solid #dddfe2;
+  color: #1c1e21;
+  padding: 7px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s;
+  white-space: nowrap;
+}
+
+.passwordField button:hover {
+  background: #e4e6eb;
+}
+
+/* ---------- ACTIONS ---------- */
+.formActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 22px;
+  padding-top: 18px;
+  border-top: 1px solid #f0f2f5;
+}
+
+.cancelButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #f0f2f5;
+  color: #1c1e21;
+  padding: 12px 18px;
+  border-radius: 8px;
+  text-decoration: none;
+  font-weight: 600;
+  font-size: 14px;
+  transition: background 0.2s, transform 0.15s;
+}
+
+.cancelButton:hover {
+  background: #e4e6eb;
+  transform: translateY(-1px);
+}
+
+.submitButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: #1877f2;
+  color: #fff;
+  border: none;
+  padding: 12px 20px;
+  border-radius: 8px;
+  font-weight: 600;
+  font-size: 14px;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(24, 119, 242, 0.3);
+  transition: background 0.2s, transform 0.15s, box-shadow 0.2s;
+}
+
+.submitButton:hover:not(:disabled) {
+  background: #166fe5;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(24, 119, 242, 0.35);
+}
+
+.submitButton:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+}
+
+/* ---------- FOOTER ---------- */
+.footer {
+  max-width: 880px;
+  margin: 16px auto 0;
+  text-align: center;
+  font-size: 13px;
+  color: #8a8d91;
+}
+
+/* ---------- RESPONSIVE ---------- */
+@media (max-width: 700px) {
+  .page {
+    padding: 14px 12px 22px;
+  }
+
+  .header {
+    flex-direction: column;
+  }
+
+  .header h1 {
+    font-size: 22px;
+  }
+
+  .backButton {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .formCard {
+    padding: 16px 14px;
+  }
+
+  .grid {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+
+  .formActions {
+    flex-direction: column-reverse;
+  }
+
+  .cancelButton,
+  .submitButton {
+    width: 100%;
+    justify-content: center;
+  }
 }
