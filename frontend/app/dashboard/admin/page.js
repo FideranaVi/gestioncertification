@@ -25,7 +25,7 @@ import {
   Calendar,
   FileText,
 } from "lucide-react";
-import styles from "./formations.module.css";
+import styles from "./admin.module.css";
 
 import { obtenirApiAdmin } from "@/lib/api";
 const API = obtenirApiAdmin();
