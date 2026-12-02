@@ -2,7 +2,6 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import {
   LayoutDashboard,
   Users,
@@ -152,9 +151,9 @@ function idFormateurDe(f) {
 }
 
 export default function AdminFormations() {
-  const router = useRouter();
   const [formations, setFormations] = useState([]);
   const [stats, setStats] = useState(null);
+  // Profil calculé dans l'initialisation, PAS dans un useEffect
   const [admin] = useState(() => construireProfilAdminInitial());
   const [chargement, setChargement] = useState(true);
   const [erreur, setErreur] = useState("");
@@ -165,6 +164,7 @@ export default function AdminFormations() {
   const [afficherTout, setAfficherTout] = useState(false);
   const [formationVoir, setFormationVoir] = useState(null);
 
+  // Pour le bouton Actualiser uniquement, pas pour l'effect
   function charger() {
     const token = getToken();
     setChargement(true);
@@ -187,9 +187,11 @@ export default function AdminFormations() {
       .finally(() => setChargement(false));
   }
 
+  // Effect sans AUCUN appel à une fonction qui fait setState, juste Promise.then()
   useEffect(() => {
     const token = getToken();
     let annule = false;
+
     Promise.resolve()
       .then(() =>
         Promise.all([
@@ -212,6 +214,7 @@ export default function AdminFormations() {
       .finally(() => {
         if (!annule) setChargement(false);
       });
+
     return () => {
       annule = true;
     };
@@ -237,14 +240,12 @@ export default function AdminFormations() {
   function deconnexion() {
     localStorage.removeItem("token");
     sessionStorage.removeItem("token");
-    router.push("/connexion");
+    window.location.href = "/connexion";
   }
 
   const total = formations.length;
   const totalActifs = formations.filter(estActif).length;
   const totalInactifs = total - totalActifs;
-  const totalFormationsAffiche = stats?.totalFormations ?? total;
-  const totalModulesAffiche = stats?.totalModules ?? 0;
 
   const formationsFiltrees = useMemo(() => {
     return [...formations]
@@ -375,7 +376,7 @@ export default function AdminFormations() {
           <div className={styles.stats}>
             <div className={styles.statCard}>
               <div className={styles.statIcon}><BookOpen size={22} /></div>
-              <div><span>Total formations</span><strong>{chargement ? "..." : totalFormationsAffiche}</strong></div>
+              <div><span>Total formations</span><strong>{chargement ? "..." : stats?.totalFormations ?? total}</strong></div>
             </div>
             <div className={styles.statCard}>
               <div className={styles.statIcon}><ShieldCheck size={22} /></div>
@@ -383,7 +384,7 @@ export default function AdminFormations() {
             </div>
             <div className={styles.statCard}>
               <div className={styles.statIcon}><Layers size={22} /></div>
-              <div><span>Modules</span><strong>{chargement ? "..." : totalModulesAffiche}</strong></div>
+              <div><span>Modules</span><strong>{chargement ? "..." : stats?.totalModules ?? 0}</strong></div>
             </div>
             <div className={styles.statCard}>
               <div className={styles.statIcon}><Users size={22} /></div>
