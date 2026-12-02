@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   LayoutDashboard,
   Users,
@@ -111,12 +112,8 @@ function extraireListe(data) {
 function formatDate(date) {
   if (!date) return "—";
   const valeur = new Date(date);
-  if (Number.isNaN(valeur.getTime())) return "—";
-  return valeur.toLocaleDateString("fr-FR", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-  });
+  if (Number.isNaN(valeur.getTime()) || valeur.getTime() === 0) return "—";
+  return valeur.toLocaleDateString("fr-FR", { day: "2-digit", month: "short", year: "numeric" });
 }
 
 function estActif(item) {
@@ -125,12 +122,7 @@ function estActif(item) {
 
 function initialesDe(nomComplet) {
   if (!nomComplet) return "A";
-  return nomComplet
-    .split(" ")
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((mot) => mot.charAt(0).toUpperCase())
-    .join("");
+  return nomComplet.split(" ").filter(Boolean).slice(0, 2).map((mot) => mot.charAt(0).toUpperCase()).join("");
 }
 
 function nomFormateurDe(f) {
@@ -151,9 +143,9 @@ function idFormateurDe(f) {
 }
 
 export default function AdminFormations() {
+  const router = useRouter();
   const [formations, setFormations] = useState([]);
   const [stats, setStats] = useState(null);
-  // Profil calculé dans l'initialisation, PAS dans un useEffect
   const [admin] = useState(() => construireProfilAdminInitial());
   const [chargement, setChargement] = useState(true);
   const [erreur, setErreur] = useState("");
@@ -164,17 +156,11 @@ export default function AdminFormations() {
   const [afficherTout, setAfficherTout] = useState(false);
   const [formationVoir, setFormationVoir] = useState(null);
 
-  // Pour le bouton Actualiser uniquement, pas pour l'effect
   function charger() {
     const token = getToken();
     setChargement(true);
     Promise.resolve()
-      .then(() =>
-        Promise.all([
-          requete(`${API}/formations`, token),
-          requete(`${API}/statistiques`, token).catch(() => null),
-        ])
-      )
+      .then(() => Promise.all([requete(`${API}/formations`, token), requete(`${API}/statistiques`, token).catch(() => null)]))
       .then(([dataFormations, dataStats]) => {
         setFormations(extraireListe(dataFormations));
         setStats(dataStats);
@@ -187,18 +173,11 @@ export default function AdminFormations() {
       .finally(() => setChargement(false));
   }
 
-  // Effect sans AUCUN appel à une fonction qui fait setState, juste Promise.then()
   useEffect(() => {
     const token = getToken();
     let annule = false;
-
     Promise.resolve()
-      .then(() =>
-        Promise.all([
-          requete(`${API}/formations`, token),
-          requete(`${API}/statistiques`, token).catch(() => null),
-        ])
-      )
+      .then(() => Promise.all([requete(`${API}/formations`, token), requete(`${API}/statistiques`, token).catch(() => null)]))
       .then(([dataFormations, dataStats]) => {
         if (annule) return;
         setFormations(extraireListe(dataFormations));
@@ -211,13 +190,8 @@ export default function AdminFormations() {
           setErreur(err.message);
         }
       })
-      .finally(() => {
-        if (!annule) setChargement(false);
-      });
-
-    return () => {
-      annule = true;
-    };
+      .finally(() => { if (!annule) setChargement(false); });
+    return () => { annule = true; };
   }, []);
 
   async function basculerFormation(formation) {
@@ -226,10 +200,7 @@ export default function AdminFormations() {
     const nouvelEtat = !estActif(formation);
     if (!confirm(`${nouvelEtat ? "Activer" : "Désactiver"} la formation "${formation.titre || formation.description}" ?`)) return;
     try {
-      await requete(`${API}/formations/${id}/statut`, token, {
-        method: "PATCH",
-        body: JSON.stringify({ actif: nouvelEtat }),
-      });
+      await requete(`${API}/formations/${id}/statut`, token, { method: "PATCH", body: JSON.stringify({ actif: nouvelEtat }) });
       setFormations((prev) => prev.map((f) => (f.numFormation || f.id) === id ? { ...f, actif: nouvelEtat } : f));
       if (formationVoir && (formationVoir.numFormation || formationVoir.id) === id) {
         setFormationVoir((prev) => ({ ...prev, actif: nouvelEtat }));
@@ -240,12 +211,14 @@ export default function AdminFormations() {
   function deconnexion() {
     localStorage.removeItem("token");
     sessionStorage.removeItem("token");
-    window.location.href = "/connexion";
+    router.push("/connexion");
   }
 
   const total = formations.length;
   const totalActifs = formations.filter(estActif).length;
   const totalInactifs = total - totalActifs;
+  const totalFormationsAffiche = stats?.totalFormations ?? total;
+  const totalModulesAffiche = stats?.totalModules ?? 0;
 
   const formationsFiltrees = useMemo(() => {
     return [...formations]
@@ -271,11 +244,7 @@ export default function AdminFormations() {
     : 0;
 
   const autresFormationsFormateur = formationVoir
-    ? formations.filter(
-        (f) =>
-          idFormateurDe(f) === idFormateurDe(formationVoir) &&
-          (f.numFormation || f.id) !== (formationVoir.numFormation || formationVoir.id)
-      )
+    ? formations.filter((f) => idFormateurDe(f) === idFormateurDe(formationVoir) && (f.numFormation || f.id) !== (formationVoir.numFormation || formationVoir.id))
     : [];
 
   return (
@@ -284,10 +253,7 @@ export default function AdminFormations() {
       <aside className={`${styles.sidebar} ${menuMobile ? styles.sidebarOpen : ""}`}>
         <div className={styles.logo}>
           <div className={styles.logoIcon}><GraduationCap size={26} /></div>
-          <div className={styles.logoText}>
-            <h2>Learning Pro</h2>
-            <span>Administration</span>
-          </div>
+          <div className={styles.logoText}><h2>Learning Pro</h2><span>Administration</span></div>
           <button className={styles.closeSidebar} onClick={() => setMenuMobile(false)} aria-label="Fermer le menu"><X size={20} /></button>
         </div>
         <Link href="/dashboard/admin/profil" className={styles.profilSidebar}>
@@ -325,10 +291,7 @@ export default function AdminFormations() {
         <header className={styles.header}>
           <div className={styles.headerLeft}>
             <button className={styles.menuMobileButton} onClick={() => setMenuMobile(true)} aria-label="Ouvrir le menu"><Menu size={20} /></button>
-            <div>
-              <span className={styles.headerSubtitle}>Administration</span>
-              <h1>Gestion formations</h1>
-            </div>
+            <div><span className={styles.headerSubtitle}>Administration</span><h1>Gestion formations</h1></div>
           </div>
           <div className={styles.headerRight}>
             <button className={styles.refreshButton} title="Actualiser" onClick={charger} disabled={chargement}><RefreshCw size={18} /></button>
@@ -374,38 +337,20 @@ export default function AdminFormations() {
           {erreur && <div className={styles.errorMessage}>{erreur}</div>}
 
           <div className={styles.stats}>
-            <div className={styles.statCard}>
-              <div className={styles.statIcon}><BookOpen size={22} /></div>
-              <div><span>Total formations</span><strong>{chargement ? "..." : stats?.totalFormations ?? total}</strong></div>
-            </div>
-            <div className={styles.statCard}>
-              <div className={styles.statIcon}><ShieldCheck size={22} /></div>
-              <div><span>Actives</span><strong>{chargement ? "..." : totalActifs}</strong></div>
-            </div>
-            <div className={styles.statCard}>
-              <div className={styles.statIcon}><Layers size={22} /></div>
-              <div><span>Modules</span><strong>{chargement ? "..." : stats?.totalModules ?? 0}</strong></div>
-            </div>
-            <div className={styles.statCard}>
-              <div className={styles.statIcon}><Users size={22} /></div>
-              <div><span>Inactives</span><strong>{chargement ? "..." : totalInactifs}</strong></div>
-            </div>
+            <div className={styles.statCard}><div className={styles.statIcon}><BookOpen size={22} /></div><div><span>Total formations</span><strong>{chargement ? "..." : totalFormationsAffiche}</strong></div></div>
+            <div className={styles.statCard}><div className={styles.statIcon}><ShieldCheck size={22} /></div><div><span>Actives</span><strong>{chargement ? "..." : totalActifs}</strong></div></div>
+            <div className={styles.statCard}><div className={styles.statIcon}><Layers size={22} /></div><div><span>Modules</span><strong>{chargement ? "..." : totalModulesAffiche}</strong></div></div>
+            <div className={styles.statCard}><div className={styles.statIcon}><Users size={22} /></div><div><span>Inactives</span><strong>{chargement ? "..." : totalInactifs}</strong></div></div>
           </div>
 
           <div className={styles.listBox}>
             <div className={styles.listHead}>
-              <div>
-                <h3>Liste des formations</h3>
-                <p>{afficherTout ? `${formationsFiltrees.length} formation(s)` : "Les 5 dernières ajoutées"}</p>
-              </div>
+              <div><h3>Liste des formations</h3><p>{afficherTout ? `${formationsFiltrees.length} formation(s)` : "Les 5 dernières ajoutées"}</p></div>
               <span className={styles.count}>{total} au total</span>
             </div>
 
             <div className={styles.filters}>
-              <div className={styles.searchBox}>
-                <Search size={18} />
-                <input type="text" placeholder="Rechercher une formation, un formateur..." value={recherche} onChange={(e) => setRecherche(e.target.value)} />
-              </div>
+              <div className={styles.searchBox}><Search size={18} /><input type="text" placeholder="Rechercher une formation, un formateur..." value={recherche} onChange={(e) => setRecherche(e.target.value)} /></div>
               <select value={filtre} onChange={(e) => setFiltre(e.target.value)}>
                 <option value="tous">Tous</option>
                 <option value="actif">Actifs</option>
@@ -417,10 +362,7 @@ export default function AdminFormations() {
             {chargement ? (
               <div className={styles.emptyState}><p>Chargement des formations...</p></div>
             ) : formationsFiltrees.length === 0 ? (
-              <div className={styles.emptyState}>
-                <BookOpen size={28} />
-                <p>Aucune formation trouvée.</p>
-              </div>
+              <div className={styles.emptyState}><BookOpen size={28} /><p>Aucune formation trouvée.</p></div>
             ) : (
               <>
                 <div className={styles.formationList}>
@@ -433,45 +375,30 @@ export default function AdminFormations() {
                           <div className={styles.formationInfos}>
                             <strong>{f.titre || f.description || "Formation"}</strong>
                             <span>{f.description && f.titre ? f.description : ""}</span>
-                            <span className={styles.formationMeta}>
-                              {`Formateur : ${nomFormateurDe(f)} • `}
-                              {f.dateDebut ? `${formatDate(f.dateDebut)}` : ""}{f.dateFin ? ` → ${formatDate(f.dateFin)}` : ""}
-                            </span>
+                            <span className={styles.formationMeta}>{`Formateur : ${nomFormateurDe(f)} • `}{f.dateDebut ? `${formatDate(f.dateDebut)}` : ""}{f.dateFin ? ` → ${formatDate(f.dateFin)}` : ""}</span>
                           </div>
                         </div>
                         <div className={styles.formationActions}>
                           <span className={`${styles.badge} ${actif ? styles.badgeBlue : styles.badgeGray}`}>{actif ? "Actif" : "Inactif"}</span>
                           <span className={styles.date}>{formatDate(f.dateCreation || f.createdAt)}</span>
-                          <button type="button" onClick={() => basculerFormation(f)} className={styles.toggleButton}>
-                            <Power size={14} /> {actif ? "Désactiver" : "Activer"}
-                          </button>
-                          <button type="button" onClick={() => setFormationVoir(f)} className={styles.detailLink}>
-                            <Eye size={14} /> Voir
-                          </button>
+                          <button type="button" onClick={() => basculerFormation(f)} className={styles.toggleButton}><Power size={14} /> {actif ? "Désactiver" : "Activer"}</button>
+                          <button type="button" onClick={() => setFormationVoir(f)} className={styles.detailLink}><Eye size={14} /> Voir</button>
                         </div>
                       </div>
                     );
                   })}
                 </div>
-
                 {formationsFiltrees.length > 5 && (
                   <div className={styles.voirToutWrap}>
-                    <button type="button" className={styles.voirToutBtn} onClick={() => setAfficherTout((v) => !v)}>
-                      {afficherTout ? "Voir moins — 5 dernières" : `Voir tout (${formationsFiltrees.length})`}
-                    </button>
-                    <span className={styles.voirToutInfo}>
-                      {afficherTout ? "Toutes les formations affichées" : `Affichage de ${formationsAffichees.length} sur ${formationsFiltrees.length}`}
-                    </span>
+                    <button type="button" className={styles.voirToutBtn} onClick={() => setAfficherTout((v) => !v)}>{afficherTout ? "Voir moins — 5 dernières" : `Voir tout (${formationsFiltrees.length})`}</button>
+                    <span className={styles.voirToutInfo}>{afficherTout ? "Toutes les formations affichées" : `Affichage de ${formationsAffichees.length} sur ${formationsFiltrees.length}`}</span>
                   </div>
                 )}
               </>
             )}
           </div>
 
-          <footer className={styles.footer}>
-            <span>© 2026 Learning Pro</span>
-            <span>Administration de la plateforme</span>
-          </footer>
+          <footer className={styles.footer}><span>© 2026 Learning Pro</span><span>Administration de la plateforme</span></footer>
         </div>
       </main>
 
@@ -480,64 +407,27 @@ export default function AdminFormations() {
           <div className={styles.modal} onClick={(e) => e.stopPropagation()}>
             <div className={styles.modalHead}>
               <div className={styles.modalAvatar}><BookOpen size={20} /></div>
-              <div>
-                <h3>{formationVoir.titre || formationVoir.description || "Formation"}</h3>
-                <p>Formation n° {formationVoir.numFormation || formationVoir.id || "—"}</p>
-              </div>
+              <div><h3>{formationVoir.titre || formationVoir.description || "Formation"}</h3><p>Formation n° {formationVoir.numFormation || formationVoir.id || "—"}</p></div>
               <button className={styles.modalClose} onClick={() => setFormationVoir(null)}><X size={18} /></button>
             </div>
-
             <div className={styles.modalBody}>
-              <span className={`${styles.badge} ${estActif(formationVoir) ? styles.badgeBlue : styles.badgeGray}`}>
-                {estActif(formationVoir) ? "Actif" : "Inactif"}
-              </span>
-
-              <div className={styles.detailBox}>
-                <FileText size={16} />
-                <div>
-                  <span>Description</span>
-                  <strong>{formationVoir.description || "Aucune description"}</strong>
-                </div>
-              </div>
-
+              <span className={`${styles.badge} ${estActif(formationVoir) ? styles.badgeBlue : styles.badgeGray}`}>{estActif(formationVoir) ? "Actif" : "Inactif"}</span>
+              <div className={styles.detailBox}><FileText size={16} /><div><span>Description</span><strong>{formationVoir.description || "Aucune description"}</strong></div></div>
               <div className={styles.detailGrid}>
-                <div className={styles.detailBox}>
-                  <Calendar size={16} />
-                  <div><span>Date début</span><strong>{formatDate(formationVoir.dateDebut)}</strong></div>
-                </div>
-                <div className={styles.detailBox}>
-                  <Calendar size={16} />
-                  <div><span>Date fin</span><strong>{formatDate(formationVoir.dateFin)}</strong></div>
-                </div>
-                <div className={styles.detailBox}>
-                  <Calendar size={16} />
-                  <div><span>Créée le</span><strong>{formatDate(formationVoir.dateCreation || formationVoir.createdAt)}</strong></div>
-                </div>
-                <div className={styles.detailBox}>
-                  <GraduationCap size={16} />
-                  <div><span>Nb formations du formateur</span><strong>{nbFormationsFormateur} formation(s)</strong></div>
-                </div>
+                <div className={styles.detailBox}><Calendar size={16} /><div><span>Date début</span><strong>{formatDate(formationVoir.dateDebut)}</strong></div></div>
+                <div className={styles.detailBox}><Calendar size={16} /><div><span>Date fin</span><strong>{formatDate(formationVoir.dateFin)}</strong></div></div>
+                <div className={styles.detailBox}><Calendar size={16} /><div><span>Créée le</span><strong>{formatDate(formationVoir.dateCreation || formationVoir.createdAt)}</strong></div></div>
+                <div className={styles.detailBox}><GraduationCap size={16} /><div><span>Nb formations du formateur</span><strong>{nbFormationsFormateur} formation(s)</strong></div></div>
               </div>
-
               <div className={styles.formateurBox}>
                 <div className={styles.formateurAvatar}>{initialesDe(nomFormateurDe(formationVoir))}</div>
-                <div className={styles.formateurInfos}>
-                  <span>Formateur</span>
-                  <strong>{nomFormateurDe(formationVoir)}</strong>
-                  <p>Ce formateur a créé {nbFormationsFormateur} formation(s) sur la plateforme.</p>
-                </div>
+                <div className={styles.formateurInfos}><span>Formateur</span><strong>{nomFormateurDe(formationVoir)}</strong><p>Ce formateur a créé {nbFormationsFormateur} formation(s) sur la plateforme.</p></div>
               </div>
-
               {autresFormationsFormateur.length > 0 && (
                 <div className={styles.autresBox}>
                   <h4>Autres formations de ce formateur</h4>
                   {autresFormationsFormateur.map((autre) => (
-                    <button
-                      key={autre.numFormation || autre.id}
-                      type="button"
-                      className={styles.autreRow}
-                      onClick={() => setFormationVoir(autre)}
-                    >
+                    <button key={autre.numFormation || autre.id} type="button" className={styles.autreRow} onClick={() => setFormationVoir(autre)}>
                       <span>{autre.titre || autre.description || "Formation"}</span>
                       <span className={`${styles.badge} ${estActif(autre) ? styles.badgeBlue : styles.badgeGray}`}>{estActif(autre) ? "Actif" : "Inactif"}</span>
                       <ArrowRight size={14} />
@@ -546,12 +436,9 @@ export default function AdminFormations() {
                 </div>
               )}
             </div>
-
             <div className={styles.modalActions}>
               <button type="button" className={styles.modalCancel} onClick={() => setFormationVoir(null)}>Fermer</button>
-              <button type="button" className={styles.toggleButton} onClick={() => basculerFormation(formationVoir)}>
-                <Power size={14} /> {estActif(formationVoir) ? "Désactiver" : "Activer"}
-              </button>
+              <button type="button" className={styles.toggleButton} onClick={() => basculerFormation(formationVoir)}><Power size={14} /> {estActif(formationVoir) ? "Désactiver" : "Activer"}</button>
             </div>
           </div>
         </div>
