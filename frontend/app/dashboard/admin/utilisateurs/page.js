@@ -5,7 +5,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import useSWR from "swr";
 import {
-  Users, Search, Plus, Pencil, Trash2, Mail, GraduationCap, User, RefreshCw, Power, CheckCircle2, XCircle,
+  LayoutDashboard, Users, Search, Plus, Pencil, Trash2, Mail,
+  GraduationCap, User, RefreshCw, Power, CheckCircle2, XCircle,
+  BookOpen, LogOut, ChevronRight, ShieldCheck, Menu, X,
 } from "lucide-react";
 import styles from "./utilisateur.module.css";
 import { obtenirApiAdmin } from "@/lib/api";
@@ -35,11 +37,9 @@ function lireRoleToken() {
 async function chargerUtilisateurs(recherche = "", roleFiltre = "") {
   const token = getToken();
   if (!token) throw new Error("Session expirée. Veuillez vous reconnecter.");
-
   const params = new URLSearchParams({ limit: "100", page: "1", sortBy: "idUtilisateur", order: "DESC" });
   if (String(recherche || "").trim()) params.set("search", String(recherche).trim());
   if (roleFiltre) params.set("role", roleFiltre === "admin" ? "administrateur" : roleFiltre);
-
   const response = await fetch(`${API}/utilisateurs?${params.toString()}`, {
     headers: { Authorization: `Bearer ${token}` },
     cache: "no-store",
@@ -47,11 +47,7 @@ async function chargerUtilisateurs(recherche = "", roleFiltre = "") {
   const data = await lireReponse(response);
   if (!response.ok) {
     if (response.status === 403) {
-      throw new Error(
-        `Accès interdit (403). Ton token dit role="${lireRoleToken()}". ` +
-        `Si ce n'est pas admin, reconnecte-toi avec le compte admin. ` +
-        `Si c'est admin, le backend sur Render n'est PAS encore redéployé avec le nouvel authMiddleware. | ${data.message || ""}`
-      );
+      throw new Error(`Accès interdit (403). Ton token dit role="${lireRoleToken()}". Reconnecte-toi avec le compte admin. | ${data.message || ""}`);
     }
     throw new Error(`HTTP ${response.status} : ${data.message || "Impossible de charger les utilisateurs."}`);
   }
@@ -88,15 +84,10 @@ function formatDate(date) {
 
 function roleLabel(role) {
   switch ((role || "").toLowerCase()) {
-    case "admin":
-    case "administrateur":
-      return "Administrateur";
-    case "formateur":
-      return "Formateur";
-    case "apprenant":
-      return "Apprenant";
-    default:
-      return role || "Utilisateur";
+    case "admin": case "administrateur": return "Administrateur";
+    case "formateur": return "Formateur";
+    case "apprenant": return "Apprenant";
+    default: return role || "Utilisateur";
   }
 }
 
@@ -106,7 +97,6 @@ function roleNormalise(role) {
   return r;
 }
 
-// Actif = true par défaut si la colonne n'existe pas encore côté backend
 function estActif(user) {
   return user.actif !== false && user.statut !== "inactif" && user.etat !== "desactive";
 }
@@ -115,11 +105,12 @@ export default function AdminUtilisateursPage() {
   const router = useRouter();
   const [recherche, setRecherche] = useState("");
   const [roleFiltre, setRoleFiltre] = useState("");
-  const [statutFiltre, setStatutFiltre] = useState(""); // "", "actif", "inactif"
+  const [statutFiltre, setStatutFiltre] = useState("");
   const [suppression, setSuppression] = useState(null);
   const [erreurSuppression, setErreurSuppression] = useState("");
   const [succesSuppression, setSuccesSuppression] = useState("");
   const [basculement, setBasculement] = useState(null);
+  const [menuMobile, setMenuMobile] = useState(false);
 
   const { data, error, isLoading, mutate } = useSWR(
     ["admin-utilisateurs", recherche, roleFiltre],
@@ -161,12 +152,10 @@ export default function AdminUtilisateursPage() {
     const id = getIdUtilisateur(user);
     if (!id) { setErreurSuppression("Identifiant de l'utilisateur introuvable."); return; }
     const nouvelEtat = !estActif(user);
-    const confirmation = window.confirm(`Voulez-vous vraiment ${nouvelEtat ? "activer" : "désactiver"} ${nomUtilisateur(user)} ?`);
-    if (!confirmation) return;
+    if (!window.confirm(`Voulez-vous vraiment ${nouvelEtat ? "activer" : "désactiver"} ${nomUtilisateur(user)} ?`)) return;
     try {
       setBasculement(id);
-      setErreurSuppression("");
-      setSuccesSuppression("");
+      setErreurSuppression(""); setSuccesSuppression("");
       const token = getToken();
       if (!token) throw new Error("Session expirée. Veuillez vous reconnecter.");
       const response = await fetch(`${API}/utilisateurs/${encodeURIComponent(id)}/statut`, {
@@ -178,22 +167,17 @@ export default function AdminUtilisateursPage() {
       if (!response.ok) throw new Error(result.message || "Impossible de changer le statut.");
       setSuccesSuppression(result.message || `Utilisateur ${nouvelEtat ? "activé" : "désactivé"} avec succès.`);
       await mutate();
-    } catch (err) {
-      setErreurSuppression(err.message || "Impossible de changer le statut.");
-    } finally {
-      setBasculement(null);
-    }
+    } catch (err) { setErreurSuppression(err.message || "Impossible de changer le statut."); }
+    finally { setBasculement(null); }
   };
 
   const supprimerUtilisateur = async (user) => {
     const id = getIdUtilisateur(user);
     if (!id) { setErreurSuppression("Identifiant de l'utilisateur introuvable."); return; }
-    const confirmation = window.confirm(`Voulez-vous vraiment supprimer ${nomUtilisateur(user)} ? Cette action est irréversible.`);
-    if (!confirmation) return;
+    if (!window.confirm(`Voulez-vous vraiment supprimer ${nomUtilisateur(user)} ? Cette action est irréversible.`)) return;
     try {
       setSuppression(id);
-      setErreurSuppression("");
-      setSuccesSuppression("");
+      setErreurSuppression(""); setSuccesSuppression("");
       const token = getToken();
       if (!token) throw new Error("Session expirée. Veuillez vous reconnecter.");
       const response = await fetch(`${API}/utilisateurs/${encodeURIComponent(id)}`, {
@@ -204,145 +188,152 @@ export default function AdminUtilisateursPage() {
       if (!response.ok) throw new Error(result.message || "La suppression a échoué.");
       setSuccesSuppression(result.message || "Utilisateur supprimé avec succès.");
       await mutate();
-    } catch (err) {
-      setErreurSuppression(err.message || "Impossible de supprimer cet utilisateur.");
-    } finally {
-      setSuppression(null);
-    }
+    } catch (err) { setErreurSuppression(err.message || "Impossible de supprimer cet utilisateur."); }
+    finally { setSuppression(null); }
   };
 
   return (
-    <main className={styles.page}>
-      <div className={styles.topBar}>
-        <button type="button" className={styles.backButton} onClick={() => router.push("/dashboard/admin")}>← Retour</button>
-        <span className={styles.pageTitle}>Utilisateurs</span>
-        <span className={styles.topBarSpacer} />
-      </div>
+    <div className={styles.layout}>
+      {menuMobile && <div className={styles.overlay} onClick={() => setMenuMobile(false)} />}
 
-      <div className={styles.container}>
-        <header className={styles.header}>
-          <div>
-            <span className={styles.eyebrow}>ESPACE ADMIN</span>
-            <h1>Gestion des utilisateurs</h1>
-            <p>Consultez, créez, modifiez, activez / désactivez et supprimez les comptes de la plateforme.</p>
+      {/* ===== SIDEBAR ===== */}
+      <aside className={`${styles.sidebar} ${menuMobile ? styles.sidebarOpen : ""}`}>
+        <div className={styles.logo}>
+          <div className={styles.logoIcon}><GraduationCap size={22} /></div>
+          <div className={styles.logoText}><strong>Learning Pro</strong><span>Administration</span></div>
+          <button className={styles.closeSidebar} onClick={() => setMenuMobile(false)} aria-label="Fermer"><X size={18} /></button>
+        </div>
+
+        <p className={styles.menuLabel}>MENU</p>
+        <nav className={styles.navigation}>
+          <Link href="/dashboard/admin" className={styles.navLink}><LayoutDashboard size={19} /><span>Tableau de bord</span></Link>
+          <Link href="/dashboard/admin/utilisateurs" className={`${styles.navLink} ${styles.active}`}><Users size={19} /><span>Utilisateurs</span></Link>
+          <Link href="/dashboard/admin/formations" className={styles.navLink}><BookOpen size={19} /><span>Formations</span></Link>
+          <Link href="/dashboard/admin/utilisateurs/ajouter" className={styles.navLink}><Plus size={19} /><span>Ajouter un utilisateur</span></Link>
+          <Link href="/dashboard/admin/profil" className={styles.navLink}><User size={19} /><span>Mon profil</span></Link>
+        </nav>
+
+        <div className={styles.sidebarBottom}>
+          <div className={styles.adminMini}>
+            <div className={styles.adminAvatar}><ShieldCheck size={18} /></div>
+            <div><strong>Administrateur</strong><span>Gestion plateforme</span></div>
           </div>
-          <div className={styles.headerActions}>
-            <Link href="/dashboard/admin/utilisateurs/ajouter" className={styles.addButton}><Plus size={18} /> Ajouter un utilisateur</Link>
+          <button className={styles.logoutButton} onClick={deconnexion}><LogOut size={18} /><span>Déconnexion</span></button>
+        </div>
+      </aside>
+
+      {/* ===== MAIN ===== */}
+      <div className={styles.main}>
+        <header className={styles.topBar}>
+          <button className={styles.menuBtn} onClick={() => setMenuMobile(true)} aria-label="Ouvrir le menu"><Menu size={20} /></button>
+          <div className={styles.topBarTitle}>
+            <span>Administration / Utilisateurs</span>
+            <h1>Gestion des utilisateurs</h1>
+          </div>
+          <div className={styles.topBarActions}>
+            <button type="button" className={styles.refreshTop} onClick={() => mutate()}><RefreshCw size={16} /> Actualiser</button>
+            <Link href="/dashboard/admin/utilisateurs/ajouter" className={styles.addButton}><Plus size={18} /> Nouvel utilisateur</Link>
           </div>
         </header>
 
-        <section className={styles.stats}>
-          <article className={styles.statCard}><div className={styles.statIcon}><Users size={22} /></div><div><span>Total utilisateurs</span><strong>{utilisateurs.length}</strong></div></article>
-          <article className={styles.statCard}><div className={styles.statIcon}><GraduationCap size={22} /></div><div><span>Formateurs</span><strong>{totalFormateurs}</strong></div></article>
-          <article className={styles.statCard}><div className={styles.statIcon}><User size={22} /></div><div><span>Apprenants</span><strong>{totalApprenants}</strong></div></article>
-          <article className={styles.statCard}><div className={styles.statIcon}><CheckCircle2 size={22} /></div><div><span>Actifs</span><strong>{totalActifs}</strong></div></article>
-          <article className={styles.statCard}><div className={styles.statIcon}><XCircle size={22} /></div><div><span>Inactifs</span><strong>{totalInactifs}</strong></div></article>
-          <article className={styles.statCard}><div className={styles.statIcon}><Search size={22} /></div><div><span>Admins</span><strong>{totalAdmins}</strong></div></article>
-        </section>
+        <main className={styles.content}>
+          <p className={styles.subtitle}>Consultez, créez, modifiez, activez / désactivez et supprimez les comptes de la plateforme.</p>
 
-        <section className={styles.content}>
-          <div className={styles.contentHeader}>
-            <div><h2>Liste des utilisateurs</h2><p>Retrouvez tous les comptes enregistrés.</p></div>
-            <span className={styles.count}>{utilisateursFiltres.length} utilisateur(s)</span>
-          </div>
+          {/* STATS */}
+          <section className={styles.stats}>
+            <article className={styles.statCard}><div className={styles.statIcon}><Users size={20} /></div><div><span>Total</span><strong>{utilisateurs.length}</strong></div></article>
+            <article className={styles.statCard}><div className={styles.statIcon}><GraduationCap size={20} /></div><div><span>Formateurs</span><strong>{totalFormateurs}</strong></div></article>
+            <article className={styles.statCard}><div className={styles.statIcon}><User size={20} /></div><div><span>Apprenants</span><strong>{totalApprenants}</strong></div></article>
+            <article className={styles.statCard}><div className={styles.statIcon}><CheckCircle2 size={20} /></div><div><span>Actifs</span><strong>{totalActifs}</strong></div></article>
+            <article className={styles.statCard}><div className={styles.statIcon}><XCircle size={20} /></div><div><span>Inactifs</span><strong>{totalInactifs}</strong></div></article>
+            <article className={styles.statCard}><div className={styles.statIcon}><ShieldCheck size={20} /></div><div><span>Admins</span><strong>{totalAdmins}</strong></div></article>
+          </section>
 
-          <div className={styles.filters}>
-            <div className={styles.searchBox}>
-              <Search size={18} />
-              <input type="search" placeholder="Rechercher par nom ou email..." value={recherche} onChange={(e) => setRecherche(e.target.value)} />
+          {/* TABLE */}
+          <section className={styles.card}>
+            <div className={styles.cardHead}>
+              <div><h2>Liste des utilisateurs</h2><p>{utilisateursFiltres.length} utilisateur(s) affiché(s)</p></div>
+              <span className={styles.count}>{utilisateurs.length} au total</span>
             </div>
-            <select value={roleFiltre} onChange={(e) => setRoleFiltre(e.target.value)}>
-              <option value="">Tous les rôles</option>
-              <option value="administrateur">Administrateur</option>
-              <option value="formateur">Formateur</option>
-              <option value="apprenant">Apprenant</option>
-            </select>
-            <select value={statutFiltre} onChange={(e) => setStatutFiltre(e.target.value)}>
-              <option value="">Tous les statuts</option>
-              <option value="actif">Actifs</option>
-              <option value="inactif">Inactifs</option>
-            </select>
-            <button type="button" className={styles.refreshButton} onClick={() => mutate()}><RefreshCw size={16} /> Actualiser</button>
-          </div>
 
-          {succesSuppression && <div className={styles.success}>{succesSuppression}</div>}
-          {erreurSuppression && (
-            <div className={styles.error}>
-              <strong>Erreur</strong>
-              <p>{erreurSuppression}</p>
-              <button type="button" onClick={() => setErreurSuppression("")}>Fermer</button>
+            <div className={styles.filters}>
+              <div className={styles.searchBox}><Search size={18} /><input type="search" placeholder="Rechercher par nom ou email..." value={recherche} onChange={(e) => setRecherche(e.target.value)} /></div>
+              <select value={roleFiltre} onChange={(e) => setRoleFiltre(e.target.value)}>
+                <option value="">Tous les rôles</option>
+                <option value="administrateur">Administrateur</option>
+                <option value="formateur">Formateur</option>
+                <option value="apprenant">Apprenant</option>
+              </select>
+              <select value={statutFiltre} onChange={(e) => setStatutFiltre(e.target.value)}>
+                <option value="">Tous les statuts</option>
+                <option value="actif">Actifs</option>
+                <option value="inactif">Inactifs</option>
+              </select>
             </div>
-          )}
 
-          {isLoading ? (
-            <div className={styles.state}><div className={styles.spinner}></div>Chargement des utilisateurs...</div>
-          ) : error ? (
-            <div className={styles.error}>
-              <strong>Une erreur est survenue</strong>
-              <p>{error.message}</p>
-              <p className={styles.errorSmall}>API = {API}/utilisateurs</p>
-              <div className={styles.errorActions}>
-                <button type="button" onClick={() => mutate()}>Réessayer</button>
-                <button type="button" onClick={deconnexion}>Se reconnecter en admin</button>
+            {succesSuppression && <div className={styles.success}>{succesSuppression}</div>}
+            {erreurSuppression && <div className={styles.error}><strong>Erreur</strong><p>{erreurSuppression}</p><button type="button" onClick={() => setErreurSuppression("")}>Fermer</button></div>}
+
+            {isLoading ? (
+              <div className={styles.state}><div className={styles.spinner} />Chargement des utilisateurs...</div>
+            ) : error ? (
+              <div className={styles.error}>
+                <strong>Une erreur est survenue</strong><p>{error.message}</p><p className={styles.errorSmall}>API = {API}/utilisateurs</p>
+                <div className={styles.errorActions}><button type="button" onClick={() => mutate()}>Réessayer</button><button type="button" onClick={deconnexion}>Se reconnecter en admin</button></div>
               </div>
-            </div>
-          ) : utilisateursFiltres.length === 0 ? (
-            <div className={styles.empty}>
-              <div className={styles.emptyIcon}><Users size={36} /></div>
-              <h3>{utilisateurs.length === 0 ? "Aucun utilisateur pour le moment" : "Aucun utilisateur trouvé"}</h3>
-              <p>{utilisateurs.length === 0 ? "Commencez par ajouter votre premier utilisateur." : "Essayez de modifier votre recherche ou votre filtre."}</p>
-              {utilisateurs.length === 0 && <Link href="/dashboard/admin/utilisateurs/ajouter">Ajouter mon premier utilisateur</Link>}
-            </div>
-          ) : (
-            <div className={styles.userList}>
-              {utilisateursFiltres.map((user) => {
-                const id = getIdUtilisateur(user);
-                const rn = roleNormalise(user.role);
-                const actif = estActif(user);
-                const isAdmin = rn === "administrateur";
-                return (
-                  <article className={styles.userRow} key={id}>
-                    <div className={styles.userMain}>
-                      <span className={styles.userAvatar}>{initiales(user)}</span>
-                      <div className={styles.userInfos}>
-                        <h3>{nomUtilisateur(user)}</h3>
-                        <p><Mail size={13} /> {user.email || "Email indisponible"}</p>
-                      </div>
-                    </div>
+            ) : utilisateursFiltres.length === 0 ? (
+              <div className={styles.empty}>
+                <div className={styles.emptyIcon}><Users size={32} /></div>
+                <h3>{utilisateurs.length === 0 ? "Aucun utilisateur pour le moment" : "Aucun utilisateur trouvé"}</h3>
+                <p>{utilisateurs.length === 0 ? "Commencez par ajouter votre premier utilisateur." : "Essayez de modifier votre recherche ou votre filtre."}</p>
+                {utilisateurs.length === 0 && <Link href="/dashboard/admin/utilisateurs/ajouter">Ajouter mon premier utilisateur</Link>}
+              </div>
+            ) : (
+              <div className={styles.tableWrap}>
+                <table className={styles.table}>
+                  <thead>
+                    <tr><th>Utilisateur</th><th>Rôle</th><th>Statut</th><th>Date</th><th className={styles.thRight}>Actions</th></tr>
+                  </thead>
+                  <tbody>
+                    {utilisateursFiltres.map((user) => {
+                      const id = getIdUtilisateur(user);
+                      const rn = roleNormalise(user.role);
+                      const actif = estActif(user);
+                      const isAdmin = rn === "administrateur";
+                      return (
+                        <tr key={id}>
+                          <td>
+                            <div className={styles.userCell}>
+                              <span className={styles.userAvatar}>{initiales(user)}</span>
+                              <div><strong>{nomUtilisateur(user)}</strong><span><Mail size={12} /> {user.email || "Email indisponible"}</span></div>
+                            </div>
+                          </td>
+                          <td><span className={`${styles.badge} ${rn === "formateur" ? styles.badgeFormateur : rn === "apprenant" ? styles.badgeApprenant : styles.badgeAdmin}`}>{roleLabel(user.role)}</span></td>
+                          <td><span className={`${styles.badge} ${actif ? styles.badgeActif : styles.badgeInactif}`}><span className={styles.dot} />{actif ? "Actif" : "Inactif"}</span></td>
+                          <td className={styles.dateCell}>{formatDate(user.dateCreation || user.createdAt || user.dateInscription)}</td>
+                          <td>
+                            <div className={styles.actions}>
+                              <Link href={`/dashboard/admin/utilisateurs/modifier?id=${encodeURIComponent(id)}`} className={styles.btnEdit}><Pencil size={14} /> Modifier</Link>
+                              {!isAdmin && (
+                                <button type="button" className={actif ? styles.btnOff : styles.btnOn} onClick={() => basculerStatut(user)} disabled={basculement !== null}>
+                                  <Power size={14} />{basculement === id ? "..." : actif ? "Désactiver" : "Activer"}
+                                </button>
+                              )}
+                              <button type="button" className={styles.btnDelete} onClick={() => supprimerUtilisateur(user)} disabled={suppression !== null}><Trash2 size={14} />{suppression === id ? "..." : "Supprimer"}</button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
 
-                    <div className={styles.userMeta}>
-                      <span className={`${styles.roleBadge} ${rn === "formateur" ? styles.roleTrainer : rn === "apprenant" ? styles.roleLearner : styles.roleAdmin}`}>
-                        {roleLabel(user.role)}
-                      </span>
-                      <span className={`${styles.roleBadge} ${actif ? styles.roleLearner : styles.roleAdmin}`}>
-                        {actif ? "Actif" : "Inactif"}
-                      </span>
-                      <span className={styles.userDate}>{formatDate(user.dateCreation || user.createdAt || user.dateInscription)}</span>
-                    </div>
-
-                    <div className={styles.cardActions}>
-                      <Link href={`/dashboard/admin/utilisateurs/modifier?id=${encodeURIComponent(id)}`} className={styles.editButton}><Pencil size={15} /> Modifier</Link>
-                      {!isAdmin && (
-                        <button type="button" className={styles.editButton} onClick={() => basculerStatut(user)} disabled={basculement !== null}>
-                          <Power size={15} />{basculement === id ? "..." : actif ? "Désactiver" : "Activer"}
-                        </button>
-                      )}
-                      <button type="button" className={styles.deleteButton} onClick={() => supprimerUtilisateur(user)} disabled={suppression !== null}><Trash2 size={15} />{suppression === id ? "..." : "Supprimer"}</button>
-                    </div>
-                  </article>
-                );
-              })}
-            </div>
-          )}
-        </section>
+          <footer className={styles.footer}><span>© 2026 Learning Pro</span><Link href="/dashboard/admin">Retour tableau de bord <ChevronRight size={14} /></Link></footer>
+        </main>
       </div>
-
-      <nav className={styles.bottomNav}>
-        <Link href="/dashboard/admin" className={styles.bottomNavLink}>Tableau de bord</Link>
-        <Link href="/dashboard/admin/utilisateurs" className={`${styles.bottomNavLink} ${styles.bottomNavActive}`}>Utilisateurs</Link>
-        <Link href="/dashboard/admin/utilisateurs/ajouter" className={styles.bottomNavLink}>Ajouter</Link>
-        <Link href="/dashboard/admin/profil" className={styles.bottomNavLink}>Profil</Link>
-      </nav>
-    </main>
+    </div>
   );
 }
