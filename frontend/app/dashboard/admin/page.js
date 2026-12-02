@@ -18,7 +18,9 @@ import {
   User,
   Mail,
   ChevronRight,
-  Camera,
+  BookOpen,
+  Layers,
+  Power,
 } from "lucide-react";
 import styles from "./admin.module.css";
 
@@ -56,10 +58,14 @@ function lireUtilisateurStocke() {
   }
 }
 
-async function requete(url, token) {
+async function requete(url, token, options = {}) {
   const response = await fetch(url, {
-    headers: token ? { Authorization: `Bearer ${token}` } : {},
+    headers: {
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(options.method ? { "Content-Type": "application/json" } : {}),
+    },
     cache: "no-store",
+    ...options,
   });
   const text = await response.text();
   let data = {};
@@ -76,7 +82,7 @@ async function requete(url, token) {
 
 function extraireListe(data) {
   if (Array.isArray(data)) return data;
-  for (const key of ["utilisateurs", "users", "data"]) {
+  for (const key of ["utilisateurs", "users", "formations", "data"]) {
     if (Array.isArray(data?.[key])) return data[key];
   }
   return [];
@@ -132,8 +138,14 @@ function roleLabel(role) {
   }
 }
 
+function estActif(item) {
+  return item.actif !== false && item.statut !== "inactif" && item.etat !== "desactive";
+}
+
 export default function AdminDashboard() {
   const [utilisateurs, setUtilisateurs] = useState([]);
+  const [formations, setFormations] = useState([]);
+  const [stats, setStats] = useState(null);
   const [admin, setAdmin] = useState({
     nom: "Administrateur",
     email: "",
@@ -143,6 +155,7 @@ export default function AdminDashboard() {
   const [chargement, setChargement] = useState(true);
   const [erreurUtilisateur, setErreurUtilisateur] = useState("");
   const [recherche, setRecherche] = useState("");
+  const [rechercheFormation, setRechercheFormation] = useState("");
   const [menuMobile, setMenuMobile] = useState(false);
   const [tokenPresent, setTokenPresent] = useState(false);
   const [menuProfil, setMenuProfil] = useState(false);
@@ -182,8 +195,14 @@ export default function AdminDashboard() {
     setTokenPresent(Boolean(token));
     if (token) construireProfilAdmin(token);
     try {
-      const data = await requete(`${API}/utilisateurs`, token);
-      setUtilisateurs(extraireListe(data));
+      const [dataUsers, dataFormations, dataStats] = await Promise.all([
+        requete(`${API}/utilisateurs`, token),
+        requete(`${API}/formations`, token).catch(() => []),
+        requete(`${API}/statistiques`, token).catch(() => null),
+      ]);
+      setUtilisateurs(extraireListe(dataUsers));
+      setFormations(extraireListe(dataFormations));
+      setStats(dataStats);
     } catch (err) {
       setUtilisateurs([]);
       setErreurUtilisateur(`DEBUG: ${err.message} | API=${API}/utilisateurs | token=${token ? "present" : "ABSENT"} | role=${lirePayload(token).role || "?"}`);
@@ -198,9 +217,15 @@ export default function AdminDashboard() {
       setTokenPresent(Boolean(token));
       if (token) construireProfilAdmin(token);
       try {
-        const data = await requete(`${API}/utilisateurs`, token);
+        const [dataUsers, dataFormations, dataStats] = await Promise.all([
+          requete(`${API}/utilisateurs`, token),
+          requete(`${API}/formations`, token).catch(() => []),
+          requete(`${API}/statistiques`, token).catch(() => null),
+        ]);
         if (!actif) return;
-        setUtilisateurs(extraireListe(data));
+        setUtilisateurs(extraireListe(dataUsers));
+        setFormations(extraireListe(dataFormations));
+        setStats(dataStats);
       } catch (err) {
         if (!actif) return;
         setErreurUtilisateur(`DEBUG: ${err.message} | API=${API}/utilisateurs | token=${token ? "present" : "ABSENT"} | role=${lirePayload(token).role || "?"}`);
@@ -208,18 +233,40 @@ export default function AdminDashboard() {
       if (actif) setChargement(false);
     }
     initialiser();
-    return () => {
-      actif = false;
-    };
+    return () => { actif = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const formateurs = utilisateurs.filter(
-    (u) => (u.role || "").toLowerCase() === "formateur"
-  );
-  const apprenants = utilisateurs.filter(
-    (u) => (u.role || "").toLowerCase() === "apprenant"
-  );
+  async function basculerUtilisateur(user) {
+    const token = getToken();
+    const id = user.idUtilisateur || user.id;
+    const nouvelEtat = !estActif(user);
+    if (!confirm(`${nouvelEtat ? "Activer" : "Désactiver"} ${nomUtilisateur(user)} ?`)) return;
+    try {
+      await requete(`${API}/utilisateurs/${id}/statut`, token, {
+        method: "PATCH",
+        body: JSON.stringify({ actif: nouvelEtat }),
+      });
+      setUtilisateurs((prev) => prev.map((u) => (u.idUtilisateur || u.id) === id ? { ...u, actif: nouvelEtat } : u));
+    } catch (err) { alert(err.message); }
+  }
+
+  async function basculerFormation(formation) {
+    const token = getToken();
+    const id = formation.numFormation || formation.id;
+    const nouvelEtat = !estActif(formation);
+    if (!confirm(`${nouvelEtat ? "Activer" : "Désactiver"} la formation "${formation.titre || formation.description}" ?`)) return;
+    try {
+      await requete(`${API}/formations/${id}/statut`, token, {
+        method: "PATCH",
+        body: JSON.stringify({ actif: nouvelEtat }),
+      });
+      setFormations((prev) => prev.map((f) => (f.numFormation || f.id) === id ? { ...f, actif: nouvelEtat } : f));
+    } catch (err) { alert(err.message); }
+  }
+
+  const formateurs = utilisateurs.filter((u) => (u.role || "").toLowerCase() === "formateur");
+  const apprenants = utilisateurs.filter((u) => (u.role || "").toLowerCase() === "apprenant");
 
   const utilisateursRecents = [...utilisateurs]
     .sort((a, b) => {
@@ -235,25 +282,22 @@ export default function AdminDashboard() {
       (u.email || "").toLowerCase().includes(recherche.toLowerCase())
   );
 
+  const formationsRecentes = [...formations]
+    .sort((a, b) => {
+      const dateA = new Date(a.dateCreation || a.createdAt || 0);
+      const dateB = new Date(b.dateCreation || b.createdAt || 0);
+      return dateB - dateA;
+    })
+    .slice(0, 5)
+    .filter((f) => (f.titre || f.description || "").toLowerCase().includes(rechercheFormation.toLowerCase()));
+
   const statistiques = [
-    {
-      titre: "Utilisateurs",
-      valeur: utilisateurs.length,
-      description: "Total des comptes",
-      icone: Users,
-    },
-    {
-      titre: "Formateurs",
-      valeur: formateurs.length,
-      description: "Créateurs de formations",
-      icone: GraduationCap,
-    },
-    {
-      titre: "Apprenants",
-      valeur: apprenants.length,
-      description: "Membres inscrits",
-      icone: User,
-    },
+    { titre: "Utilisateurs", valeur: stats?.totalUtilisateurs ?? utilisateurs.length, description: "Total des comptes", icone: Users },
+    { titre: "Formateurs", valeur: stats?.totalFormateurs ?? formateurs.length, description: "Créateurs de formations", icone: GraduationCap },
+    { titre: "Apprenants", valeur: stats?.totalApprenants ?? apprenants.length, description: "Membres inscrits", icone: User },
+    { titre: "Formations", valeur: stats?.totalFormations ?? formations.length, description: "Total des formations", icone: BookOpen },
+    { titre: "Modules", valeur: stats?.totalModules ?? 0, description: "Total des modules", icone: Layers },
+    { titre: "Actifs", valeur: stats?.totalUtilisateursActifs ?? utilisateurs.filter(estActif).length, description: "Comptes actifs", icone: ShieldCheck },
   ];
 
   function deconnexion() {
@@ -305,6 +349,10 @@ export default function AdminDashboard() {
           <Link href="/dashboard/admin/utilisateurs" className={styles.navLink}>
             <Users size={20} />
             <span>Gestion utilisateurs</span>
+          </Link>
+          <Link href="/dashboard/admin/formations" className={styles.navLink}>
+            <BookOpen size={20} />
+            <span>Gestion formations</span>
           </Link>
           <Link href="/dashboard/admin/utilisateurs/ajouter" className={styles.navLink}>
             <UserPlus size={20} />
@@ -393,7 +441,7 @@ export default function AdminDashboard() {
                 Espace administration
               </span>
               <h2>Bienvenue, {admin.nom} !</h2>
-              <p>Gérez les utilisateurs de votre plateforme Learning Pro.</p>
+              <p>Gérez les utilisateurs et supervisez les formations de votre plateforme Learning Pro.</p>
               <div className={styles.welcomeProfil}>
                 {admin.photo ? (
                   // eslint-disable-next-line @next/next/no-img-element
@@ -412,8 +460,8 @@ export default function AdminDashboard() {
                   Gérer les utilisateurs
                   <ArrowRight size={17} />
                 </Link>
-                <Link href="/dashboard/admin/profil" className={styles.welcomeButtonSecondary}>
-                  <User size={17} /> Mon profil
+                <Link href="/dashboard/admin/formations" className={styles.welcomeButtonSecondary}>
+                  <BookOpen size={17} /> Voir les formations
                 </Link>
               </div>
             </div>
@@ -431,7 +479,7 @@ export default function AdminDashboard() {
           </section>
           {!tokenPresent && (
             <div className={styles.errorMessage}>
-              Aucun token de connexion n&apos;a été trouvé. Les données nécessitant une authentification ne seront pas disponibles. Vous pouvez néanmoins accéder à la page.
+              Aucun token de connexion n&apos;a été trouvé.
             </div>
           )}
           {erreurUtilisateur && (
@@ -486,7 +534,17 @@ export default function AdminDashboard() {
                 </div>
                 <div className={styles.actionText}>
                   <h3>Gérer les utilisateurs</h3>
-                  <p>Consulter et gérer tous les comptes</p>
+                  <p>Activer / désactiver les comptes</p>
+                </div>
+                <ExternalLink size={19} />
+              </Link>
+              <Link href="/dashboard/admin/formations" className={styles.actionCard}>
+                <div className={styles.actionIcon}>
+                  <BookOpen size={23} />
+                </div>
+                <div className={styles.actionText}>
+                  <h3>Gérer les formations</h3>
+                  <p>Activer / désactiver les formations</p>
                 </div>
                 <ExternalLink size={19} />
               </Link>
@@ -520,23 +578,89 @@ export default function AdminDashboard() {
                   <p>Aucun utilisateur trouvé.</p>
                 </div>
               ) : (
-                utilisateursFiltres.map((user, index) => (
-                  <div className={styles.userRow} key={user.idUtilisateur || user.id || index}>
-                    <div className={styles.userIdentity}>
-                      <div className={styles.userAvatar}>{initiales(user)}</div>
-                      <div className={styles.userDetails}>
-                        <strong>{nomUtilisateur(user)}</strong>
-                        <span>{user.email || "Email indisponible"}</span>
+                utilisateursFiltres.map((user, index) => {
+                  const actif = estActif(user);
+                  const isAdmin = ["admin", "administrateur"].includes((user.role || "").toLowerCase());
+                  return (
+                    <div className={styles.userRow} key={user.idUtilisateur || user.id || index}>
+                      <div className={styles.userIdentity}>
+                        <div className={styles.userAvatar}>{initiales(user)}</div>
+                        <div className={styles.userDetails}>
+                          <strong>{nomUtilisateur(user)}</strong>
+                          <span>{user.email || "Email indisponible"}</span>
+                        </div>
+                      </div>
+                      <div className={styles.userMeta}>
+                        <span className={`${styles.roleBadge} ${styles.roleBlue}`}>
+                          {roleLabel(user.role)}
+                        </span>
+                        <span className={`${styles.roleBadge} ${actif ? styles.roleBlue : styles.roleGray}`}>
+                          {actif ? "Actif" : "Inactif"}
+                        </span>
+                        <span className={styles.userDate}>{formatDate(user.dateCreation || user.createdAt || user.dateInscription)}</span>
+                        {!isAdmin && (
+                          <button type="button" onClick={() => basculerUtilisateur(user)} className={styles.toggleButton}>
+                            <Power size={14} /> {actif ? "Désactiver" : "Activer"}
+                          </button>
+                        )}
                       </div>
                     </div>
-                    <div className={styles.userMeta}>
-                      <span className={`${styles.roleBadge} ${(user.role || "").toLowerCase() === "formateur" ? styles.roleTrainer : (user.role || "").toLowerCase() === "apprenant" ? styles.roleLearner : styles.roleAdmin}`}>
-                        {roleLabel(user.role)}
-                      </span>
-                      <span className={styles.userDate}>{formatDate(user.dateCreation || user.createdAt || user.dateInscription)}</span>
+                  );
+                })
+              )}
+            </div>
+          </section>
+          <section className={styles.usersSection}>
+            <div className={styles.usersHeader}>
+              <div className={styles.sectionHeading}>
+                <div>
+                  <h2>Formations récentes</h2>
+                  <p>Supervision uniquement — contenu géré par le formateur</p>
+                </div>
+              </div>
+              <Link href="/dashboard/admin/formations" className={styles.viewAll}>
+                Tout afficher
+                <ArrowRight size={16} />
+              </Link>
+            </div>
+            <div className={styles.searchBox}>
+              <Search size={18} />
+              <input type="text" placeholder="Rechercher une formation..." value={rechercheFormation} onChange={(e) => setRechercheFormation(e.target.value)} />
+            </div>
+            <div className={styles.userList}>
+              {chargement ? (
+                <div className={styles.emptyState}>
+                  <p>Chargement des formations...</p>
+                </div>
+              ) : formationsRecentes.length === 0 ? (
+                <div className={styles.emptyState}>
+                  <BookOpen size={25} />
+                  <p>Aucune formation trouvée.</p>
+                </div>
+              ) : (
+                formationsRecentes.map((f, index) => {
+                  const actif = estActif(f);
+                  return (
+                    <div className={styles.userRow} key={f.numFormation || f.id || index}>
+                      <div className={styles.userIdentity}>
+                        <div className={styles.userAvatar}><BookOpen size={18} /></div>
+                        <div className={styles.userDetails}>
+                          <strong>{f.titre || f.description || "Formation"}</strong>
+                          <span>{f.description && f.titre ? f.description : ""}{f.dateDebut ? ` • ${formatDate(f.dateDebut)}` : ""}{f.dateFin ? ` → ${formatDate(f.dateFin)}` : ""}</span>
+                        </div>
+                      </div>
+                      <div className={styles.userMeta}>
+                        <span className={`${styles.roleBadge} ${actif ? styles.roleBlue : styles.roleGray}`}>
+                          {actif ? "Actif" : "Inactif"}
+                        </span>
+                        <span className={styles.userDate}>{formatDate(f.dateCreation || f.createdAt)}</span>
+                        <button type="button" onClick={() => basculerFormation(f)} className={styles.toggleButton}>
+                          <Power size={14} /> {actif ? "Désactiver" : "Activer"}
+                        </button>
+                      </div>
                     </div>
-                  </div>
-                ))
+                  );
+                })
               )}
             </div>
           </section>

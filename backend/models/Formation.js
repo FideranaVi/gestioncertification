@@ -1,4 +1,3 @@
-
 const { DataTypes } = require("sequelize");
 const sequelize = require("../config/database");
 
@@ -23,12 +22,16 @@ const Formation = sequelize.define("Formation", {
   dateFin: {
     type: DataTypes.DATEONLY,
     allowNull: true
-    
   },
   idFormateur: {
-  type: DataTypes.INTEGER,
-  allowNull: true
-}
+    type: DataTypes.INTEGER,
+    allowNull: true
+  },
+  actif: {
+    type: DataTypes.BOOLEAN,
+    allowNull: false,
+    defaultValue: true
+  }
 }, {
   tableName: "formation",
   timestamps: false,

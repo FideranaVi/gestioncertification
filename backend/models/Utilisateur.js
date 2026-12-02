@@ -1,4 +1,3 @@
-
 const { DataTypes } = require("sequelize");
 const sequelize = require("../config/database");
 
@@ -43,6 +42,12 @@ const Utilisateur = sequelize.define(
       ),
       allowNull: false,
       defaultValue: "apprenant"
+    },
+
+    actif: {
+      type: DataTypes.BOOLEAN,
+      allowNull: false,
+      defaultValue: true
     }
   },
   {

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import useSWR from "swr";
 import {
-  Users, Search, Plus, Pencil, Trash2, Mail, GraduationCap, User, RefreshCw,
+  Users, Search, Plus, Pencil, Trash2, Mail, GraduationCap, User, RefreshCw, Power, CheckCircle2, XCircle,
 } from "lucide-react";
 import styles from "./utilisateur.module.css";
 import { obtenirApiAdmin } from "@/lib/api";
@@ -106,13 +106,20 @@ function roleNormalise(role) {
   return r;
 }
 
+// Actif = true par défaut si la colonne n'existe pas encore côté backend
+function estActif(user) {
+  return user.actif !== false && user.statut !== "inactif" && user.etat !== "desactive";
+}
+
 export default function AdminUtilisateursPage() {
   const router = useRouter();
   const [recherche, setRecherche] = useState("");
   const [roleFiltre, setRoleFiltre] = useState("");
+  const [statutFiltre, setStatutFiltre] = useState(""); // "", "actif", "inactif"
   const [suppression, setSuppression] = useState(null);
   const [erreurSuppression, setErreurSuppression] = useState("");
   const [succesSuppression, setSuccesSuppression] = useState("");
+  const [basculement, setBasculement] = useState(null);
 
   const { data, error, isLoading, mutate } = useSWR(
     ["admin-utilisateurs", recherche, roleFiltre],
@@ -123,16 +130,24 @@ export default function AdminUtilisateursPage() {
   const utilisateurs = useMemo(() => data || [], [data]);
 
   const utilisateursFiltres = useMemo(() => {
-    return [...utilisateurs].sort((a, b) => {
-      const dateA = new Date(a.dateCreation || a.createdAt || a.dateInscription || 0);
-      const dateB = new Date(b.dateCreation || b.createdAt || b.dateInscription || 0);
-      return dateB - dateA;
-    });
-  }, [utilisateurs]);
+    return [...utilisateurs]
+      .filter((u) => {
+        if (statutFiltre === "actif") return estActif(u);
+        if (statutFiltre === "inactif") return !estActif(u);
+        return true;
+      })
+      .sort((a, b) => {
+        const dateA = new Date(a.dateCreation || a.createdAt || a.dateInscription || 0);
+        const dateB = new Date(b.dateCreation || b.createdAt || b.dateInscription || 0);
+        return dateB - dateA;
+      });
+  }, [utilisateurs, statutFiltre]);
 
   const totalFormateurs = useMemo(() => utilisateurs.filter((u) => roleNormalise(u.role) === "formateur").length, [utilisateurs]);
   const totalApprenants = useMemo(() => utilisateurs.filter((u) => roleNormalise(u.role) === "apprenant").length, [utilisateurs]);
   const totalAdmins = useMemo(() => utilisateurs.filter((u) => roleNormalise(u.role) === "administrateur").length, [utilisateurs]);
+  const totalActifs = useMemo(() => utilisateurs.filter((u) => estActif(u)).length, [utilisateurs]);
+  const totalInactifs = useMemo(() => utilisateurs.filter((u) => !estActif(u)).length, [utilisateurs]);
 
   const deconnexion = () => {
     localStorage.removeItem("token");
@@ -140,6 +155,34 @@ export default function AdminUtilisateursPage() {
     localStorage.removeItem("utilisateur");
     localStorage.removeItem("user");
     router.push("/connexion");
+  };
+
+  const basculerStatut = async (user) => {
+    const id = getIdUtilisateur(user);
+    if (!id) { setErreurSuppression("Identifiant de l'utilisateur introuvable."); return; }
+    const nouvelEtat = !estActif(user);
+    const confirmation = window.confirm(`Voulez-vous vraiment ${nouvelEtat ? "activer" : "désactiver"} ${nomUtilisateur(user)} ?`);
+    if (!confirmation) return;
+    try {
+      setBasculement(id);
+      setErreurSuppression("");
+      setSuccesSuppression("");
+      const token = getToken();
+      if (!token) throw new Error("Session expirée. Veuillez vous reconnecter.");
+      const response = await fetch(`${API}/utilisateurs/${encodeURIComponent(id)}/statut`, {
+        method: "PATCH",
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ actif: nouvelEtat }),
+      });
+      const result = await lireReponse(response);
+      if (!response.ok) throw new Error(result.message || "Impossible de changer le statut.");
+      setSuccesSuppression(result.message || `Utilisateur ${nouvelEtat ? "activé" : "désactivé"} avec succès.`);
+      await mutate();
+    } catch (err) {
+      setErreurSuppression(err.message || "Impossible de changer le statut.");
+    } finally {
+      setBasculement(null);
+    }
   };
 
   const supprimerUtilisateur = async (user) => {
@@ -181,7 +224,7 @@ export default function AdminUtilisateursPage() {
           <div>
             <span className={styles.eyebrow}>ESPACE ADMIN</span>
             <h1>Gestion des utilisateurs</h1>
-            <p>Consultez, créez, modifiez et supprimez les comptes de la plateforme.</p>
+            <p>Consultez, créez, modifiez, activez / désactivez et supprimez les comptes de la plateforme.</p>
           </div>
           <div className={styles.headerActions}>
             <Link href="/dashboard/admin/utilisateurs/ajouter" className={styles.addButton}><Plus size={18} /> Ajouter un utilisateur</Link>
@@ -192,6 +235,8 @@ export default function AdminUtilisateursPage() {
           <article className={styles.statCard}><div className={styles.statIcon}><Users size={22} /></div><div><span>Total utilisateurs</span><strong>{utilisateurs.length}</strong></div></article>
           <article className={styles.statCard}><div className={styles.statIcon}><GraduationCap size={22} /></div><div><span>Formateurs</span><strong>{totalFormateurs}</strong></div></article>
           <article className={styles.statCard}><div className={styles.statIcon}><User size={22} /></div><div><span>Apprenants</span><strong>{totalApprenants}</strong></div></article>
+          <article className={styles.statCard}><div className={styles.statIcon}><CheckCircle2 size={22} /></div><div><span>Actifs</span><strong>{totalActifs}</strong></div></article>
+          <article className={styles.statCard}><div className={styles.statIcon}><XCircle size={22} /></div><div><span>Inactifs</span><strong>{totalInactifs}</strong></div></article>
           <article className={styles.statCard}><div className={styles.statIcon}><Search size={22} /></div><div><span>Admins</span><strong>{totalAdmins}</strong></div></article>
         </section>
 
@@ -212,13 +257,18 @@ export default function AdminUtilisateursPage() {
               <option value="formateur">Formateur</option>
               <option value="apprenant">Apprenant</option>
             </select>
+            <select value={statutFiltre} onChange={(e) => setStatutFiltre(e.target.value)}>
+              <option value="">Tous les statuts</option>
+              <option value="actif">Actifs</option>
+              <option value="inactif">Inactifs</option>
+            </select>
             <button type="button" className={styles.refreshButton} onClick={() => mutate()}><RefreshCw size={16} /> Actualiser</button>
           </div>
 
           {succesSuppression && <div className={styles.success}>{succesSuppression}</div>}
           {erreurSuppression && (
             <div className={styles.error}>
-              <strong>Erreur de suppression</strong>
+              <strong>Erreur</strong>
               <p>{erreurSuppression}</p>
               <button type="button" onClick={() => setErreurSuppression("")}>Fermer</button>
             </div>
@@ -248,6 +298,8 @@ export default function AdminUtilisateursPage() {
               {utilisateursFiltres.map((user) => {
                 const id = getIdUtilisateur(user);
                 const rn = roleNormalise(user.role);
+                const actif = estActif(user);
+                const isAdmin = rn === "administrateur";
                 return (
                   <article className={styles.userRow} key={id}>
                     <div className={styles.userMain}>
@@ -262,11 +314,19 @@ export default function AdminUtilisateursPage() {
                       <span className={`${styles.roleBadge} ${rn === "formateur" ? styles.roleTrainer : rn === "apprenant" ? styles.roleLearner : styles.roleAdmin}`}>
                         {roleLabel(user.role)}
                       </span>
+                      <span className={`${styles.roleBadge} ${actif ? styles.roleLearner : styles.roleAdmin}`}>
+                        {actif ? "Actif" : "Inactif"}
+                      </span>
                       <span className={styles.userDate}>{formatDate(user.dateCreation || user.createdAt || user.dateInscription)}</span>
                     </div>
 
                     <div className={styles.cardActions}>
                       <Link href={`/dashboard/admin/utilisateurs/modifier?id=${encodeURIComponent(id)}`} className={styles.editButton}><Pencil size={15} /> Modifier</Link>
+                      {!isAdmin && (
+                        <button type="button" className={styles.editButton} onClick={() => basculerStatut(user)} disabled={basculement !== null}>
+                          <Power size={15} />{basculement === id ? "..." : actif ? "Désactiver" : "Activer"}
+                        </button>
+                      )}
                       <button type="button" className={styles.deleteButton} onClick={() => supprimerUtilisateur(user)} disabled={suppression !== null}><Trash2 size={15} />{suppression === id ? "..." : "Supprimer"}</button>
                     </div>
                   </article>
