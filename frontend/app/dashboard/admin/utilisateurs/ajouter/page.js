@@ -3,7 +3,11 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, UserPlus, Eye, EyeOff, ShieldCheck } from "lucide-react";
+import {
+  ArrowLeft, UserPlus, Eye, EyeOff, ShieldCheck,
+  LayoutDashboard, Users, BookOpen, User, LogOut,
+  GraduationCap, Menu, X, Plus, ChevronRight,
+} from "lucide-react";
 import styles from "./ajouter.module.css";
 
 import { obtenirApiAdmin } from "@/lib/api";
@@ -29,6 +33,7 @@ async function lireReponse(response) {
 
 export default function AjouterUtilisateurPage() {
   const router = useRouter();
+  const [menuMobile, setMenuMobile] = useState(false);
 
   const [formulaire, setFormulaire] = useState({
     nom: "",
@@ -110,142 +115,134 @@ export default function AjouterUtilisateurPage() {
     }
   }
 
+  function deconnexion() {
+    localStorage.removeItem("token");
+    sessionStorage.removeItem("token");
+    localStorage.removeItem("utilisateur");
+    localStorage.removeItem("user");
+    router.push("/connexion");
+  }
+
   return (
-    <main className={styles.page}>
-      <header className={styles.header}>
-        <div>
-          <span className={styles.eyebrow}>Administration / Utilisateurs</span>
-          <h1>Ajouter un utilisateur</h1>
-          <p>Créez un nouveau compte sur la plateforme Learning Pro.</p>
+    <div className={styles.layout}>
+      {menuMobile && <div className={styles.overlay} onClick={() => setMenuMobile(false)} />}
+
+      {/* ===== SIDEBAR ===== */}
+      <aside className={`${styles.sidebar} ${menuMobile ? styles.sidebarOpen : ""}`}>
+        <div className={styles.logo}>
+          <div className={styles.logoIcon}><GraduationCap size={22} /></div>
+          <div className={styles.logoText}><strong>Learning Pro</strong><span>Administration</span></div>
+          <button className={styles.closeSidebar} onClick={() => setMenuMobile(false)} aria-label="Fermer"><X size={18} /></button>
         </div>
 
-        <Link href="/dashboard/admin/utilisateurs" className={styles.backButton}>
-          <ArrowLeft size={17} /> Retour à la liste
-        </Link>
-      </header>
+        <p className={styles.menuLabel}>MENU</p>
+        <nav className={styles.navigation}>
+          <Link href="/dashboard/admin" className={styles.navLink}><LayoutDashboard size={19} /><span>Tableau de bord</span></Link>
+          <Link href="/dashboard/admin/utilisateurs" className={styles.navLink}><Users size={19} /><span>Utilisateurs</span></Link>
+          <Link href="/dashboard/admin/formations" className={styles.navLink}><BookOpen size={19} /><span>Formations</span></Link>
+          <Link href="/dashboard/admin/utilisateurs/ajouter" className={`${styles.navLink} ${styles.active}`}><Plus size={19} /><span>Ajouter un utilisateur</span></Link>
+          <Link href="/dashboard/admin/profil" className={styles.navLink}><User size={19} /><span>Mon profil</span></Link>
+        </nav>
 
-      <section className={styles.formCard}>
-        <div className={styles.formHeader}>
-          <div className={styles.formIcon}>
-            <UserPlus size={22} />
+        <div className={styles.sidebarBottom}>
+          <div className={styles.adminMini}>
+            <div className={styles.adminAvatar}><ShieldCheck size={18} /></div>
+            <div><strong>Administrateur</strong><span>Gestion plateforme</span></div>
           </div>
-          <div>
-            <h2>Informations du compte</h2>
-            <p>Remplissez les informations du nouvel utilisateur.</p>
-          </div>
+          <button className={styles.logoutButton} onClick={deconnexion}><LogOut size={18} /><span>Déconnexion</span></button>
         </div>
+      </aside>
 
-        {erreur && <div className={styles.error}>{erreur}</div>}
+      {/* ===== MAIN ===== */}
+      <div className={styles.main}>
+        <header className={styles.topBar}>
+          <button className={styles.menuBtn} onClick={() => setMenuMobile(true)} aria-label="Ouvrir le menu"><Menu size={20} /></button>
+          <div className={styles.topBarTitle}>
+            <span>Administration / Utilisateurs / Ajouter</span>
+            <h1>Ajouter un utilisateur</h1>
+          </div>
+          <Link href="/dashboard/admin/utilisateurs" className={styles.backButton}>
+            <ArrowLeft size={17} /> Retour à la liste
+          </Link>
+        </header>
 
-        <form onSubmit={ajouterUtilisateur}>
-          <div className={styles.grid}>
-            <div className={styles.field}>
-              <label htmlFor="nom">Nom *</label>
-              <input
-                id="nom"
-                name="nom"
-                value={formulaire.nom}
-                onChange={modifierChamp}
-                placeholder="Entrez le nom"
-                required
-              />
-            </div>
+        <main className={styles.content}>
+          <p className={styles.subtitle}>Créez un nouveau compte sur la plateforme Learning Pro.</p>
 
-            <div className={styles.field}>
-              <label htmlFor="prenom">Prénom *</label>
-              <input
-                id="prenom"
-                name="prenom"
-                value={formulaire.prenom}
-                onChange={modifierChamp}
-                placeholder="Entrez le prénom"
-                required
-              />
-            </div>
-
-            <div className={styles.field}>
-              <label htmlFor="email">Adresse email *</label>
-              <input
-                id="email"
-                name="email"
-                type="email"
-                value={formulaire.email}
-                onChange={modifierChamp}
-                placeholder="exemple@email.com"
-                required
-              />
-            </div>
-
-            <div className={styles.field}>
-              <label htmlFor="role">Rôle *</label>
-              <select
-                id="role"
-                name="role"
-                value={formulaire.role}
-                onChange={modifierChamp}
-                required
-              >
-                <option value="apprenant">Apprenant</option>
-                <option value="formateur">Formateur</option>
-                <option value="admin">Administrateur</option>
-              </select>
-              <small>Le rôle détermine les autorisations du compte.</small>
-            </div>
-
-            <div className={styles.field}>
-              <label htmlFor="pwd">Mot de passe *</label>
-              <div className={styles.passwordField}>
-                <input
-                  id="pwd"
-                  name="pwd"
-                  type={afficherPwd ? "text" : "password"}
-                  value={formulaire.pwd}
-                  onChange={modifierChamp}
-                  placeholder="Minimum 8 caractères"
-                  minLength={8}
-                  autoComplete="new-password"
-                  required
-                />
-                <button type="button" onClick={() => setAfficherPwd((v) => !v)}>
-                  {afficherPwd ? <EyeOff size={17} /> : <Eye size={17} />}
-                  {afficherPwd ? "Masquer" : "Afficher"}
-                </button>
+          <section className={styles.formCard}>
+            <div className={styles.formHeader}>
+              <div className={styles.formIcon}><UserPlus size={20} /></div>
+              <div>
+                <h2>Informations du compte</h2>
+                <p>Remplissez les informations du nouvel utilisateur.</p>
               </div>
             </div>
 
-            <div className={styles.field}>
-              <label htmlFor="confirmation">Confirmer le mot de passe *</label>
-              <div className={styles.passwordField}>
-                <input
-                  id="confirmation"
-                  type={afficherConfirmation ? "text" : "password"}
-                  value={confirmation}
-                  onChange={(e) => setConfirmation(e.target.value)}
-                  placeholder="Répétez le mot de passe"
-                  autoComplete="new-password"
-                  required
-                />
-                <button type="button" onClick={() => setAfficherConfirmation((v) => !v)}>
-                  {afficherConfirmation ? <EyeOff size={17} /> : <Eye size={17} />}
-                  {afficherConfirmation ? "Masquer" : "Afficher"}
+            {erreur && <div className={styles.error}>{erreur}</div>}
+
+            <form onSubmit={ajouterUtilisateur}>
+              <div className={styles.grid}>
+                <div className={styles.field}>
+                  <label htmlFor="nom">Nom *</label>
+                  <input id="nom" name="nom" value={formulaire.nom} onChange={modifierChamp} placeholder="Entrez le nom" required />
+                </div>
+
+                <div className={styles.field}>
+                  <label htmlFor="prenom">Prénom *</label>
+                  <input id="prenom" name="prenom" value={formulaire.prenom} onChange={modifierChamp} placeholder="Entrez le prénom" required />
+                </div>
+
+                <div className={styles.field}>
+                  <label htmlFor="email">Adresse email *</label>
+                  <input id="email" name="email" type="email" value={formulaire.email} onChange={modifierChamp} placeholder="exemple@email.com" required />
+                </div>
+
+                <div className={styles.field}>
+                  <label htmlFor="role">Rôle *</label>
+                  <select id="role" name="role" value={formulaire.role} onChange={modifierChamp} required>
+                    <option value="apprenant">Apprenant</option>
+                    <option value="formateur">Formateur</option>
+                    <option value="admin">Administrateur</option>
+                  </select>
+                  <small>Le rôle détermine les autorisations du compte.</small>
+                </div>
+
+                <div className={styles.field}>
+                  <label htmlFor="pwd">Mot de passe *</label>
+                  <div className={styles.passwordField}>
+                    <input id="pwd" name="pwd" type={afficherPwd ? "text" : "password"} value={formulaire.pwd} onChange={modifierChamp} placeholder="Minimum 8 caractères" minLength={8} autoComplete="new-password" required />
+                    <button type="button" onClick={() => setAfficherPwd((v) => !v)}>
+                      {afficherPwd ? <EyeOff size={17} /> : <Eye size={17} />}
+                      {afficherPwd ? "Masquer" : "Afficher"}
+                    </button>
+                  </div>
+                </div>
+
+                <div className={styles.field}>
+                  <label htmlFor="confirmation">Confirmer le mot de passe *</label>
+                  <div className={styles.passwordField}>
+                    <input id="confirmation" type={afficherConfirmation ? "text" : "password"} value={confirmation} onChange={(e) => setConfirmation(e.target.value)} placeholder="Répétez le mot de passe" autoComplete="new-password" required />
+                    <button type="button" onClick={() => setAfficherConfirmation((v) => !v)}>
+                      {afficherConfirmation ? <EyeOff size={17} /> : <Eye size={17} />}
+                      {afficherConfirmation ? "Masquer" : "Afficher"}
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <div className={styles.formActions}>
+                <Link href="/dashboard/admin/utilisateurs" className={styles.cancelButton}>Annuler</Link>
+                <button type="submit" className={styles.submitButton} disabled={enregistrement}>
+                  <ShieldCheck size={17} />
+                  {enregistrement ? "Création en cours..." : "Créer l'utilisateur"}
                 </button>
               </div>
-            </div>
-          </div>
+            </form>
+          </section>
 
-          <div className={styles.formActions}>
-            <Link href="/dashboard/admin/utilisateurs" className={styles.cancelButton}>
-              Annuler
-            </Link>
-            <button type="submit" className={styles.submitButton} disabled={enregistrement}>
-              <ShieldCheck size={17} />
-              {enregistrement ? "Création en cours..." : "Créer l'utilisateur"}
-            </button>
-          </div>
-        </form>
-      </section>
-
-      <footer className={styles.footer}>Learning Pro · Création de compte</footer>
-    </main>
+          <footer className={styles.footer}><span>© 2026 Learning Pro</span><Link href="/dashboard/admin/utilisateurs">Retour à la liste <ChevronRight size={14} /></Link></footer>
+        </main>
+      </div>
+    </div>
   );
 }

@@ -1,334 +1,507 @@
-/* ======================================================
-   ADMIN - AJOUTER UTILISATEUR - THEME 【entity-FACEBOOK¦canonical_name=Facebook】
-   Fond #f0f2f5 | Bleu #1877f2 | Cartes blanches
-   ====================================================== */
-
-.page {
+/* ===== LAYOUT ===== */
+.layout {
   min-height: 100vh;
-  background: #f0f2f5;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-  color: #1c1e21;
-  padding: 20px 20px 28px;
-}
-
-/* ---------- HEADER ---------- */
-.header {
-  max-width: 880px;
-  margin: 0 auto 18px;
   display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
-  flex-wrap: wrap;
+  background: #f8fafc;
+  color: #1e293b;
 }
 
-.eyebrow {
+.overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.4);
+  z-index: 40;
+}
+
+/* ===== SIDEBAR ===== */
+.sidebar {
+  width: 260px;
+  flex-shrink: 0;
+  background: #fff;
+  border-right: 1px solid #e2e8f0;
+  display: flex;
+  flex-direction: column;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  z-index: 50;
+}
+
+.logo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 20px 18px;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.logoIcon {
+  width: 40px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #eff6ff;
+  color: #2563eb;
+  border-radius: 10px;
+  flex-shrink: 0;
+}
+
+.logoText {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+
+.logoText strong {
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: -0.2px;
+}
+
+.logoText span {
   font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.6px;
-  color: #1877f2;
-  text-transform: uppercase;
+  color: #64748b;
 }
 
-.header h1 {
-  font-size: 26px;
-  font-weight: 700;
-  margin: 6px 0 6px;
-  line-height: 1.2;
+.closeSidebar {
+  display: none;
+  border: none;
+  background: #f1f5f9;
+  border-radius: 50%;
+  width: 32px;
+  height: 32px;
+  cursor: pointer;
+  align-items: center;
+  justify-content: center;
 }
 
-.header p {
-  color: #65676b;
+.menuLabel {
+  padding: 18px 18px 8px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  color: #94a3b8;
+}
+
+.navigation {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 0 12px;
+}
+
+.navLink {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  text-decoration: none;
+  color: #475569;
   font-size: 14px;
-  margin: 0;
+  font-weight: 500;
+}
+
+.navLink:hover {
+  background: #f1f5f9;
+  color: #1e293b;
+}
+
+.navLink.active {
+  background: #eff6ff;
+  color: #2563eb;
+  font-weight: 600;
+}
+
+.sidebarBottom {
+  margin-top: auto;
+  padding: 16px;
+  border-top: 1px solid #e2e8f0;
+}
+
+.adminMini {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px;
+  background: #f8fafc;
+  border-radius: 10px;
+  margin-bottom: 10px;
+}
+
+.adminAvatar {
+  width: 36px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  color: #2563eb;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.adminMini div {
+  display: flex;
+  flex-direction: column;
+}
+
+.adminMini strong {
+  font-size: 13px;
+}
+
+.adminMini span {
+  font-size: 12px;
+  color: #64748b;
+}
+
+.logoutButton {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 1px solid #e2e8f0;
+  background: #fff;
+  padding: 10px;
+  border-radius: 8px;
+  font-weight: 600;
+  font-size: 13px;
+  cursor: pointer;
+  color: #334155;
+}
+
+.logoutButton:hover {
+  background: #f1f5f9;
+}
+
+/* ===== MAIN ===== */
+.main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.topBar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  background: #fff;
+  border-bottom: 1px solid #e2e8f0;
+  padding: 16px 24px;
+}
+
+.menuBtn {
+  display: none;
+  border: 1px solid #e2e8f0;
+  background: #fff;
+  border-radius: 8px;
+  width: 38px;
+  height: 38px;
+  cursor: pointer;
+  align-items: center;
+  justify-content: center;
+}
+
+.topBarTitle {
+  flex: 1;
+}
+
+.topBarTitle span {
+  font-size: 12px;
+  color: #94a3b8;
+  font-weight: 500;
+}
+
+.topBarTitle h1 {
+  margin: 2px 0 0;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.3px;
 }
 
 .backButton {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  gap: 6px;
+  border: 1px solid #e2e8f0;
   background: #fff;
-  border: 1px solid #dddfe2;
-  color: #1c1e21;
-  padding: 10px 14px;
-  border-radius: 999px;
-  text-decoration: none;
+  color: #334155;
   font-weight: 600;
-  font-size: 14px;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
-  transition: background 0.2s, transform 0.15s;
+  font-size: 13px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  text-decoration: none;
   white-space: nowrap;
 }
 
 .backButton:hover {
-  background: #f0f2f5;
-  transform: translateY(-1px);
+  background: #f8fafc;
 }
 
-/* ---------- CARD ---------- */
-.formCard {
-  max-width: 880px;
+/* ===== CONTENT ===== */
+.content {
+  padding: 24px;
+  max-width: 900px;
+  width: 100%;
   margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.subtitle {
+  margin: 0;
+  color: #64748b;
+  font-size: 14px;
+}
+
+/* ===== FORM CARD ===== */
+.formCard {
   background: #fff;
+  border: 1px solid #e2e8f0;
   border-radius: 12px;
-  padding: 22px;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
+  padding: 24px;
 }
 
 .formHeader {
   display: flex;
   align-items: center;
-  gap: 14px;
-  padding-bottom: 18px;
-  margin-bottom: 18px;
-  border-bottom: 1px solid #f0f2f5;
+  gap: 12px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid #f1f5f9;
+  margin-bottom: 20px;
 }
 
 .formIcon {
-  width: 48px;
-  height: 48px;
-  border-radius: 50%;
-  background: #e7f3ff;
-  color: #1877f2;
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  flex-shrink: 0;
+  background: #eff6ff;
+  color: #2563eb;
+  border-radius: 10px;
 }
 
 .formHeader h2 {
-  font-size: 18px;
-  font-weight: 700;
   margin: 0 0 4px;
+  font-size: 16px;
+  font-weight: 700;
 }
 
 .formHeader p {
-  font-size: 13px;
-  color: #65676b;
   margin: 0;
+  color: #64748b;
+  font-size: 13px;
 }
 
-/* ---------- ERREUR ---------- */
 .error {
-  background: #ffebe9;
-  border: 1px solid #ffccd0;
-  color: #a8000f;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  color: #334155;
   padding: 12px 14px;
-  border-radius: 10px;
-  font-size: 14px;
+  border-radius: 8px;
+  font-size: 13px;
   font-weight: 500;
-  line-height: 1.5;
-  margin-bottom: 18px;
+  margin-bottom: 20px;
 }
 
-/* ---------- FORM ---------- */
 .grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 16px;
+  margin-bottom: 24px;
 }
 
 .field {
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: 6px;
 }
 
 .field label {
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 600;
-  color: #1c1e21;
+  color: #334155;
 }
 
 .field input,
 .field select {
   width: 100%;
-  background: #f0f2f5;
-  border: 1px solid transparent;
-  border-radius: 10px;
-  padding: 12px 14px;
+  border: 1px solid #e2e8f0;
+  background: #fff;
+  border-radius: 8px;
+  padding: 11px 12px;
   font-size: 14px;
-  color: #1c1e21;
   outline: none;
-  transition: background 0.2s, border-color 0.2s, box-shadow 0.2s;
-  box-sizing: border-box;
-}
-
-.field input::placeholder {
-  color: #8a8d91;
+  color: #1e293b;
 }
 
 .field input:focus,
 .field select:focus {
-  background: #fff;
-  border-color: #1877f2;
-  box-shadow: 0 0 0 2px rgba(24, 119, 242, 0.18);
+  border-color: #2563eb;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
 }
 
-.field select {
-  cursor: pointer;
-  appearance: none;
+.field input::placeholder {
+  color: #94a3b8;
 }
 
 .field small {
   font-size: 12px;
-  color: #65676b;
-  line-height: 1.4;
+  color: #64748b;
 }
 
-/* Password avec bouton Afficher / Masquer */
 .passwordField {
   display: flex;
-  align-items: center;
   gap: 8px;
-  background: #f0f2f5;
-  border: 1px solid transparent;
-  border-radius: 10px;
-  padding-right: 8px;
-  transition: border-color 0.2s, box-shadow 0.2s, background 0.2s;
-}
-
-.passwordField:focus-within {
-  background: #fff;
-  border-color: #1877f2;
-  box-shadow: 0 0 0 2px rgba(24, 119, 242, 0.18);
 }
 
 .passwordField input {
-  background: transparent;
-  border: none;
-  box-shadow: none;
-  padding: 12px 14px;
-}
-
-.passwordField input:focus {
-  box-shadow: none;
-  border: none;
+  flex: 1;
 }
 
 .passwordField button {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  flex-shrink: 0;
+  gap: 6px;
+  border: 1px solid #e2e8f0;
   background: #fff;
-  border: 1px solid #dddfe2;
-  color: #1c1e21;
-  padding: 7px 10px;
-  border-radius: 999px;
+  border-radius: 8px;
+  padding: 0 12px;
   font-size: 12px;
   font-weight: 600;
+  color: #475569;
   cursor: pointer;
-  transition: background 0.2s;
   white-space: nowrap;
 }
 
 .passwordField button:hover {
-  background: #e4e6eb;
+  background: #f8fafc;
 }
 
-/* ---------- ACTIONS ---------- */
 .formActions {
   display: flex;
   justify-content: flex-end;
   gap: 10px;
-  margin-top: 22px;
-  padding-top: 18px;
-  border-top: 1px solid #f0f2f5;
+  padding-top: 20px;
+  border-top: 1px solid #f1f5f9;
 }
 
 .cancelButton {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: #f0f2f5;
-  color: #1c1e21;
-  padding: 12px 18px;
+  border: 1px solid #e2e8f0;
+  background: #fff;
+  color: #334155;
+  font-weight: 600;
+  font-size: 13px;
+  padding: 11px 18px;
   border-radius: 8px;
   text-decoration: none;
-  font-weight: 600;
-  font-size: 14px;
-  transition: background 0.2s, transform 0.15s;
 }
 
 .cancelButton:hover {
-  background: #e4e6eb;
-  transform: translateY(-1px);
+  background: #f8fafc;
 }
 
 .submitButton {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  background: #1877f2;
+  justify-content: center;
+  gap: 7px;
+  background: #2563eb;
   color: #fff;
-  border: none;
-  padding: 12px 20px;
-  border-radius: 8px;
   font-weight: 600;
-  font-size: 14px;
+  font-size: 13px;
+  padding: 11px 18px;
+  border-radius: 8px;
+  border: none;
   cursor: pointer;
-  box-shadow: 0 2px 8px rgba(24, 119, 242, 0.3);
-  transition: background 0.2s, transform 0.15s, box-shadow 0.2s;
 }
 
-.submitButton:hover:not(:disabled) {
-  background: #166fe5;
-  transform: translateY(-1px);
-  box-shadow: 0 4px 12px rgba(24, 119, 242, 0.35);
+.submitButton:hover {
+  background: #1d4ed8;
 }
 
 .submitButton:disabled {
-  opacity: 0.65;
+  opacity: 0.6;
   cursor: not-allowed;
-  transform: none;
-  box-shadow: none;
 }
 
-/* ---------- FOOTER ---------- */
 .footer {
-  max-width: 880px;
-  margin: 16px auto 0;
-  text-align: center;
-  font-size: 13px;
-  color: #8a8d91;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 4px;
+  font-size: 12px;
+  color: #94a3b8;
 }
 
-/* ---------- RESPONSIVE ---------- */
-@media (max-width: 700px) {
-  .page {
-    padding: 14px 12px 22px;
+.footer a {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: #2563eb;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+/* ===== RESPONSIVE ===== */
+@media (max-width: 900px) {
+  .sidebar {
+    position: fixed;
+    left: -280px;
+    transition: left 0.25s ease;
+    height: 100vh;
   }
 
-  .header {
-    flex-direction: column;
+  .sidebarOpen {
+    left: 0;
   }
 
-  .header h1 {
-    font-size: 22px;
+  .closeSidebar {
+    display: flex;
   }
 
-  .backButton {
-    width: 100%;
-    justify-content: center;
+  .menuBtn {
+    display: flex;
+  }
+}
+
+@media (max-width: 600px) {
+  .content {
+    padding: 16px 12px;
   }
 
   .formCard {
-    padding: 16px 14px;
+    padding: 18px 14px;
   }
 
   .grid {
     grid-template-columns: 1fr;
-    gap: 14px;
+  }
+
+  .topBar {
+    padding: 14px;
+    flex-wrap: wrap;
   }
 
   .formActions {
     flex-direction: column-reverse;
   }
 
-  .cancelButton,
-  .submitButton {
+  .formActions a,
+  .formActions button {
     width: 100%;
-    justify-content: center;
   }
 }

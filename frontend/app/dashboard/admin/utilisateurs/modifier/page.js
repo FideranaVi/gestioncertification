@@ -3,6 +3,11 @@
 import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
+import {
+  LayoutDashboard, Users, BookOpen, User, LogOut,
+  GraduationCap, Menu, X, Plus, ChevronRight,
+  ShieldCheck, ArrowLeft, Pencil,
+} from "lucide-react";
 import styles from "./modifier.module.css";
 
 import { obtenirApiAdmin } from "@/lib/api";
@@ -26,6 +31,7 @@ function ModifierFormulaire() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const id = searchParams.get("id");
+  const [menuMobile, setMenuMobile] = useState(false);
 
   const [form, setForm] = useState({
     nom: "",
@@ -35,64 +41,57 @@ function ModifierFormulaire() {
     pwd: "",
   });
 
-  const [chargement, setChargement] = useState(true);
+  // Erreur id manquant gérée ici, PAS dans le useEffect
+  const [chargement, setChargement] = useState(() => !!id);
   const [enregistrement, setEnregistrement] = useState(false);
-  const [erreur, setErreur] = useState("");
+  const [erreur, setErreur] = useState(() => (id ? "" : "Identifiant utilisateur manquant."));
   const [succes, setSucces] = useState("");
 
+  // Aucun setState synchrone dans l'effect, tout est dans .then / .catch / .finally
   useEffect(() => {
-    let actif = true;
+    if (!id) return;
 
-    async function chargerUtilisateur() {
-      if (!id) {
-        setErreur("Identifiant utilisateur manquant.");
-        setChargement(false);
-        return;
-      }
+    let annule = false;
 
-      try {
+    Promise.resolve()
+      .then(() => {
         const token = getToken();
-        if (!token) {
-          throw new Error("Session expirée. Veuillez vous reconnecter.");
-        }
-
-        const response = await fetch(`${API}/utilisateurs/${encodeURIComponent(id)}`, {
+        if (!token) throw new Error("Session expirée. Veuillez vous reconnecter.");
+        return fetch(`${API}/utilisateurs/${encodeURIComponent(id)}`, {
           headers: { Authorization: `Bearer ${token}` },
           cache: "no-store",
         });
-
-        const data = await lireReponse(response);
-
+      })
+      .then((response) =>
+        lireReponse(response).then((data) => ({ response, data }))
+      )
+      .then(({ response, data }) => {
+        if (annule) return;
         if (!response.ok) {
           throw new Error(
             `HTTP ${response.status} : ${data.message || "Impossible de récupérer cet utilisateur."}`
           );
         }
-
         const utilisateur = data.utilisateur || data;
-
-        if (actif) {
-          let role = (utilisateur.role || "").toLowerCase();
-          if (role === "administrateur") role = "admin";
-          setForm({
-            nom: utilisateur.nom || "",
-            prenom: utilisateur.prenom || "",
-            email: utilisateur.email || "",
-            role: role,
-            pwd: "",
-          });
-        }
-      } catch (error) {
-        if (actif) setErreur(error.message);
-      } finally {
-        if (actif) setChargement(false);
-      }
-    }
-
-    chargerUtilisateur();
+        let role = (utilisateur.role || "").toLowerCase();
+        if (role === "administrateur") role = "admin";
+        setForm({
+          nom: utilisateur.nom || "",
+          prenom: utilisateur.prenom || "",
+          email: utilisateur.email || "",
+          role: role,
+          pwd: "",
+        });
+      })
+      .catch((error) => {
+        if (!annule) setErreur(error.message);
+      })
+      .finally(() => {
+        if (!annule) setChargement(false);
+      });
 
     return () => {
-      actif = false;
+      annule = true;
     };
   }, [id]);
 
@@ -168,135 +167,138 @@ function ModifierFormulaire() {
     }
   }
 
+  function deconnexion() {
+    localStorage.removeItem("token");
+    sessionStorage.removeItem("token");
+    localStorage.removeItem("utilisateur");
+    localStorage.removeItem("user");
+    router.push("/connexion");
+  }
+
   if (chargement) {
-    return <div className={styles.loading}>Chargement des informations...</div>;
+    return (
+      <div className={styles.layout}>
+        <div className={styles.loading}><div className={styles.spinner} />Chargement des informations...</div>
+      </div>
+    );
   }
 
   if (erreur && !form.nom && !form.prenom && !form.email) {
     return (
-      <main className={styles.page}>
-        <div className={styles.container}>
-          <div className={styles.error}>{erreur}</div>
-          <Link href="/dashboard/admin/utilisateurs" className={styles.backButton}>
-            ← Retour aux utilisateurs
-          </Link>
+      <div className={styles.layout}>
+        <div className={styles.main}>
+          <div className={styles.content}>
+            <div className={styles.error}>{erreur}</div>
+            <Link href="/dashboard/admin/utilisateurs" className={styles.backButton}>← Retour aux utilisateurs</Link>
+          </div>
         </div>
-      </main>
+      </div>
     );
   }
 
   return (
-    <main className={styles.page}>
-      <div className={styles.container}>
-        <header className={styles.header}>
-          <div>
-            <span className={styles.subtitle}>ESPACE ADMINISTRATEUR</span>
-            <h1>Modifier un utilisateur</h1>
-            <p>Actualisez les informations du compte utilisateur.</p>
+    <div className={styles.layout}>
+      {menuMobile && <div className={styles.overlay} onClick={() => setMenuMobile(false)} />}
+
+      <aside className={`${styles.sidebar} ${menuMobile ? styles.sidebarOpen : ""}`}>
+        <div className={styles.logo}>
+          <div className={styles.logoIcon}><GraduationCap size={22} /></div>
+          <div className={styles.logoText}><strong>Learning Pro</strong><span>Administration</span></div>
+          <button className={styles.closeSidebar} onClick={() => setMenuMobile(false)} aria-label="Fermer"><X size={18} /></button>
+        </div>
+
+        <p className={styles.menuLabel}>MENU</p>
+        <nav className={styles.navigation}>
+          <Link href="/dashboard/admin" className={styles.navLink}><LayoutDashboard size={19} /><span>Tableau de bord</span></Link>
+          <Link href="/dashboard/admin/utilisateurs" className={styles.navLink}><Users size={19} /><span>Utilisateurs</span></Link>
+          <Link href="/dashboard/admin/formations" className={styles.navLink}><BookOpen size={19} /><span>Formations</span></Link>
+          <Link href="/dashboard/admin/utilisateurs/ajouter" className={styles.navLink}><Plus size={19} /><span>Ajouter un utilisateur</span></Link>
+          <Link href="/dashboard/admin/profil" className={styles.navLink}><User size={19} /><span>Mon profil</span></Link>
+        </nav>
+
+        <div className={styles.sidebarBottom}>
+          <div className={styles.adminMini}>
+            <div className={styles.adminAvatar}><ShieldCheck size={18} /></div>
+            <div><strong>Administrateur</strong><span>Gestion plateforme</span></div>
           </div>
-          <Link href="/dashboard/admin/utilisateurs" className={styles.backButton}>
-            ← Retour
-          </Link>
+          <button className={styles.logoutButton} onClick={deconnexion}><LogOut size={18} /><span>Déconnexion</span></button>
+        </div>
+      </aside>
+
+      <div className={styles.main}>
+        <header className={styles.topBar}>
+          <button className={styles.menuBtn} onClick={() => setMenuMobile(true)} aria-label="Ouvrir le menu"><Menu size={20} /></button>
+          <div className={styles.topBarTitle}>
+            <span>Administration / Utilisateurs / Modifier</span>
+            <h1>Modifier un utilisateur</h1>
+          </div>
+          <Link href="/dashboard/admin/utilisateurs" className={styles.backButton}><ArrowLeft size={17} /> Retour</Link>
         </header>
 
-        <form onSubmit={modifierUtilisateur} className={styles.form}>
-          <div className={styles.formHeader}>
-            <div className={styles.avatar}>{form.nom.charAt(0).toUpperCase() || "U"}</div>
-            <div>
-              <h2>Informations personnelles</h2>
-              <p>Compte utilisateur #{id}</p>
-            </div>
-          </div>
+        <main className={styles.content}>
+          <p className={styles.subtitle}>Actualisez les informations du compte utilisateur.</p>
 
-          {erreur && (
-            <div className={styles.error} role="alert">
-              {erreur}
-            </div>
-          )}
-
-          {succes && (
-            <div className={styles.success} role="status">
-              {succes}
-            </div>
-          )}
-
-          <div className={styles.grid}>
-            <div className={styles.field}>
-              <label htmlFor="nom">Nom *</label>
-              <input
-                id="nom"
-                name="nom"
-                value={form.nom}
-                onChange={handleChange}
-                placeholder="Nom"
-                required
-              />
+          <form onSubmit={modifierUtilisateur} className={styles.form}>
+            <div className={styles.formHeader}>
+              <div className={styles.avatar}>{form.nom.charAt(0).toUpperCase() || "U"}</div>
+              <div>
+                <h2>Informations personnelles</h2>
+                <p>Compte utilisateur #{id}</p>
+              </div>
+              <span className={styles.badgeEdit}><Pencil size={13} /> Modification</span>
             </div>
 
-            <div className={styles.field}>
-              <label htmlFor="prenom">Prénom *</label>
-              <input
-                id="prenom"
-                name="prenom"
-                value={form.prenom}
-                onChange={handleChange}
-                placeholder="Prénom"
-                required
-              />
+            {erreur && <div className={styles.error} role="alert">{erreur}</div>}
+            {succes && <div className={styles.success} role="status">{succes}</div>}
+
+            <div className={styles.grid}>
+              <div className={styles.field}>
+                <label htmlFor="nom">Nom *</label>
+                <input id="nom" name="nom" value={form.nom} onChange={handleChange} placeholder="Nom" required />
+              </div>
+
+              <div className={styles.field}>
+                <label htmlFor="prenom">Prénom *</label>
+                <input id="prenom" name="prenom" value={form.prenom} onChange={handleChange} placeholder="Prénom" required />
+              </div>
+
+              <div className={styles.field}>
+                <label htmlFor="email">Adresse email *</label>
+                <input id="email" name="email" type="email" value={form.email} onChange={handleChange} placeholder="exemple@email.com" required />
+              </div>
+
+              <div className={styles.field}>
+                <label htmlFor="role">Rôle *</label>
+                <select id="role" name="role" value={form.role} onChange={handleChange} required>
+                  <option value="">Choisir un rôle</option>
+                  <option value="admin">Administrateur</option>
+                  <option value="formateur">Formateur</option>
+                  <option value="apprenant">Apprenant</option>
+                </select>
+              </div>
             </div>
 
-            <div className={styles.field}>
-              <label htmlFor="email">Adresse email *</label>
-              <input
-                id="email"
-                name="email"
-                type="email"
-                value={form.email}
-                onChange={handleChange}
-                placeholder="exemple@email.com"
-                required
-              />
-            </div>
+            <section className={styles.passwordSection}>
+              <h3>Changer le mot de passe</h3>
+              <p>Laissez vide pour conserver le mot de passe actuel.</p>
+              <div className={styles.field}>
+                <label htmlFor="pwd">Nouveau mot de passe</label>
+                <input id="pwd" name="pwd" type="password" value={form.pwd} onChange={handleChange} placeholder="Minimum 8 caractères" minLength={8} />
+              </div>
+            </section>
 
-            <div className={styles.field}>
-              <label htmlFor="role">Rôle *</label>
-              <select id="role" name="role" value={form.role} onChange={handleChange} required>
-                <option value="">Choisir un rôle</option>
-                <option value="admin">Administrateur</option>
-                <option value="formateur">Formateur</option>
-                <option value="apprenant">Apprenant</option>
-              </select>
+            <div className={styles.actions}>
+              <Link href="/dashboard/admin/utilisateurs" className={styles.cancelButton}>Annuler</Link>
+              <button type="submit" className={styles.submitButton} disabled={enregistrement}>
+                {enregistrement ? "Enregistrement..." : "Enregistrer les modifications"}
+              </button>
             </div>
-          </div>
+          </form>
 
-          <section className={styles.passwordSection}>
-            <h3>Changer le mot de passe</h3>
-            <p>Laissez vide pour conserver le mot de passe actuel.</p>
-            <div className={styles.field}>
-              <label htmlFor="pwd">Nouveau mot de passe</label>
-              <input
-                id="pwd"
-                name="pwd"
-                type="password"
-                value={form.pwd}
-                onChange={handleChange}
-                placeholder="Minimum 8 caractères"
-                minLength={8}
-              />
-            </div>
-          </section>
-
-          <div className={styles.actions}>
-            <Link href="/dashboard/admin/utilisateurs" className={styles.cancelButton}>
-              Annuler
-            </Link>
-            <button type="submit" className={styles.submitButton} disabled={enregistrement}>
-              {enregistrement ? "Enregistrement..." : "Enregistrer les modifications"}
-            </button>
-          </div>
-        </form>
+          <footer className={styles.footer}><span>© 2026 Learning Pro</span><Link href="/dashboard/admin/utilisateurs">Retour à la liste <ChevronRight size={14} /></Link></footer>
+        </main>
       </div>
-    </main>
+    </div>
   );
 }
 
