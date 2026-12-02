@@ -20,6 +20,9 @@ const Utilisateur = require("../models/Utilisateur");
 const Formation = require("../models/Formation");
 const Module = require("../models/Module");
 
+// Pour le JOIN sans casser les associations
+const sequelize = Formation.sequelize;
+
 router.use(authMiddleware);
 
 // Accepte admin ET administrateur, parce que ton token dit "admin"
@@ -102,13 +105,88 @@ router.patch("/utilisateurs/:id/statut", async (req, res) => {
 });
 
 // ========== FORMATIONS - SUPERVISION UNIQUEMENT ==========
-// Liste pour le dashboard admin
+// Liste pour le dashboard admin - AVEC NOM DU FORMATEUR CRÉATEUR
 router.get("/formations", async (req, res) => {
   try {
-    const formations = await Formation.findAll({
-      order: [["numFormation", "DESC"]],
-    });
+    // JOIN formation.idFormateur -> utilisateur.idUtilisateur
+    // On garde TOUTES les colonnes de formation + on ajoute nomFormateur
+    const formations = await sequelize.query(
+      `
+      SELECT
+        f.*,
+        CONCAT(u.nom, ' ', u.prenom) AS nomFormateur,
+        u.nom AS formateurNom,
+        u.prenom AS formateurPrenom,
+        u.email AS formateurEmail,
+        (
+          SELECT COUNT(*)
+          FROM formation f2
+          WHERE f2.idFormateur = f.idFormateur
+        ) AS nbFormationsFormateur
+      FROM formation f
+      LEFT JOIN utilisateur u ON u.idUtilisateur = f.idFormateur
+      ORDER BY f.numFormation DESC
+      `,
+      { type: sequelize.QueryTypes.SELECT }
+    );
+
     return res.json(formations);
+  } catch (err) {
+    return res.status(500).json({ message: err.message });
+  }
+});
+
+// Détail d'une formation - AVEC NOM DU FORMATEUR + SES AUTRES FORMATIONS
+router.get("/formations/:id", async (req, res) => {
+  try {
+    const rows = await sequelize.query(
+      `
+      SELECT
+        f.*,
+        CONCAT(u.nom, ' ', u.prenom) AS nomFormateur,
+        u.nom AS formateurNom,
+        u.prenom AS formateurPrenom,
+        u.email AS formateurEmail
+      FROM formation f
+      LEFT JOIN utilisateur u ON u.idUtilisateur = f.idFormateur
+      WHERE f.numFormation = :id
+      LIMIT 1
+      `,
+      {
+        replacements: { id: req.params.id },
+        type: sequelize.QueryTypes.SELECT,
+      }
+    );
+
+    if (!rows || rows.length === 0) {
+      return res.status(404).json({ message: "Formation introuvable" });
+    }
+
+    const formation = rows[0];
+
+    // Autres formations du même formateur
+    const autresFormations = await sequelize.query(
+      `
+      SELECT numFormation, titre, description, dateDebut, dateFin, actif
+      FROM formation
+      WHERE idFormateur = :idFormateur
+        AND numFormation != :numFormation
+      ORDER BY numFormation DESC
+      `,
+      {
+        replacements: {
+          idFormateur: formation.idFormateur,
+          numFormation: formation.numFormation,
+        },
+        type: sequelize.QueryTypes.SELECT,
+      }
+    );
+
+    return res.json({
+      ...formation,
+      autresFormations,
+      nbFormationsFormateur: autresFormations.length + 1,
+    });
   } catch (err) {
     return res.status(500).json({ message: err.message });
   }
