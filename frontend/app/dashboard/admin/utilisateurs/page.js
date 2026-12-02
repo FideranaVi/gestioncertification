@@ -111,6 +111,7 @@ export default function AdminUtilisateursPage() {
   const [succesSuppression, setSuccesSuppression] = useState("");
   const [basculement, setBasculement] = useState(null);
   const [menuMobile, setMenuMobile] = useState(false);
+  const [afficherTout, setAfficherTout] = useState(false);
 
   const { data, error, isLoading, mutate } = useSWR(
     ["admin-utilisateurs", recherche, roleFiltre],
@@ -130,9 +131,13 @@ export default function AdminUtilisateursPage() {
       .sort((a, b) => {
         const dateA = new Date(a.dateCreation || a.createdAt || a.dateInscription || 0);
         const dateB = new Date(b.dateCreation || b.createdAt || b.dateInscription || 0);
-        return dateB - dateA;
+        if (dateB - dateA !== 0) return dateB - dateA;
+        return (getIdUtilisateur(b) || 0) - (getIdUtilisateur(a) || 0);
       });
   }, [utilisateurs, statutFiltre]);
+
+  // 5 derniers ajoutés par défaut
+  const utilisateursAffiches = afficherTout ? utilisateursFiltres : utilisateursFiltres.slice(0, 5);
 
   const totalFormateurs = useMemo(() => utilisateurs.filter((u) => roleNormalise(u.role) === "formateur").length, [utilisateurs]);
   const totalApprenants = useMemo(() => utilisateurs.filter((u) => roleNormalise(u.role) === "apprenant").length, [utilisateurs]);
@@ -196,7 +201,6 @@ export default function AdminUtilisateursPage() {
     <div className={styles.layout}>
       {menuMobile && <div className={styles.overlay} onClick={() => setMenuMobile(false)} />}
 
-      {/* ===== SIDEBAR ===== */}
       <aside className={`${styles.sidebar} ${menuMobile ? styles.sidebarOpen : ""}`}>
         <div className={styles.logo}>
           <div className={styles.logoIcon}><GraduationCap size={22} /></div>
@@ -222,7 +226,6 @@ export default function AdminUtilisateursPage() {
         </div>
       </aside>
 
-      {/* ===== MAIN ===== */}
       <div className={styles.main}>
         <header className={styles.topBar}>
           <button className={styles.menuBtn} onClick={() => setMenuMobile(true)} aria-label="Ouvrir le menu"><Menu size={20} /></button>
@@ -239,7 +242,6 @@ export default function AdminUtilisateursPage() {
         <main className={styles.content}>
           <p className={styles.subtitle}>Consultez, créez, modifiez, activez / désactivez et supprimez les comptes de la plateforme.</p>
 
-          {/* STATS */}
           <section className={styles.stats}>
             <article className={styles.statCard}><div className={styles.statIcon}><Users size={20} /></div><div><span>Total</span><strong>{utilisateurs.length}</strong></div></article>
             <article className={styles.statCard}><div className={styles.statIcon}><GraduationCap size={20} /></div><div><span>Formateurs</span><strong>{totalFormateurs}</strong></div></article>
@@ -249,10 +251,9 @@ export default function AdminUtilisateursPage() {
             <article className={styles.statCard}><div className={styles.statIcon}><ShieldCheck size={20} /></div><div><span>Admins</span><strong>{totalAdmins}</strong></div></article>
           </section>
 
-          {/* TABLE */}
           <section className={styles.card}>
             <div className={styles.cardHead}>
-              <div><h2>Liste des utilisateurs</h2><p>{utilisateursFiltres.length} utilisateur(s) affiché(s)</p></div>
+              <div><h2>Liste des utilisateurs</h2><p>{afficherTout ? `${utilisateursFiltres.length} utilisateur(s)` : "Les 5 derniers ajoutés"}</p></div>
               <span className={styles.count}>{utilisateurs.length} au total</span>
             </div>
 
@@ -289,45 +290,58 @@ export default function AdminUtilisateursPage() {
                 {utilisateurs.length === 0 && <Link href="/dashboard/admin/utilisateurs/ajouter">Ajouter mon premier utilisateur</Link>}
               </div>
             ) : (
-              <div className={styles.tableWrap}>
-                <table className={styles.table}>
-                  <thead>
-                    <tr><th>Utilisateur</th><th>Rôle</th><th>Statut</th><th>Date</th><th className={styles.thRight}>Actions</th></tr>
-                  </thead>
-                  <tbody>
-                    {utilisateursFiltres.map((user) => {
-                      const id = getIdUtilisateur(user);
-                      const rn = roleNormalise(user.role);
-                      const actif = estActif(user);
-                      const isAdmin = rn === "administrateur";
-                      return (
-                        <tr key={id}>
-                          <td>
-                            <div className={styles.userCell}>
-                              <span className={styles.userAvatar}>{initiales(user)}</span>
-                              <div><strong>{nomUtilisateur(user)}</strong><span><Mail size={12} /> {user.email || "Email indisponible"}</span></div>
-                            </div>
-                          </td>
-                          <td><span className={`${styles.badge} ${rn === "formateur" ? styles.badgeFormateur : rn === "apprenant" ? styles.badgeApprenant : styles.badgeAdmin}`}>{roleLabel(user.role)}</span></td>
-                          <td><span className={`${styles.badge} ${actif ? styles.badgeActif : styles.badgeInactif}`}><span className={styles.dot} />{actif ? "Actif" : "Inactif"}</span></td>
-                          <td className={styles.dateCell}>{formatDate(user.dateCreation || user.createdAt || user.dateInscription)}</td>
-                          <td>
-                            <div className={styles.actions}>
-                              <Link href={`/dashboard/admin/utilisateurs/modifier?id=${encodeURIComponent(id)}`} className={styles.btnEdit}><Pencil size={14} /> Modifier</Link>
-                              {!isAdmin && (
-                                <button type="button" className={actif ? styles.btnOff : styles.btnOn} onClick={() => basculerStatut(user)} disabled={basculement !== null}>
-                                  <Power size={14} />{basculement === id ? "..." : actif ? "Désactiver" : "Activer"}
-                                </button>
-                              )}
-                              <button type="button" className={styles.btnDelete} onClick={() => supprimerUtilisateur(user)} disabled={suppression !== null}><Trash2 size={14} />{suppression === id ? "..." : "Supprimer"}</button>
-                            </div>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
+              <>
+                <div className={styles.tableWrap}>
+                  <table className={styles.table}>
+                    <thead>
+                      <tr><th>Utilisateur</th><th>Rôle</th><th>Statut</th><th>Date</th><th className={styles.thRight}>Actions</th></tr>
+                    </thead>
+                    <tbody>
+                      {utilisateursAffiches.map((user) => {
+                        const id = getIdUtilisateur(user);
+                        const rn = roleNormalise(user.role);
+                        const actif = estActif(user);
+                        const isAdmin = rn === "administrateur";
+                        return (
+                          <tr key={id}>
+                            <td>
+                              <div className={styles.userCell}>
+                                <span className={styles.userAvatar}>{initiales(user)}</span>
+                                <div><strong>{nomUtilisateur(user)}</strong><span><Mail size={12} /> {user.email || "Email indisponible"}</span></div>
+                              </div>
+                            </td>
+                            <td><span className={`${styles.badge} ${rn === "formateur" ? styles.badgeFormateur : rn === "apprenant" ? styles.badgeApprenant : styles.badgeAdmin}`}>{roleLabel(user.role)}</span></td>
+                            <td><span className={`${styles.badge} ${actif ? styles.badgeActif : styles.badgeInactif}`}><span className={styles.dot} />{actif ? "Actif" : "Inactif"}</span></td>
+                            <td className={styles.dateCell}>{formatDate(user.dateCreation || user.createdAt || user.dateInscription)}</td>
+                            <td>
+                              <div className={styles.actions}>
+                                <Link href={`/dashboard/admin/utilisateurs/modifier?id=${encodeURIComponent(id)}`} className={styles.btnEdit}><Pencil size={14} /> Modifier</Link>
+                                {!isAdmin && (
+                                  <button type="button" className={actif ? styles.btnOff : styles.btnOn} onClick={() => basculerStatut(user)} disabled={basculement !== null}>
+                                    <Power size={14} />{basculement === id ? "..." : actif ? "Désactiver" : "Activer"}
+                                  </button>
+                                )}
+                                <button type="button" className={styles.btnDelete} onClick={() => supprimerUtilisateur(user)} disabled={suppression !== null}><Trash2 size={14} />{suppression === id ? "..." : "Supprimer"}</button>
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+
+                {utilisateursFiltres.length > 5 && (
+                  <div className={styles.voirToutWrap}>
+                    <button type="button" className={styles.voirToutBtn} onClick={() => setAfficherTout((v) => !v)}>
+                      {afficherTout ? "Voir moins — 5 derniers" : `Voir tout (${utilisateursFiltres.length})`}
+                    </button>
+                    <span className={styles.voirToutInfo}>
+                      {afficherTout ? "Tous les utilisateurs affichés" : `Affichage de ${utilisateursAffiches.length} sur ${utilisateursFiltres.length}`}
+                    </span>
+                  </div>
+                )}
+              </>
             )}
           </section>
 
