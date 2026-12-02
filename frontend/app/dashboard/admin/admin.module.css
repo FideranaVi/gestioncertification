@@ -1,12 +1,626 @@
-/* ===== VUE D'ENSEMBLE - STYLISH / PRO ===== */
-.vueEnsemble {
+/* ===== BASE ===== */
+.dashboard {
+  display: flex;
+  min-height: 100vh;
+  background: #f0f2f5;
+  color: #1c1e21;
+  font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+}
+
+.overlay {
+  display: none;
+}
+
+/* ===== SIDEBAR ===== */
+.sidebar {
+  width: 272px;
+  flex-shrink: 0;
   background: #ffffff;
-  border: 1px solid #e5e7eb;
-  border-radius: 20px;
-  padding: 24px;
-  margin-bottom: 22px;
-  box-shadow: 0 4px 24px rgba(15, 23, 42, 0.05);
+  border-right: 1px solid #e4e6eb;
+  display: flex;
+  flex-direction: column;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  z-index: 20;
+}
+
+.logo {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 20px 20px 16px;
+  border-bottom: 1px solid #e4e6eb;
+}
+
+.logoIcon {
+  width: 42px;
+  height: 42px;
+  border-radius: 10px;
+  background: #1877f2;
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.logoText h2 {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: -0.2px;
+}
+
+.logoText span {
+  font-size: 12px;
+  color: #65676b;
+}
+
+.closeSidebar {
+  display: none;
+  margin-left: auto;
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: #65676b;
+}
+
+/* Profil sidebar */
+.profilSidebar {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  margin: 14px 14px 4px;
+  padding: 11px 12px;
+  border: 1px solid #e4e6eb;
+  border-radius: 10px;
+  text-decoration: none;
+  color: inherit;
+  background: #f8f9fa;
+}
+
+.profilSidebarPhoto,
+.profilSidebarAvatar {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.profilSidebarAvatar {
+  background: #e7f0fe;
+  color: #1877f2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 14px;
+}
+
+.profilSidebarInfos {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+
+.profilSidebarInfos strong {
+  font-size: 14px;
+  white-space: nowrap;
   overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.profilSidebarRole {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: #1877f2;
+  font-weight: 600;
+}
+
+.profilSidebarEmail {
+  font-size: 11px;
+  color: #65676b;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.profilSidebarFleche {
+  color: #b0b3b8;
+  flex-shrink: 0;
+}
+
+.menuLabel {
+  padding: 16px 20px 8px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.8px;
+  color: #65676b;
+}
+
+.navigation {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 0 12px;
+}
+
+.navLink {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  text-decoration: none;
+  color: #1c1e21;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.navLink:hover {
+  background: #f0f2f5;
+}
+
+.navLink.active {
+  background: #e7f0fe;
+  color: #1877f2;
+  font-weight: 600;
+}
+
+.sidebarBottom {
+  margin-top: auto;
+  padding: 16px;
+  border-top: 1px solid #e4e6eb;
+}
+
+.adminCard {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 11px;
+  background: #f8f9fa;
+  border: 1px solid #e4e6eb;
+  border-radius: 10px;
+  margin-bottom: 10px;
+}
+
+.adminAvatar {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: #e7f0fe;
+  color: #1877f2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.adminInfo {
+  display: flex;
+  flex-direction: column;
+}
+
+.adminInfo strong {
+  font-size: 13px;
+}
+
+.adminInfo span {
+  font-size: 12px;
+  color: #65676b;
+}
+
+.logoutButton {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  padding: 10px;
+  border: 1px solid #e4e6eb;
+  border-radius: 8px;
+  background: #fff;
+  color: #1c1e21;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.logoutButton:hover {
+  background: #f0f2f5;
+}
+
+/* ===== MAIN ===== */
+.main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.header {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 28px;
+  background: #fff;
+  border-bottom: 1px solid #e4e6eb;
+}
+
+.headerLeft {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.menuMobileButton {
+  display: none;
+  width: 38px;
+  height: 38px;
+  border: 1px solid #e4e6eb;
+  border-radius: 8px;
+  background: #fff;
+  cursor: pointer;
+  align-items: center;
+  justify-content: center;
+}
+
+.headerSubtitle {
+  font-size: 12px;
+  font-weight: 600;
+  color: #65676b;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+}
+
+.headerLeft h1 {
+  margin: 2px 0 0;
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.headerRight {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.refreshButton {
+  width: 38px;
+  height: 38px;
+  border: 1px solid #e4e6eb;
+  border-radius: 8px;
+  background: #fff;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #1c1e21;
+}
+
+.refreshButton:hover {
+  background: #f0f2f5;
+}
+
+.profileWrap {
+  position: relative;
+}
+
+.profile {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 10px 5px 5px;
+  border: 1px solid #e4e6eb;
+  border-radius: 999px;
+  background: #fff;
+  cursor: pointer;
+}
+
+.profilePhoto,
+.profileAvatar {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.profileAvatar {
+  background: #e7f0fe;
+  color: #1877f2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 13px;
+}
+
+.profileText {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+}
+
+.profileText strong {
+  font-size: 13px;
+}
+
+.profileText span {
+  font-size: 11px;
+  color: #65676b;
+}
+
+.profileMenu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 8px);
+  width: 280px;
+  background: #fff;
+  border: 1px solid #e4e6eb;
+  border-radius: 12px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
+  padding: 8px;
+  z-index: 30;
+}
+
+.profileMenuHead {
+  display: flex;
+  gap: 11px;
+  padding: 10px;
+  border-bottom: 1px solid #e4e6eb;
+  margin-bottom: 6px;
+}
+
+.profileMenuPhoto,
+.profileMenuAvatar {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.profileMenuAvatar {
+  background: #e7f0fe;
+  color: #1877f2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+}
+
+.profileMenuHead > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.profileMenuHead strong {
+  font-size: 14px;
+}
+
+.profileMenuHead span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  color: #65676b;
+  word-break: break-all;
+}
+
+.profileMenuLink,
+.profileMenuLogout {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px;
+  border: none;
+  border-radius: 8px;
+  background: none;
+  text-decoration: none;
+  color: #1c1e21;
+  font-size: 14px;
+  cursor: pointer;
+  text-align: left;
+}
+
+.profileMenuLink:hover,
+.profileMenuLogout:hover {
+  background: #f0f2f5;
+}
+
+/* ===== CONTENT ===== */
+.content {
+  padding: 22px 28px 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  max-width: 1200px;
+  width: 100%;
+  margin: 0 auto;
+}
+
+.errorMessage {
+  background: #fff;
+  border: 1px solid #e4e6eb;
+  border-left: 3px solid #1877f2;
+  border-radius: 8px;
+  padding: 12px 14px;
+  font-size: 13px;
+  color: #1c1e21;
+}
+
+/* ===== WELCOME ===== */
+.welcome {
+  background: #fff;
+  border: 1px solid #e4e6eb;
+  border-radius: 12px;
+  padding: 24px;
+  display: flex;
+  justify-content: space-between;
+  gap: 24px;
+}
+
+.welcomeText {
+  flex: 1;
+}
+
+.welcomeBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: #e7f0fe;
+  color: #1877f2;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.welcomeText h2 {
+  margin: 14px 0 6px;
+  font-size: 26px;
+  font-weight: 700;
+}
+
+.welcomeText > p {
+  margin: 0;
+  color: #65676b;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.welcomeProfil {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 18px;
+  padding: 12px;
+  background: #f8f9fa;
+  border: 1px solid #e4e6eb;
+  border-radius: 10px;
+}
+
+.welcomePhoto,
+.welcomeAvatar {
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.welcomeAvatar {
+  background: #e7f0fe;
+  color: #1877f2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+}
+
+.welcomeProfilInfos {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.welcomeProfilInfos strong {
+  font-size: 14px;
+}
+
+.welcomeProfilInfos span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  color: #65676b;
+}
+
+.welcomeActions {
+  display: flex;
+  gap: 10px;
+  margin-top: 18px;
+  flex-wrap: wrap;
+}
+
+.welcomeButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border-radius: 8px;
+  background: #1877f2;
+  color: #fff;
+  text-decoration: none;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.welcomeButton:hover {
+  background: #166fe0;
+}
+
+.welcomeButtonSecondary {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border-radius: 8px;
+  background: #fff;
+  border: 1px solid #e4e6eb;
+  color: #1c1e21;
+  text-decoration: none;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.welcomeButtonSecondary:hover {
+  background: #f0f2f5;
+}
+
+.welcomeIllustration {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 170px;
+  flex-shrink: 0;
+}
+
+.illustrationCircle {
+  width: 110px;
+  height: 110px;
+  border-radius: 50%;
+  background: #e7f0fe;
+  color: #1877f2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.floatingIcon,
+.floatingIconTwo {
+  display: none;
+}
+
+/* ===== VUE D'ENSEMBLE ===== */
+.vueEnsemble {
+  background: #fff;
+  border: 1px solid #e4e6eb;
+  border-radius: 12px;
+  padding: 20px;
 }
 
 .vueHead {
@@ -14,237 +628,638 @@
   justify-content: space-between;
   align-items: flex-start;
   gap: 16px;
-  margin-bottom: 20px;
+  margin-bottom: 18px;
 }
 
 .vueEyebrow {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 11.5px;
-  font-weight: 800;
-  letter-spacing: 0.1em;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.8px;
   text-transform: uppercase;
-  color: #2563eb;
-  background: #eff6ff;
-  border: 1px solid #dbeafe;
-  padding: 6px 10px;
-  border-radius: 999px;
-  margin-bottom: 10px;
+  color: #1877f2;
 }
 
 .vueHead h2 {
-  font-size: 22px;
-  font-weight: 800;
-  letter-spacing: -0.02em;
-  color: #0f172a;
-  margin: 0 0 5px;
+  margin: 5px 0 4px;
+  font-size: 19px;
+  font-weight: 700;
 }
 
 .vueHead p {
-  font-size: 13.5px;
-  color: #64748b;
   margin: 0;
+  font-size: 13px;
+  color: #65676b;
 }
 
 .vueLive {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   gap: 7px;
-  font-size: 12.5px;
-  font-weight: 600;
-  color: #334155;
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
-  padding: 8px 12px;
+  padding: 7px 10px;
   border-radius: 999px;
+  background: #f0f2f5;
+  border: 1px solid #e4e6eb;
+  font-size: 12px;
+  font-weight: 600;
+  color: #1c1e21;
   white-space: nowrap;
 }
 
 .vueDot {
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
-  background: #22c55e;
-  box-shadow: 0 0 0 4px #dcfce7;
+  background: #1877f2;
 }
 
 .vueGrid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 16px;
+  gap: 14px;
 }
 
 .vueCard {
   position: relative;
-  overflow: hidden;
-  background: #fcfcfd;
-  border: 1px solid #eef0f3;
-  border-radius: 18px;
-  padding: 18px;
+  background: #fff;
+  border: 1px solid #e4e6eb;
+  border-radius: 10px;
+  padding: 16px;
+  text-decoration: none;
+  color: inherit;
   display: flex;
   flex-direction: column;
-  text-decoration: none;
-  transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+  gap: 2px;
+  transition: border-color 0.15s, box-shadow 0.15s;
 }
 
-a.vueCard { cursor: pointer; }
-div.vueCard { cursor: default; }
-
 .vueCard:hover {
-  transform: translateY(-3px);
-  box-shadow: 0 14px 30px rgba(15, 23, 42, 0.08);
-  border-color: #e2e8f0;
+  border-color: #c9d4e5;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.05);
+}
+
+/* Toutes les cartes pareil — pas de couleurs différentes */
+.vueCardBlue,
+.vueCardViolet,
+.vueCardGreen,
+.vueCardOrange,
+.vueCardCyan,
+.vueCardTeal {
+  background: #fff;
 }
 
 .vueGlow {
-  position: absolute;
-  top: -40px;
-  right: -40px;
-  width: 120px;
-  height: 120px;
-  border-radius: 50%;
-  opacity: 0.35;
-  pointer-events: none;
+  display: none;
 }
-
-.vueCardBlue .vueGlow { background: radial-gradient(circle, #bfdbfe, transparent 70%); }
-.vueCardViolet .vueGlow { background: radial-gradient(circle, #ddd6fe, transparent 70%); }
-.vueCardGreen .vueGlow { background: radial-gradient(circle, #bbf7d0, transparent 70%); }
-.vueCardOrange .vueGlow { background: radial-gradient(circle, #fed7aa, transparent 70%); }
-.vueCardCyan .vueGlow { background: radial-gradient(circle, #a5f3fc, transparent 70%); }
-.vueCardTeal .vueGlow { background: radial-gradient(circle, #99f6e4, transparent 70%); }
 
 .vueTop {
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
-  gap: 10px;
-  margin-bottom: 14px;
-  position: relative;
+  margin-bottom: 10px;
 }
 
 .vueIcon {
-  width: 52px;
-  height: 52px;
-  border-radius: 16px;
+  width: 40px;
+  height: 40px;
+  border-radius: 9px;
+  background: #f0f2f5;
+  color: #1877f2;
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 6px 16px rgba(15, 23, 42, 0.08);
 }
 
-.vueCardBlue .vueIcon { background: linear-gradient(135deg, #2563eb, #3b82f6); color: #fff; }
-.vueCardViolet .vueIcon { background: linear-gradient(135deg, #7c3aed, #a78bfa); color: #fff; }
-.vueCardGreen .vueIcon { background: linear-gradient(135deg, #16a34a, #22c55e); color: #fff; }
-.vueCardOrange .vueIcon { background: linear-gradient(135deg, #ea580c, #fb923c); color: #fff; }
-.vueCardCyan .vueIcon { background: linear-gradient(135deg, #0891b2, #22d3ee); color: #fff; }
-.vueCardTeal .vueIcon { background: linear-gradient(135deg, #0d9488, #2dd4bf); color: #fff; }
-
 .vuePill {
-  font-size: 11px;
-  font-weight: 700;
-  color: #475569;
-  background: rgba(255, 255, 255, 0.9);
-  border: 1px solid #e2e8f0;
-  padding: 6px 9px;
+  padding: 4px 8px;
   border-radius: 999px;
-  white-space: nowrap;
+  background: #f0f2f5;
+  color: #65676b;
+  font-size: 11px;
+  font-weight: 600;
 }
 
 .vueNombre {
-  font-size: 42px;
-  font-weight: 900;
-  line-height: 1;
-  letter-spacing: -0.04em;
-  color: #0f172a;
-  position: relative;
+  font-size: 32px;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.5px;
 }
 
 .vueLabel {
-  font-size: 16px;
-  font-weight: 800;
-  color: #1e293b;
-  margin-top: 8px;
-  position: relative;
+  font-size: 14px;
+  font-weight: 600;
+  margin-top: 2px;
 }
 
 .vueSub {
-  font-size: 12.5px;
-  color: #64748b;
-  position: relative;
+  font-size: 12px;
+  color: #65676b;
 }
 
 .vueFooter {
   display: flex;
+  gap: 6px;
   align-items: center;
-  gap: 7px;
   margin-top: 12px;
-  padding-top: 12px;
-  border-top: 1px dashed #e2e8f0;
+  padding-top: 11px;
+  border-top: 1px solid #e4e6eb;
   font-size: 12px;
-  font-weight: 600;
-  color: #475569;
-  position: relative;
+  color: #65676b;
 }
 
 .vueBar {
-  height: 7px;
-  background: #e2e8f0;
+  height: 5px;
+  background: #e4e6eb;
   border-radius: 999px;
-  margin-top: 14px;
   overflow: hidden;
-  position: relative;
+  margin-top: 12px;
 }
 
 .vueBarFill {
   height: 100%;
+  background: #1877f2;
   border-radius: 999px;
-  transition: width 0.4s ease;
 }
 
-.vueCardViolet .vueBarFill { background: linear-gradient(90deg, #7c3aed, #a78bfa); }
-.vueCardGreen .vueBarFill { background: linear-gradient(90deg, #16a34a, #22c55e); }
-.vueCardTeal .vueBarFill { background: linear-gradient(90deg, #0d9488, #2dd4bf); }
-
 .vueRepartition {
-  margin-top: 18px;
-  background: #f8fafc;
-  border: 1px solid #eef0f3;
-  border-radius: 14px;
-  padding: 14px 16px;
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid #e4e6eb;
 }
 
 .vueRepartitionLabel {
   display: flex;
   justify-content: space-between;
   gap: 12px;
-  font-size: 12.5px;
-  margin-bottom: 10px;
+  margin-bottom: 9px;
+  font-size: 13px;
 }
 
-.vueRepartitionLabel span { color: #64748b; font-weight: 600; }
-.vueRepartitionLabel strong { color: #1e293b; }
+.vueRepartitionLabel span {
+  color: #65676b;
+}
+
+.vueRepartitionLabel strong {
+  font-weight: 600;
+  text-align: right;
+}
 
 .vueRepartitionBar {
   display: flex;
-  height: 10px;
+  height: 7px;
   border-radius: 999px;
   overflow: hidden;
-  background: #e2e8f0;
+  background: #e4e6eb;
 }
 
-.vueRepFormateur { background: #7c3aed; }
-.vueRepApprenant { background: #22c55e; }
-.vueRepAutre { background: #cbd5e1; }
-
-@media (max-width: 1000px) {
-  .vueGrid { grid-template-columns: repeat(2, 1fr); }
+.vueRepFormateur {
+  background: #1877f2;
 }
 
-@media (max-width: 600px) {
-  .vueGrid { grid-template-columns: 1fr; }
-  .vueEnsemble { padding: 16px; }
-  .vueHead { flex-direction: column; }
-  .vueNombre { font-size: 36px; }
+.vueRepApprenant {
+  background: #8ab4f8;
+}
+
+.vueRepAutre {
+  background: #ccd0d5;
+}
+
+/* ===== TOP / ACTIVITÉ ===== */
+.topGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+}
+
+.topBox {
+  background: #fff;
+  border: 1px solid #e4e6eb;
+  border-radius: 12px;
+  padding: 18px;
+}
+
+.sectionHeading h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.sectionHeading p {
+  margin: 3px 0 0;
+  font-size: 13px;
+  color: #65676b;
+}
+
+.emptyState {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 28px 12px;
+  color: #65676b;
+  font-size: 13px;
+  text-align: center;
+}
+
+.topList {
+  display: flex;
+  flex-direction: column;
+  margin-top: 14px;
+}
+
+.topRow {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 11px 6px;
+  border-bottom: 1px solid #e4e6eb;
+  text-decoration: none;
+  color: inherit;
+}
+
+.topRow:last-child {
+  border-bottom: none;
+}
+
+.topRank {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: #f0f2f5;
+  color: #1c1e21;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.topAvatar {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: #e7f0fe;
+  color: #1877f2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 13px;
+  flex-shrink: 0;
+}
+
+.topInfos {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+
+.topInfos strong {
+  font-size: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.topInfos span {
+  font-size: 12px;
+  color: #65676b;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.topBadge {
+  padding: 5px 9px;
+  border-radius: 999px;
+  background: #f0f2f5;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.topDate {
+  font-size: 12px;
+  color: #65676b;
+  white-space: nowrap;
+}
+
+/* ===== ACTIONS RAPIDES ===== */
+.quickActions {
+  background: #fff;
+  border: 1px solid #e4e6eb;
+  border-radius: 12px;
+  padding: 18px;
+}
+
+.actionGrid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  margin-top: 14px;
+}
+
+.actionCard {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid #e4e6eb;
+  border-radius: 10px;
+  text-decoration: none;
+  color: inherit;
+  background: #fff;
+}
+
+.actionCard:hover {
+  border-color: #c9d4e5;
+  background: #f8f9fa;
+}
+
+.actionIcon {
+  width: 40px;
+  height: 40px;
+  border-radius: 9px;
+  background: #f0f2f5;
+  color: #1877f2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.actionText {
+  flex: 1;
+  min-width: 0;
+}
+
+.actionText h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.actionText p {
+  margin: 3px 0 0;
+  font-size: 12px;
+  color: #65676b;
+}
+
+/* ===== LISTES ===== */
+.usersSection {
+  background: #fff;
+  border: 1px solid #e4e6eb;
+  border-radius: 12px;
+  padding: 18px;
+}
+
+.usersHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.viewAll {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #1877f2;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.searchBox {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-top: 14px;
+  padding: 10px 12px;
+  border: 1px solid #e4e6eb;
+  border-radius: 8px;
+  background: #f8f9fa;
+  color: #65676b;
+}
+
+.searchBox input {
+  border: none;
+  outline: none;
+  background: transparent;
+  width: 100%;
+  font-size: 14px;
+  color: #1c1e21;
+}
+
+.userList {
+  margin-top: 6px;
+}
+
+.userRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 13px 6px;
+  border-bottom: 1px solid #e4e6eb;
+}
+
+.userRow:last-child {
+  border-bottom: none;
+}
+
+.userIdentity {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+}
+
+.userAvatar {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: #f0f2f5;
+  color: #1877f2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 13px;
+  flex-shrink: 0;
+}
+
+.userDetails {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.userDetails strong {
+  font-size: 14px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.userDetails span {
+  font-size: 12px;
+  color: #65676b;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.userMeta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.roleBadge {
+  padding: 5px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.roleBlue {
+  background: #e7f0fe;
+  color: #1877f2;
+}
+
+.roleGray {
+  background: #f0f2f5;
+  color: #65676b;
+}
+
+.userDate {
+  font-size: 12px;
+  color: #65676b;
+  white-space: nowrap;
+}
+
+.toggleButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 11px;
+  border-radius: 7px;
+  border: 1px solid #e4e6eb;
+  background: #fff;
+  color: #1c1e21;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.toggleButton:hover {
+  background: #f0f2f5;
+}
+
+.footer {
+  display: flex;
+  justify-content: space-between;
+  padding: 4px 4px 0;
+  font-size: 12px;
+  color: #65676b;
+}
+
+/* ===== RESPONSIVE ===== */
+@media (max-width: 1024px) {
+  .vueGrid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .topGrid {
+    grid-template-columns: 1fr;
+  }
+
+  .actionGrid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 768px) {
+  .sidebar {
+    position: fixed;
+    left: 0;
+    top: 0;
+    transform: translateX(-100%);
+    transition: transform 0.2s;
+    box-shadow: 0 0 24px rgba(0, 0, 0, 0.12);
+  }
+
+  .sidebarOpen {
+    transform: translateX(0);
+  }
+
+  .overlay {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.4);
+    z-index: 15;
+  }
+
+  .closeSidebar {
+    display: block;
+  }
+
+  .menuMobileButton {
+    display: flex;
+  }
+
+  .header {
+    padding: 12px 16px;
+  }
+
+  .content {
+    padding: 16px;
+  }
+
+  .welcome {
+    flex-direction: column;
+    padding: 18px;
+  }
+
+  .welcomeIllustration {
+    display: none;
+  }
+
+  .vueGrid {
+    grid-template-columns: 1fr;
+  }
+
+  .vueHead {
+    flex-direction: column;
+  }
+
+  .profileText {
+    display: none;
+  }
+
+  .userRow {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .userMeta {
+    justify-content: flex-start;
+  }
+
+  .vueRepartitionLabel {
+    flex-direction: column;
+  }
+
+  .vueRepartitionLabel strong {
+    text-align: left;
+  }
 }
