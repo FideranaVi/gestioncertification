@@ -145,18 +145,27 @@ function QuizContent() {
     return () => { annule = true; clearTimeout(timer); };
   }, [chargerQuiz]);
 
+  // ✅ CORRIGÉ : affiche le résultat ET nettoie l'URL pour ne jamais relancer le quiz
   const afficherResultat = useCallback((data) => {
     const interne = [data?.evaluation, data?.data, estObjet(data?.resultat) ? data.resultat : null].find(estObjet) || {};
     setResultat({ ...interne, ...data });
     setTentative(null);
+    setQuiz(null);
     setDureeRestante(null);
     setMessage("");
     resultatRef.current = true;
     soumissionRef.current = false;
-  }, []);
+    // On enlève ?codeQuiz= de l'URL, sinon le useEffect relance le quiz
+    router.replace("/dashboard/apprenant/quiz", { scroll: false });
+  }, [router]);
 
   const commencerQuiz = useCallback(async (codeQuiz) => {
     if (!codeQuiz || demarrageRef.current) return;
+    // ✅ CORRIGÉ : si un résultat est déjà affiché, on ne recommence jamais
+    if (resultatRef.current) return;
+    if (soumissionRef.current) return;
+    if (quizLanceRef.current === String(codeQuiz)) return;
+
     const quizDansListe = quizListe.find((item) => String(item.codeQuiz) === String(codeQuiz));
     const certificatRefuse = estRefuse(quizDansListe);
     const accessibleBase = quizDansListe?.accessible !== false && quizDansListe?.disponible !== false && quizDansListe?.estDisponible !== false;
@@ -199,8 +208,11 @@ function QuizContent() {
     } finally { demarrageRef.current = false; setDemarrage(false); }
   }, [afficherResultat, quizListe]);
 
+  // ✅ CORRIGÉ : ne lance le quiz que si pas de résultat et pas déjà lancé
   useEffect(() => {
     if (!codeQuizParam || chargement) return;
+    if (resultatRef.current) return;
+    if (quizLanceRef.current === String(codeQuizParam)) return;
     let annule = false;
     const timer = setTimeout(() => { if (!annule) commencerQuiz(codeQuizParam); }, 0);
     return () => { annule = true; clearTimeout(timer); };
@@ -283,7 +295,7 @@ function QuizContent() {
   const obtenirSeuil = () => { const n = Number(resultat?.seuilReussite ?? resultat?.quiz?.seuilReussite ?? quiz?.seuilReussite ?? 0); return Number.isFinite(n) ? n : 0; };
   const obtenirReussite = () => { if (resultat?.resultat === "reussi") return true; if (resultat?.resultat === "echoue") return false; if (resultat?.reussi !== undefined) return Boolean(resultat.reussi); if (resultat?.estReussi !== undefined) return Boolean(resultat.estReussi); if (resultat?.success !== undefined) return Boolean(resultat.success); return obtenirSeuil() > 0 && obtenirScore() >= obtenirSeuil(); };
 
-  const retournerListe = () => { quizLanceRef.current = ""; resultatRef.current = false; soumissionRef.current = false; setResultat(null); setQuiz(null); setTentative(null); setReponses({}); setDureeRestante(null); setErreur(""); setMessage(""); setChargement(true); chargerQuiz(); router.push("/dashboard/apprenant/quiz"); };
+  const retournerListe = () => { quizLanceRef.current = ""; resultatRef.current = false; soumissionRef.current = false; setResultat(null); setQuiz(null); setTentative(null); setReponses({}); setDureeRestante(null); setErreur(""); setMessage(""); setChargement(true); chargerQuiz(); router.replace("/dashboard/apprenant/quiz"); };
   const reprendreQuiz = () => { const code = dernierCodeQuiz || codeQuizParam || quiz?.codeQuiz; if (!code) { retournerListe(); return; } quizLanceRef.current = ""; resultatRef.current = false; soumissionRef.current = false; setResultat(null); setQuiz(null); setTentative(null); setReponses({}); setDureeRestante(null); setErreur(""); setMessage(""); setTimeout(() => commencerQuiz(code), 50); };
   const allerDashboard = () => { router.push("/dashboard/apprenant"); };
 
