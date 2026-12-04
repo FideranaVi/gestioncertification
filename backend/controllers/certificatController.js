@@ -323,7 +323,6 @@ exports.telechargerCertificatPDF = async (req, res) => {
       : "Non disponible";
 
     // ===== VRAI QR CODE - URL de vérification =====
-    // Change ce domaine par ton vrai domaine frontend
     const urlVerification = `https://gestioncertification-frontend.onrender.com/verify/${certificat.numeroCertificat}`;
     let qrBuffer = null;
     try {
@@ -418,5 +417,48 @@ exports.telechargerCertificatPDF = async (req, res) => {
     console.error("Erreur génération certificat PDF :", error);
     if (!res.headersSent) return res.status(500).json({ message: "Impossible de générer le certificat PDF." });
     res.end();
+  }
+};
+
+// =====================================================
+// ✅ AJOUT — VÉRIFICATION PUBLIQUE DU QR
+// GET /certificats/verify/:numero
+// PAS DE TOKEN — le téléphone qui scanne n'est pas connecté
+// Ne change rien aux autres fonctions
+// =====================================================
+exports.verifierCertificatPublic = async (req, res) => {
+  try {
+    const numero = String(req.params.numero || "").trim();
+    if (!numero) return res.status(400).json({ valide: false, message: "Numéro de certificat manquant." });
+
+    const certificat = await Certificat.findOne({
+      where: { numeroCertificat: numero },
+      include: [
+        { model: Formation, as: "formation" },
+        { model: Utilisateur, as: "apprenant" },
+        { model: Utilisateur, as: "formateur" }
+      ]
+    });
+
+    if (!certificat) {
+      return res.status(404).json({ valide: false, message: "Certificat introuvable." });
+    }
+
+    return res.status(200).json({
+      valide: certificat.statutCertificat === "validee",
+      numeroCertificat: certificat.numeroCertificat,
+      statutCertificat: certificat.statutCertificat,
+      dateObtention: certificat.dateObtention,
+      apprenant: {
+        nom: certificat.apprenant?.nom || "",
+        prenom: certificat.apprenant?.prenom || "",
+        nomComplet: obtenirNomComplet(certificat.apprenant, "")
+      },
+      formation: { titre: certificat.formation?.titre || "" },
+      formateur: { nomComplet: obtenirNomComplet(certificat.formateur, "") }
+    });
+  } catch (error) {
+    console.error("Erreur verifierCertificatPublic :", error);
+    return res.status(500).json({ valide: false, message: "Erreur de vérification." });
   }
 };

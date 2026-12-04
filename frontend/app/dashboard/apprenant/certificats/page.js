@@ -73,15 +73,16 @@ export default function CertificatsPage() {
     );
   };
 
-  // ✅ NOM avant Prénom : LÉONIE Marie
+  // ✅ CORRIGÉ — NOM avant Prénom, prénom multi-mots : DIARY Miotisoa Laetitia
+  // Avant : prenom.charAt(0)... + slice(1).toLowerCase() = "Miotisoa laetitia"
   const obtenirNomComplet = (utilisateur) => {
     if (!utilisateur) return "Non renseigné";
     const nom = (utilisateur.nom || "").trim().toUpperCase();
-    const prenom = (utilisateur.prenom || "").trim();
-    const prenomPropre = prenom
-      ? prenom.charAt(0).toUpperCase() + prenom.slice(1).toLowerCase()
-      : "";
-    const complet = [nom, prenomPropre].filter(Boolean).join(" ");
+    const prenom = (utilisateur.prenom || "").trim().toLowerCase()
+      .split(/\s+/).filter(Boolean)
+      .map((m) => m.charAt(0).toUpperCase() + m.slice(1))
+      .join(" ");
+    const complet = [nom, prenom].filter(Boolean).join(" ");
     return complet || "Non renseigné";
   };
 
@@ -392,9 +393,23 @@ export default function CertificatsPage() {
                             )}
                           </button>
 
+                          {/* ✅ AJOUT — VÉRIFIER COMME LE JURY VA LE FAIRE */}
+                          {/* C'est exactement ce que le QR ouvre sur téléphone */}
+                          {peutTelecharger && item.numeroCertificat && (
+                            <Link
+                              href={`/verify/${item.numeroCertificat}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className={styles.downloadButton}
+                              style={{ marginTop: 8, background: "#fff", color: "#1877f2", border: "1px solid #1877f2", textAlign: "center", textDecoration: "none", display: "block" }}
+                            >
+                              🔍 Vérifier mon certificat (comme le QR)
+                            </Link>
+                          )}
+
                           <p className={styles.downloadHint}>
                             {peutTelecharger ? (
-                              <>✓ Document PDF téléchargeable</>
+                              <>✓ Document PDF téléchargeable — QR scannable sur le PDF</>
                             ) : (
                               <>⏳ Le téléchargement sera disponible après validation par votre formateur</>
                             )}
