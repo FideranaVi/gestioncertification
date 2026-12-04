@@ -1,78 +1,85 @@
-/* ===== FORMATEUR - CERTIFICATS - BLEU PAS TROP BLEU ===== */
+/* ===== FORMATEUR - CERTIFICATS - BLEU DOUX #4a6b8a ===== */
 .page{ min-height:100vh; background:#f0f2f5; color:#1c1e21; padding-bottom:90px; }
 .container{ max-width:1100px; margin:0 auto; padding:0 20px 20px; }
 
 /* TOP BAR */
 .topBar{ max-width:1100px; margin:0 auto; padding:14px 20px; display:flex; align-items:center; gap:14px; background:#fff; border-bottom:1px solid #e4e6eb; position:sticky; top:0; z-index:20; }
-.backButton{ border:1px solid #e4e6eb; background:#f0f2f5; padding:8px 14px; border-radius:8px; cursor:pointer; font-weight:600; }
-.backButton:hover{ border-color:#1877f2; color:#1877f2; }
-.pageTitle{ font-weight:800; font-size:17px; }
+.backButton{ border:1px solid #e4e6eb; border-radius:8px; background:#fff; padding:10px 16px; font-size:13px; font-weight:600; cursor:pointer; }
+.backButton:hover{ background:#f0f2f5; }
+.pageTitle{ font-weight:700; font-size:17px; color:#1c1e21; }
 .topBarSpacer{ flex:1; }
 
 /* HEADER */
 .header{ display:flex; justify-content:space-between; align-items:flex-end; gap:16px; padding:26px 0 16px; }
-.eyebrow{ font-size:11px; letter-spacing:1.4px; font-weight:700; color:#1877f2; }
-.header h1{ font-size:30px; margin:6px 0 6px; line-height:1.1; }
-.header h1 span{ color:#1877f2; }
-.header p{ color:#65676b; margin:0; font-size:14px; max-width:680px; }
-.refreshButton{ border:1px solid #e4e6eb; background:#fff; padding:9px 16px; border-radius:8px; cursor:pointer; font-weight:600; white-space:nowrap; }
-.refreshButton:hover{ border-color:#1877f2; color:#1877f2; }
-.error{ background:#fde8e8; border:1px solid #f5c6cb; color:#9b1c1c; padding:12px 14px; border-radius:10px; display:flex; gap:8px; margin-bottom:14px; font-size:14px; }
-.success{ background:#e6f4ea; border:1px solid #a8e6a3; color:#137333; padding:12px 14px; border-radius:10px; display:flex; gap:8px; margin-bottom:14px; font-size:14px; }
+.eyebrow{ font-size:11px; letter-spacing:1.4px; font-weight:700; color:#4a6b8a; }
+.header h1{ font-size:28px; margin:6px 0 6px; line-height:1.15; font-weight:700; }
+.header h1 span{ color:#4a6b8a; }
+.header p{ color:#65676b; margin:0; font-size:14px; max-width:680px; line-height:1.5; }
+.refreshButton{ border:1px solid #e4e6eb; border-radius:8px; background:#fff; padding:10px 16px; font-size:13px; font-weight:600; cursor:pointer; }
+.refreshButton:hover{ background:#f0f2f5; }
+.error{ background:#fdf2f2; border:1px solid #e8c4c4; color:#7a2e2e; padding:12px 14px; border-radius:8px; display:flex; gap:8px; margin-bottom:14px; font-size:14px; }
+.success{ background:#f0f5f1; border:1px solid #c8d8cc; color:#2f5540; padding:12px 14px; border-radius:8px; display:flex; gap:8px; margin-bottom:14px; font-size:14px; }
 
-/* STATS - blanc, pas bleu */
+/* STATS - blanc, pas de couleur */
 .summary{ display:grid; grid-template-columns:repeat(5,1fr); gap:12px; margin-bottom:16px; }
-.summaryStat{ background:#fff; border:1px solid #e4e6eb; border-radius:12px; padding:14px 16px; }
+.summaryStat{ background:#fff; border:1px solid #e4e6eb; border-radius:10px; padding:14px 16px; }
 .summaryStat span{ display:block; font-size:12px; color:#65676b; }
-.summaryStat strong{ display:block; font-size:26px; color:#1c1e21; line-height:1.1; margin-top:2px; }
+.summaryStat strong{ display:block; font-size:24px; color:#1c1e21; line-height:1.1; margin-top:3px; font-weight:700; }
 
 /* FILTRES */
-.filtresCard{ background:#fff; border:1px solid #e4e6eb; border-radius:12px; padding:14px 16px; margin-bottom:14px; }
+.filtresCard{ background:#fff; border:1px solid #e4e6eb; border-radius:10px; padding:14px 16px; margin-bottom:14px; }
 .filters{ display:flex; flex-wrap:wrap; gap:8px; margin-bottom:12px; }
-.filterButton{ border:1px solid #e4e6eb; background:#f0f2f5; padding:8px 14px; border-radius:999px; cursor:pointer; font-weight:600; font-size:13px; }
-.filterButton:hover{ border-color:#1877f2; color:#1877f2; }
-.filterActive{ border:1px solid #1877f2; background:#1877f2; color:#fff; padding:8px 14px; border-radius:999px; cursor:pointer; font-weight:700; font-size:13px; }
+.filterButton{ border:1px solid #e4e6eb; border-radius:8px; background:#fff; padding:10px 16px; font-size:13px; font-weight:600; cursor:pointer; }
+.filterButton:hover{ background:#f0f2f5; }
+.filterActive{ border:none; border-radius:8px; background:#4a6b8a; color:#fff; padding:10px 16px; font-size:13px; font-weight:600; cursor:pointer; }
+.filterActive:hover{ background:#3d5a73; }
 .rechercheLigne{ display:flex; flex-wrap:wrap; gap:10px; align-items:center; }
-.searchWrap{ flex:1; min-width:220px; display:flex; align-items:center; gap:8px; background:#f0f2f5; border:1px solid #e4e6eb; border-radius:8px; padding:0 12px; }
+.searchWrap{ flex:1; min-width:220px; display:flex; align-items:center; gap:8px; background:#fff; border:1px solid #e4e6eb; border-radius:8px; padding:0 12px; }
 .searchInput{ flex:1; border:none; background:transparent; outline:none; padding:10px 0; font-size:14px; }
 .dateLabel{ display:flex; align-items:center; gap:6px; font-size:13px; font-weight:600; color:#65676b; }
-.dateInput{ border:1px solid #e4e6eb; background:#fff; border-radius:8px; padding:8px 10px; font-size:13px; }
-.resetButton{ border:1px solid #e4e6eb; background:#fff; padding:9px 14px; border-radius:8px; cursor:pointer; font-weight:600; }
-.resetButton:hover{ border-color:#1877f2; color:#1877f2; }
+.dateInput{ border:1px solid #e4e6eb; background:#fff; border-radius:8px; padding:9px 10px; font-size:13px; color:#1c1e21; }
+.resetButton{ border:1px solid #e4e6eb; border-radius:8px; background:#fff; padding:10px 16px; font-size:13px; font-weight:600; cursor:pointer; }
+.resetButton:hover{ background:#f0f2f5; }
 
 /* TABLE */
-.tableWrap{ background:#fff; border:1px solid #e4e6eb; border-radius:12px; overflow:auto; }
+.tableWrap{ background:#fff; border:1px solid #e4e6eb; border-radius:10px; overflow:auto; }
 .table{ width:100%; border-collapse:collapse; min-width:860px; font-size:14px; }
-.table thead th{ text-align:left; padding:12px 14px; font-size:12px; letter-spacing:.6px; text-transform:uppercase; color:#65676b; border-bottom:1px solid #e4e6eb; background:#f8f9fa; }
+.table thead th{ text-align:left; padding:12px 14px; font-size:12px; letter-spacing:.5px; text-transform:uppercase; color:#65676b; border-bottom:1px solid #e4e6eb; background:#f8f9fa; font-weight:600; }
 .table tbody td{ padding:13px 14px; border-bottom:1px solid #f0f2f5; vertical-align:top; }
 .table tbody tr:hover{ background:#f8f9fa; }
 .subText{ font-size:12px; color:#65676b; }
 .vide{ text-align:center; padding:28px; color:#65676b; }
-.resultBadge{ padding:5px 10px; border-radius:999px; font-size:12px; font-weight:700; white-space:nowrap; }
-.resultOk{ background:#e6f4ea; color:#137333; }
-.resultFail{ background:#fde8e8; color:#9b1c1c; }
-.resultWait{ background:#fef3c7; color:#92400e; }
-.verifiedBadge{ padding:5px 10px; border-radius:999px; font-size:12px; font-weight:700; white-space:nowrap; }
-.badgeValide{ background:#e6f4ea; color:#137333; }
-.badgeRefuse{ background:#fde8e8; color:#9b1c1c; }
-.badgeAttente{ background:#fef3c7; color:#92400e; }
-.tableActions{ display:flex; gap:6px; flex-wrap:wrap; }
-.validateButton{ background:#1877f2; color:#fff; border:none; padding:8px 12px; border-radius:8px; font-weight:700; cursor:pointer; white-space:nowrap; }
-.validateButton:hover:not(:disabled){ background:#1464d2; }
-.validateButton:disabled{ opacity:.6; cursor:not-allowed; }
-.refuseButton{ background:#fff; color:#9b1c1c; border:1px solid #f5c6cb; padding:8px 12px; border-radius:8px; font-weight:700; cursor:pointer; white-space:nowrap; }
-.refuseButton:hover:not(:disabled){ background:#fde8e8; }
+
+/* BADGES - doux, pas flashy */
+.resultBadge{ padding:5px 10px; border-radius:999px; font-size:12px; font-weight:600; white-space:nowrap; }
+.resultOk{ background:#eef3ee; color:#2f5540; }
+.resultFail{ background:#fdf2f2; color:#7a2e2e; }
+.resultWait{ background:#f5f2e8; color:#6b5a1f; }
+.verifiedBadge{ padding:5px 10px; border-radius:999px; font-size:12px; font-weight:600; white-space:nowrap; }
+.badgeValide{ background:#eef3ee; color:#2f5540; }
+.badgeRefuse{ background:#fdf2f2; color:#7a2e2e; }
+.badgeAttente{ background:#f5f2e8; color:#6b5a1f; }
+
+/* BOUTONS - ton style */
+.tableActions{ display:flex; gap:8px; flex-wrap:wrap; }
+.validateButton{ border:none; border-radius:8px; background:#4a6b8a; color:#fff; padding:10px 16px; font-size:13px; font-weight:600; cursor:pointer; white-space:nowrap; }
+.validateButton:hover{ background:#3d5a73; }
+.validateButton:disabled{ background:#e4e6eb; color:#65676b; cursor:not-allowed; }
+.refuseButton{ border:1px solid #e4e6eb; border-radius:8px; background:#fff; padding:10px 16px; font-size:13px; font-weight:600; cursor:pointer; white-space:nowrap; }
+.refuseButton:hover{ background:#f0f2f5; }
+.refuseButton:disabled{ background:#e4e6eb; color:#65676b; cursor:not-allowed; }
+
 .basTableau{ display:flex; justify-content:space-between; align-items:center; gap:12px; margin-top:12px; flex-wrap:wrap; }
 .tableHint{ font-size:13px; color:#65676b; margin:0; }
-.voirToutButton{ border:1px solid #1877f2; background:#fff; color:#1877f2; padding:9px 16px; border-radius:8px; cursor:pointer; font-weight:700; }
-.voirToutButton:hover{ background:#1877f2; color:#fff; }
+.voirToutButton{ border:1px solid #e4e6eb; border-radius:8px; background:#fff; padding:10px 16px; font-size:13px; font-weight:600; cursor:pointer; }
+.voirToutButton:hover{ background:#f0f2f5; }
 
 /* BOTTOM NAV + LOADING */
 .bottomNav{ position:fixed; bottom:0; left:0; right:0; background:#fff; border-top:1px solid #e4e6eb; display:flex; justify-content:center; gap:8px; padding:10px; z-index:20; }
 .bottomNavLink{ color:#65676b; text-decoration:none; font-weight:600; font-size:14px; padding:8px 14px; border-radius:8px; }
-.bottomNavActive{ color:#1877f2; background:#e7f3ff; }
+.bottomNavActive{ color:#4a6b8a; background:#eef2f5; }
 .loadingContainer{ min-height:70vh; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; text-align:center; }
-.spinner{ width:38px; height:38px; border:3px solid #e4e6eb; border-top-color:#1877f2; border-radius:50%; animation:spin .8s linear infinite; }
+.spinner{ width:36px; height:36px; border:3px solid #e4e6eb; border-top-color:#4a6b8a; border-radius:50%; animation:spin .8s linear infinite; }
 .loadingContainer p{ color:#65676b; margin:0; }
 @keyframes spin{ to{ transform:rotate(360deg); } }
 
