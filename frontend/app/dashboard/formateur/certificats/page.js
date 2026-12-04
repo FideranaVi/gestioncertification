@@ -17,14 +17,17 @@ export default function CertificatsFormateurPage() {
   const [traitement, setTraitement] = useState(null);
   const [filtre, setFiltre] = useState("tous");
   const [recherche, setRecherche] = useState("");
+  const [dateDebut, setDateDebut] = useState("");
+  const [dateFin, setDateFin] = useState("");
+  const [afficherTout, setAfficherTout] = useState(false);
 
   const pick = (...vals) => {
-    for (const v of vals) {
-      if (v !== undefined && v !== null && v !== "") return v;
-    }
+    for (const v of vals) { if (v !== undefined && v !== null && v !== "") return v; }
     return null;
   };
 
+  // ✅ NOM d'abord, casse normale : Diary Miotisoa Laetitia
+  const mettreEnForme = (texte) => String(texte || "").trim().toLowerCase().split(/\s+/).filter(Boolean).map((m) => m.charAt(0).toUpperCase() + m.slice(1)).join(" ");
   const getNomApprenant = (obj) => {
     if (!obj) return { nom: "Apprenant inconnu", email: "" };
     const u = obj.apprenant || obj.Apprenant || obj.utilisateur || obj.Utilisateur || obj;
@@ -32,16 +35,10 @@ export default function CertificatsFormateurPage() {
       const nom = pick(u.nom, u.NOM, u.nomApprenant);
       const prenom = pick(u.prenom, u.Prenom, u.prénom, u.prenomApprenant);
       const email = pick(u.email, u.mail);
-      if (nom || prenom) {
-        const n = nom ? String(nom).toUpperCase() : "";
-        const p = prenom ? String(prenom).charAt(0).toUpperCase() + String(prenom).slice(1).toLowerCase() : "";
-        return { nom: [n, p].filter(Boolean).join(" ") || "Apprenant inconnu", email: email || "" };
-      }
+      if (nom || prenom) return { nom: [mettreEnForme(nom), mettreEnForme(prenom)].filter(Boolean).join(" ") || "Apprenant inconnu", email: email || "" };
       const nomDirect = pick(obj.nomApprenant, obj.nom, obj.nomComplet);
       const prenomDirect = pick(obj.prenomApprenant, obj.prenom);
-      if (nomDirect || prenomDirect) {
-        return { nom: [String(nomDirect || "").toUpperCase(), String(prenomDirect || "")].filter(Boolean).join(" "), email: pick(obj.emailApprenant, obj.email) || "" };
-      }
+      if (nomDirect || prenomDirect) return { nom: [mettreEnForme(nomDirect), mettreEnForme(prenomDirect)].filter(Boolean).join(" "), email: pick(obj.emailApprenant, obj.email) || "" };
     }
     if (typeof u === "string") return { nom: u, email: "" };
     return { nom: "Apprenant #" + (pick(obj.idApprenant, obj.id_apprenant) || "?"), email: "" };
@@ -66,24 +63,14 @@ export default function CertificatsFormateurPage() {
     const token = localStorage.getItem("token") || sessionStorage.getItem("token");
     if (!token) throw new Error("Session expiree. Veuillez vous reconnecter.");
     const headers = { Authorization: "Bearer " + token };
-
     const resCert = await fetch(API + "/certificats", { headers, cache: "no-store" });
     const dataCert = await resCert.json().catch(() => []);
     if (!resCert.ok) throw new Error(`Certificats HTTP ${resCert.status}`);
-
     let dataTent = [];
-    try {
-      const resTent = await fetch(API + "/tentatives", { headers, cache: "no-store" });
-      dataTent = await resTent.json().catch(() => []);
-    } catch (e) {
-      dataTent = [];
-    }
-
+    try { const resTent = await fetch(API + "/tentatives", { headers, cache: "no-store" }); dataTent = await resTent.json().catch(() => []); } catch (e) { dataTent = []; }
     const certificats = Array.isArray(dataCert) ? dataCert : dataCert?.certificats || dataCert?.data || dataCert?.rows || [];
     const tentatives = Array.isArray(dataTent) ? dataTent : dataTent?.tentatives || dataTent?.data || dataTent?.rows || [];
-
     const lignesFusion = [];
-
     tentatives.forEach((t, idx) => {
       const score = getScore(t);
       const resultatBrut = String(pick(t.resultat, t.evaluation?.resultat, t.statut) || "").toLowerCase();
@@ -103,82 +90,44 @@ export default function CertificatsFormateurPage() {
       });
       const statutCert = cert ? String(pick(cert.statutCertificat, cert.statut, cert.etat) || "en_attente").toLowerCase() : "en_attente";
       lignesFusion.push({
-        key: `tent-${idTent || idx}`,
-        idTentative: idTent,
-        idCertificat: cert ? pick(cert.idCertificat, cert.id, cert.id_certificat) : idCert,
-        nomApprenant: appr.nom,
-        emailApprenant: appr.email,
-        titreFormation: form.titre,
-        nomQuiz: form.quiz,
-        score,
-        resultat: reussie ? "Réussi" : echouee ? "Échoué" : "En cours",
-        reussie,
+        key: `tent-${idTent || idx}`, idTentative: idTent, idCertificat: cert ? pick(cert.idCertificat, cert.id, cert.id_certificat) : idCert,
+        nomApprenant: appr.nom, emailApprenant: appr.email, titreFormation: form.titre, nomQuiz: form.quiz, score,
+        resultat: reussie ? "Réussi" : echouee ? "Échoué" : "En cours", reussie,
         statutTentative: String(pick(t.statut, t.statutTentative, t.etat) || "").toLowerCase(),
         dateTentative: pick(t.dateTentative, t.dateCreation, t.createdAt, t.derniereActivite, cert?.dateObtention),
         nbSorties: pick(t.nbSortiesEcran, t.nbSorties, t.sorties) ?? 0,
-        statutCertificat: statutCert,
-        numeroCertificat: cert ? pick(cert.numeroCertificat, cert.numero, cert.reference) : null,
+        statutCertificat: statutCert, numeroCertificat: cert ? pick(cert.numeroCertificat, cert.numero, cert.reference) : null,
       });
     });
-
     certificats.forEach((c, idx) => {
       const idC = pick(c.idCertificat, c.id, c.id_certificat);
-      const deja = lignesFusion.some((l) => l.idCertificat && String(l.idCertificat) === String(idC));
-      if (deja) return;
-      const appr = getNomApprenant(c);
-      const form = getFormation(c);
+      if (lignesFusion.some((l) => l.idCertificat && String(l.idCertificat) === String(idC))) return;
+      const appr = getNomApprenant(c); const form = getFormation(c);
       lignesFusion.push({
-        key: `cert-${idC || idx}`,
-        idTentative: pick(c.idTentative, c.id_tentative),
-        idCertificat: idC,
-        nomApprenant: appr.nom,
-        emailApprenant: appr.email,
-        titreFormation: form.titre,
-        nomQuiz: form.quiz,
-        score: getScore(c),
-        resultat: "—",
-        reussie: false,
-        statutTentative: "",
-        dateTentative: pick(c.dateObtention, c.dateCreation, c.createdAt),
-        nbSorties: 0,
+        key: `cert-${idC || idx}`, idTentative: pick(c.idTentative, c.id_tentative), idCertificat: idC,
+        nomApprenant: appr.nom, emailApprenant: appr.email, titreFormation: form.titre, nomQuiz: form.quiz,
+        score: getScore(c), resultat: "—", reussie: false, statutTentative: "",
+        dateTentative: pick(c.dateObtention, c.dateCreation, c.createdAt), nbSorties: 0,
         statutCertificat: String(pick(c.statutCertificat, c.statut, c.etat) || "en_attente").toLowerCase(),
         numeroCertificat: pick(c.numeroCertificat, c.numero, c.reference),
       });
     });
-
+    // ✅ Plus récent d'abord
+    lignesFusion.sort((a, b) => new Date(b.dateTentative || 0) - new Date(a.dateTentative || 0));
     return lignesFusion;
   };
 
   useEffect(() => {
     let actif = true;
-    charger()
-      .then((liste) => {
-        if (!actif) return;
-        setLignes(liste);
-        setChargement(false);
-      })
-      .catch((e) => {
-        if (!actif) return;
-        setErreur(e.message);
-        setChargement(false);
-      });
+    charger().then((liste) => { if (!actif) return; setLignes(liste); setChargement(false); })
+      .catch((e) => { if (!actif) return; setErreur(e.message); setChargement(false); });
     return () => { actif = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const recharger = () => {
-    setChargement(true);
-    setErreur("");
-    setSucces("");
-    charger()
-      .then((liste) => {
-        setLignes(liste);
-        setChargement(false);
-      })
-      .catch((e) => {
-        setErreur(e.message);
-        setChargement(false);
-      });
+    setChargement(true); setErreur(""); setSucces("");
+    charger().then((liste) => { setLignes(liste); setChargement(false); }).catch((e) => { setErreur(e.message); setChargement(false); });
   };
 
   const formaterDate = (date) => {
@@ -194,47 +143,48 @@ export default function CertificatsFormateurPage() {
     const token = localStorage.getItem("token") || sessionStorage.getItem("token");
     if (!token) { setErreur("Session expiree."); return; }
     if (!window.confirm(decision === "valider" ? `Valider le certificat de ${ligne.nomApprenant} ?` : `Refuser le certificat de ${ligne.nomApprenant} ?`)) return;
-    setTraitement(ligne.key);
-    setErreur("");
-    setSucces("");
+    setTraitement(ligne.key); setErreur(""); setSucces("");
     try {
       let res;
       if (ligne.idCertificat) {
         res = await fetch(API + "/certificats/" + encodeURIComponent(ligne.idCertificat) + "/statut", {
-          method: "PATCH",
-          headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+          method: "PATCH", headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
           body: JSON.stringify({ statutCertificat: decision === "valider" ? "validee" : "annulee" }),
         });
       } else if (ligne.idTentative) {
         res = await fetch(API + "/tentatives/" + encodeURIComponent(ligne.idTentative) + "/certificat", {
-          method: "PATCH",
-          headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+          method: "PATCH", headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
           body: JSON.stringify({ decision }),
         });
-      } else {
-        throw new Error("Aucun idTentative / idCertificat pour cette ligne.");
-      }
+      } else throw new Error("Aucun idTentative / idCertificat pour cette ligne.");
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.message || "Impossible de traiter.");
       setSucces(data.message || (decision === "valider" ? "Certificat validé." : "Certificat refusé."));
-      const nl = await charger();
-      setLignes(nl);
-    } catch (e) {
-      setErreur(e.message);
-    } finally {
-      setTraitement(null);
-    }
+      const nl = await charger(); setLignes(nl);
+    } catch (e) { setErreur(e.message); } finally { setTraitement(null); }
   };
 
+  const reinitialiserFiltres = () => { setFiltre("tous"); setRecherche(""); setDateDebut(""); setDateFin(""); setAfficherTout(false); };
+
+  // ✅ FILTRAGE : statut + recherche + entre 2 dates
   const filtrees = lignes.filter((l) => {
-    if (filtre === "validee" || filtre === "annulee" || filtre === "en_attente") {
-      if (l.statutCertificat !== filtre) return false;
-    }
+    if (filtre === "validee" || filtre === "annulee" || filtre === "en_attente") { if (l.statutCertificat !== filtre) return false; }
     if (filtre === "reussis" && !l.reussie) return false;
-    if (!recherche.trim()) return true;
-    const t = recherche.trim().toLowerCase();
-    return l.nomApprenant.toLowerCase().includes(t) || l.titreFormation.toLowerCase().includes(t) || l.nomQuiz.toLowerCase().includes(t);
+    if (recherche.trim()) {
+      const t = recherche.trim().toLowerCase();
+      if (!l.nomApprenant.toLowerCase().includes(t) && !l.titreFormation.toLowerCase().includes(t) && !l.nomQuiz.toLowerCase().includes(t)) return false;
+    }
+    if (dateDebut || dateFin) {
+      if (!l.dateTentative) return false;
+      const d = new Date(l.dateTentative); d.setHours(0, 0, 0, 0);
+      if (dateDebut) { const debut = new Date(dateDebut); debut.setHours(0, 0, 0, 0); if (d < debut) return false; }
+      if (dateFin) { const fin = new Date(dateFin); fin.setHours(23, 59, 59, 999); if (d > fin) return false; }
+    }
+    return true;
   });
+
+  // ✅ 5 derniers seulement, sauf si Voir tout
+  const affichees = afficherTout ? filtrees : filtrees.slice(0, 5);
 
   const nbEnAttente = lignes.filter((l) => l.statutCertificat === "en_attente").length;
   const nbValides = lignes.filter((l) => l.statutCertificat === "validee").length;
@@ -242,11 +192,7 @@ export default function CertificatsFormateurPage() {
   const nbReussis = lignes.filter((l) => l.reussie).length;
 
   if (chargement) {
-    return (
-      <main className={styles.page}>
-        <div className={styles.loadingContainer}><div className={styles.spinner} /><h3>Chargement...</h3><p>On récupère les apprenants et leurs tentatives...</p></div>
-      </main>
-    );
+    return (<main className={styles.page}><div className={styles.loadingContainer}><div className={styles.spinner} /><h3>Chargement...</h3><p>On récupère les apprenants et leurs tentatives...</p></div></main>);
   }
 
   return (
@@ -266,7 +212,8 @@ export default function CertificatsFormateurPage() {
           <button type="button" className={styles.refreshButton} onClick={recharger}>Actualiser</button>
         </header>
         {erreur && <div className={styles.error}><span>!</span>{erreur}</div>}
-        {succes && <div className={styles.success}><span>OK</span>{succes}</div>}
+        {succes && <div className={styles.success}><span>✓</span>{succes}</div>}
+
         <section className={styles.summary}>
           <div className={styles.summaryStat}><span>Apprenants</span><strong>{lignes.length}</strong></div>
           <div className={styles.summaryStat}><span>Réussis</span><strong>{nbReussis}</strong></div>
@@ -274,7 +221,9 @@ export default function CertificatsFormateurPage() {
           <div className={styles.summaryStat}><span>Validés</span><strong>{nbValides}</strong></div>
           <div className={styles.summaryStat}><span>Refusés</span><strong>{nbRefuses}</strong></div>
         </section>
-        <div className={styles.toolbar}>
+
+        {/* ===== FILTRES + RECHERCHE + DATES ===== */}
+        <section className={styles.filtresCard}>
           <div className={styles.filters}>
             <button type="button" className={filtre === "tous" ? styles.filterActive : styles.filterButton} onClick={() => setFiltre("tous")}>Tous ({lignes.length})</button>
             <button type="button" className={filtre === "reussis" ? styles.filterActive : styles.filterButton} onClick={() => setFiltre("reussis")}>Réussis ({nbReussis})</button>
@@ -282,18 +231,22 @@ export default function CertificatsFormateurPage() {
             <button type="button" className={filtre === "validee" ? styles.filterActive : styles.filterButton} onClick={() => setFiltre("validee")}>Validés ({nbValides})</button>
             <button type="button" className={filtre === "annulee" ? styles.filterActive : styles.filterButton} onClick={() => setFiltre("annulee")}>Refusés ({nbRefuses})</button>
           </div>
-          <div className={styles.searchWrap}><span>🔍</span><input type="search" value={recherche} onChange={(e) => setRecherche(e.target.value)} placeholder="Rechercher apprenant, formation, quiz..." className={styles.searchInput} /></div>
-        </div>
+          <div className={styles.rechercheLigne}>
+            <div className={styles.searchWrap}><span>🔍</span><input type="search" value={recherche} onChange={(e) => { setRecherche(e.target.value); setAfficherTout(false); }} placeholder="Rechercher apprenant, formation, quiz..." className={styles.searchInput} /></div>
+            <label className={styles.dateLabel}>Du <input type="date" value={dateDebut} onChange={(e) => { setDateDebut(e.target.value); setAfficherTout(false); }} className={styles.dateInput} /></label>
+            <label className={styles.dateLabel}>Au <input type="date" value={dateFin} onChange={(e) => { setDateFin(e.target.value); setAfficherTout(false); }} className={styles.dateInput} /></label>
+            <button type="button" className={styles.resetButton} onClick={reinitialiserFiltres}>Effacer</button>
+          </div>
+        </section>
+
         <div className={styles.tableWrap}>
           <table className={styles.table}>
-            <thead>
-              <tr><th>Apprenant</th><th>Formation / Quiz</th><th>Score</th><th>Résultat</th><th>Tentative</th><th>Sorties</th><th>Statut certificat</th><th>Actions</th></tr>
-            </thead>
+            <thead><tr><th>Apprenant</th><th>Formation / Quiz</th><th>Score</th><th>Résultat</th><th>Tentative</th><th>Sorties</th><th>Statut certificat</th><th>Actions</th></tr></thead>
             <tbody>
-              {filtrees.length === 0 ? (
-                <tr><td colSpan={8} style={{ textAlign: "center", padding: "28px", color: "#65676b" }}>Aucune ligne à afficher.</td></tr>
+              {affichees.length === 0 ? (
+                <tr><td colSpan={8} className={styles.vide}>Aucune ligne à afficher.</td></tr>
               ) : (
-                filtrees.map((ligne) => {
+                affichees.map((ligne) => {
                   const enCours = traitement === ligne.key;
                   return (
                     <tr key={ligne.key}>
@@ -304,12 +257,10 @@ export default function CertificatsFormateurPage() {
                       <td>{formaterDate(ligne.dateTentative)}<br /><span className={styles.subText}>{ligne.statutTentative}</span></td>
                       <td>{ligne.nbSorties}</td>
                       <td><span className={`${styles.verifiedBadge} ${ligne.statutCertificat === "validee" ? styles.badgeValide : ligne.statutCertificat === "annulee" ? styles.badgeRefuse : styles.badgeAttente}`}>{libelleStatut(ligne.statutCertificat)}</span></td>
-                      <td>
-                        <div className={styles.tableActions}>
-                          <button type="button" className={styles.validateButton} disabled={enCours} onClick={() => traiter(ligne, "valider")}>{enCours ? "..." : "✓ Valider"}</button>
-                          <button type="button" className={styles.refuseButton} disabled={enCours} onClick={() => traiter(ligne, "refuser")}>Refuser</button>
-                        </div>
-                      </td>
+                      <td><div className={styles.tableActions}>
+                        <button type="button" className={styles.validateButton} disabled={enCours} onClick={() => traiter(ligne, "valider")}>{enCours ? "..." : "✓ Valider"}</button>
+                        <button type="button" className={styles.refuseButton} disabled={enCours} onClick={() => traiter(ligne, "refuser")}>Refuser</button>
+                      </div></td>
                     </tr>
                   );
                 })
@@ -317,7 +268,15 @@ export default function CertificatsFormateurPage() {
             </tbody>
           </table>
         </div>
-        <p className={styles.tableHint}>{filtrees.length} apprenant(s) affiché(s). Même si réussi, c&apos;est le formateur qui décide.</p>
+
+        <div className={styles.basTableau}>
+          <p className={styles.tableHint}>Affichage de {affichees.length} sur {filtrees.length} résultat(s). Même si réussi, c&apos;est le formateur qui décide.</p>
+          {filtrees.length > 5 && (
+            <button type="button" className={styles.voirToutButton} onClick={() => setAfficherTout(!afficherTout)}>
+              {afficherTout ? "Voir moins ↑" : `Voir tout (${filtrees.length}) ↓`}
+            </button>
+          )}
+        </div>
       </div>
       <nav className={styles.bottomNav}>
         <Link href="/dashboard/formateur" className={styles.bottomNavLink}>Tableau de bord</Link>
