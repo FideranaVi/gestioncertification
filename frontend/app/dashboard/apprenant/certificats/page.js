@@ -74,7 +74,6 @@ export default function CertificatsPage() {
   };
 
   // ✅ CORRIGÉ — NOM avant Prénom, prénom multi-mots : DIARY Miotisoa Laetitia
-  // Avant : prenom.charAt(0)... + slice(1).toLowerCase() = "Miotisoa laetitia"
   const obtenirNomComplet = (utilisateur) => {
     if (!utilisateur) return "Non renseigné";
     const nom = (utilisateur.nom || "").trim().toUpperCase();
@@ -172,9 +171,6 @@ export default function CertificatsPage() {
     router.push("/dashboard/apprenant");
   };
 
-  // ✅ VRAIE LOGIQUE PRO
-  // Certificats affichés = Validés + En attente UNIQUEMENT
-  // Refusés = JAMAIS affichés comme certificats, ils vont dans une petite liste à part
   const certificatsAffiches = certificats.filter(
     (item) => obtenirStatut(item) !== "annulee"
   );
@@ -201,7 +197,6 @@ export default function CertificatsPage() {
 
   return (
     <main className={styles.page}>
-      {/* NAVIGATION HAUTE - SoloLearn */}
       <nav className={styles.topNav}>
         <Link href="/dashboard/apprenant" className={styles.logo}>
           <span className={styles.logoIcon}>L</span>
@@ -303,7 +298,6 @@ export default function CertificatsPage() {
             </div>
           ) : (
             <>
-              {/* ===== CERTIFICATS : Validés + En attente SEULEMENT ===== */}
               {certificatsAffiches.length > 0 && (
                 <div className={styles.certificateGrid}>
                   {certificatsAffiches.map((item, index) => {
@@ -393,20 +387,6 @@ export default function CertificatsPage() {
                             )}
                           </button>
 
-                          {/* ✅ AJOUT — VÉRIFIER COMME LE JURY VA LE FAIRE */}
-                          {/* C'est exactement ce que le QR ouvre sur téléphone */}
-                          {peutTelecharger && item.numeroCertificat && (
-                            <Link
-                              href={`/verify/${item.numeroCertificat}`}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className={styles.downloadButton}
-                              style={{ marginTop: 8, background: "#fff", color: "#1877f2", border: "1px solid #1877f2", textAlign: "center", textDecoration: "none", display: "block" }}
-                            >
-                              🔍 Vérifier mon certificat (comme le QR)
-                            </Link>
-                          )}
-
                           <p className={styles.downloadHint}>
                             {peutTelecharger ? (
                               <>✓ Document PDF téléchargeable — QR scannable sur le PDF</>
@@ -421,7 +401,6 @@ export default function CertificatsPage() {
                 </div>
               )}
 
-              {/* ===== REFUSÉS : petite ligne, PAS de certificat ===== */}
               {demandesRefusees.length > 0 && (
                 <div style={{ marginTop: 18 }}>
                   <h3 style={{ fontSize: 15, fontWeight: 700, marginBottom: 8 }}>
