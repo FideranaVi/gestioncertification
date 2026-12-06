@@ -28,5 +28,7 @@ router.get("/test", (req, res) => {
 });
 
 router.get("/debug", aiController.debugIA);
+router.post("/generate-formation", authMiddleware, aiController.generateFormation);
+router.post("/generate-module", authMiddleware, aiController.generateModule);
 
 module.exports = router;
