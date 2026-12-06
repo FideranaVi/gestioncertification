@@ -19,6 +19,13 @@ const {
 const obtenirIdApprenant = (req) =>
   Number(req.utilisateur.idUtilisateur);
 
+// ===== SEUL AJOUT OUTIL : test actif réel =====
+// Gère BOOLEAN MySQL (0/1), string ("0"/"1") et null (ancien compte = actif)
+const estDesactivee = (formation) => {
+  if (!formation) return false;
+  return formation.actif === false || formation.actif === 0 || formation.actif === "0" || formation.actif === "false";
+};
+
 const verifierInscription = async (
   idApprenant,
   numFormation
@@ -242,6 +249,7 @@ const obtenirCatalogueFormations = async (req, res) => {
 
     const [formations, suivis] = await Promise.all([
       Formation.findAll({
+        where: { actif: true },
         include: [{
           model: Module,
           as: "modules",
@@ -441,6 +449,13 @@ const suivreFormation = async (req, res) => {
       });
     }
 
+    if (estDesactivee(formation)) {
+      return res.status(403).json({
+        message: "Cette formation a été désactivée par l'administrateur.",
+        formationDesactivee: true
+      });
+    }
+
     const ancienSuivi = await verifierInscription(
       idApprenant,
       numFormation
@@ -521,6 +536,10 @@ const obtenirModules = async (req, res) => {
       })
     ]);
 
+    // On enlève les modules des formations désactivées par admin
+    const modulesActifs = modules.filter(m => !estDesactivee(m.formation));
+    const codesActifs = new Set(modulesActifs.map(m => Number(m.codeModule)));
+
     const suivisMap = new Map(
       suivisModules.map(suivi => [
         Number(suivi.codeModule),
@@ -528,7 +547,7 @@ const obtenirModules = async (req, res) => {
       ])
     );
 
-    const modulesAvecProgression = modules.map(module => {
+    const modulesAvecProgression = modulesActifs.map(module => {
       const suivi = suivisMap.get(
         Number(module.codeModule)
       );
@@ -548,7 +567,7 @@ const obtenirModules = async (req, res) => {
 
     return res.status(200).json({
       modules: modulesAvecProgression,
-      suivisModules
+      suivisModules: suivisModules.filter(s => codesActifs.has(Number(s.codeModule)))
     });
 
   } catch (error) {
@@ -590,6 +609,14 @@ const commencerModule = async (req, res) => {
     }
 
     const numFormation = Number(module.numFormation);
+
+    const formationModule = await Formation.findByPk(numFormation);
+    if (estDesactivee(formationModule)) {
+      return res.status(403).json({
+        message: "Cette formation a été désactivée par l'administrateur.",
+        formationDesactivee: true
+      });
+    }
 
     const inscription = await verifierInscription(
       idApprenant,
@@ -680,6 +707,14 @@ const terminerModule = async (req, res) => {
     }
 
     const numFormation = Number(module.numFormation);
+
+    const formationModule = await Formation.findByPk(numFormation);
+    if (estDesactivee(formationModule)) {
+      return res.status(403).json({
+        message: "Cette formation a été désactivée par l'administrateur.",
+        formationDesactivee: true
+      });
+    }
 
     const inscription = await verifierInscription(
       idApprenant,
@@ -804,6 +839,17 @@ const obtenirQuiz = async (req, res) => {
       ]
     });
 
+    // Map formation -> pour savoir si désactivée, sans changer le reste
+    const formationsMap = new Map();
+    modules.forEach(m => {
+      if (m.formation) formationsMap.set(Number(m.numFormation), m.formation);
+    });
+    const formationsManquantes = numFormations.filter(n => !formationsMap.has(n));
+    if (formationsManquantes.length) {
+      const f = await Formation.findAll({ where: { numFormation: { [Op.in]: formationsManquantes } } });
+      f.forEach(x => formationsMap.set(Number(x.numFormation), x));
+    }
+
     const codesModules = modules.map(
       module => Number(module.codeModule)
     );
@@ -831,8 +877,11 @@ const obtenirQuiz = async (req, res) => {
       order: [["codeQuiz", "ASC"]]
     });
 
+    // On enlève les quiz des formations désactivées
+    const quizzesActifs = quizzes.filter(q => !estDesactivee(formationsMap.get(Number(q.numFormation))));
+
     const quizAvecAcces = await Promise.all(
-      quizzes.map(async quiz => {
+      quizzesActifs.map(async quiz => {
         const donnees = quiz.toJSON();
 
         if (quiz.typeQuiz === "final") {
@@ -1022,6 +1071,14 @@ const marquerFormationTerminee = async (req, res) => {
     ) {
       return res.status(400).json({
         message: "Identifiant de formation invalide."
+      });
+    }
+
+    const formation = await Formation.findByPk(numFormation);
+    if (estDesactivee(formation)) {
+      return res.status(403).json({
+        message: "Cette formation a été désactivée par l'administrateur.",
+        formationDesactivee: true
       });
     }
 
@@ -1233,6 +1290,12 @@ const obtenirDashboard = async (req, res) => {
         idApprenant
       );
 
+    // Formations désactivées : on les garde dans la liste / stats,
+    // mais on ne propose plus leurs quiz dans le dashboard
+    const numDesactivees = new Set(
+      formationsAvecProgression.filter(f => estDesactivee(f)).map(f => Number(f.numFormation))
+    );
+
     const modules = formationsAvecProgression.flatMap(
       formation =>
         (formation.modules || []).map(module => ({
@@ -1246,7 +1309,7 @@ const obtenirDashboard = async (req, res) => {
 
     const quizModules = modules.flatMap(module =>
       (module.quizzes || [])
-        .filter(quiz => quiz.typeQuiz === "module")
+        .filter(quiz => quiz.typeQuiz === "module" && !numDesactivees.has(Number(module.formation?.numFormation)))
         .map(quiz => ({
           ...quiz,
           type: "module",
@@ -1272,28 +1335,30 @@ const obtenirDashboard = async (req, res) => {
       : [];
 
     const quizFinauxAvecAcces = await Promise.all(
-      quizFinaux.map(async quiz => {
-        const progression =
-          await calculerProgressionFormation(
-            idApprenant,
-            Number(quiz.numFormation)
-          );
-
-        const formation =
-          formationsAvecProgression.find(
-            item =>
-              Number(item.numFormation) ===
+      quizFinaux
+        .filter(q => !numDesactivees.has(Number(q.numFormation)))
+        .map(async quiz => {
+          const progression =
+            await calculerProgressionFormation(
+              idApprenant,
               Number(quiz.numFormation)
-          ) || null;
+            );
 
-        return {
-          ...quiz.toJSON(),
-          type: "final",
-          accessible: progression.tousModulesTermines,
-          progressionFormation: progression.progression,
-          formation
-        };
-      })
+          const formation =
+            formationsAvecProgression.find(
+              item =>
+                Number(item.numFormation) ===
+                Number(quiz.numFormation)
+            ) || null;
+
+          return {
+            ...quiz.toJSON(),
+            type: "final",
+            accessible: progression.tousModulesTermines,
+            progressionFormation: progression.progression,
+            formation
+          };
+        })
     );
 
     const quiz = [

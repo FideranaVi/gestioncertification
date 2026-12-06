@@ -98,7 +98,10 @@ function roleNormalise(role) {
 }
 
 function estActif(user) {
-  return user.actif !== false && user.statut !== "inactif" && user.etat !== "desactive";
+  if (!user) return false;
+  const v = user.actif;
+  if (v === false || v === 0 || v === "0" || v === "false") return false;
+  return user.statut !== "inactif" && user.etat !== "desactive";
 }
 
 export default function AdminUtilisateursPage() {

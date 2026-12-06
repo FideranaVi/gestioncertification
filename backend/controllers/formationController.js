@@ -35,6 +35,13 @@ const estAdministrateur = (req) => {
   return ["admin", "administrateur"].includes(obtenirRole(req));
 };
 
+// ===== SEUL AJOUT OUTIL : test actif réel =====
+// Gère BOOLEAN MySQL (0/1), string ("0"/"1") et null (ancienne formation = active)
+const estDesactivee = (formation) => {
+  if (!formation) return false;
+  return formation.actif === false || formation.actif === 0 || formation.actif === "0" || formation.actif === "false";
+};
+
 const verifierAccesFormation = async (req, numFormation) => {
   const formation = await Formation.findByPk(numFormation);
   if (!formation) {
@@ -231,6 +238,7 @@ exports.ajouterFormation = async (req, res) => {
       dateDebut: dateDebut || null,
       dateFin: dateFin || null,
       idFormateur: Number(idFormateur),
+      actif: true,
     });
     return res.status(201).json({ message: "Formation créée avec succès.", formation });
   } catch (error) {
@@ -248,6 +256,15 @@ exports.modifierFormation = async (req, res) => {
       });
     }
     const formation = acces.formation;
+
+    // ===== BOUTON ACTIF : formateur bloqué si admin a désactivé, admin passe =====
+    if (!estAdministrateur(req) && estDesactivee(formation)) {
+      return res.status(403).json({
+        message: "Cette formation a été désactivée par l'administrateur.",
+        formationDesactivee: true,
+      });
+    }
+
     const { titre, description, dateDebut, dateFin } = req.body;
     const nouveauTitre = titre === undefined ? formation.titre : String(titre).trim();
     const nouvelleDescription = description === undefined ? formation.description : description?.trim() || null;
@@ -285,6 +302,15 @@ exports.supprimerFormation = async (req, res) => {
         message: acces.statut === 404 ? "Formation introuvable." : "Suppression non autorisée.",
       });
     }
+
+    // ===== BOUTON ACTIF : formateur bloqué si admin a désactivé, admin passe =====
+    if (!estAdministrateur(req) && estDesactivee(acces.formation)) {
+      return res.status(403).json({
+        message: "Cette formation a été désactivée par l'administrateur.",
+        formationDesactivee: true
+      });
+    }
+
     await acces.formation.destroy();
     return res.status(200).json({ message: "Formation supprimée avec succès." });
   } catch (error) {

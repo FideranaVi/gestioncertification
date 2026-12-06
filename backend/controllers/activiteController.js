@@ -1,8 +1,8 @@
-
 const { Op } = require("sequelize");
 const { db, obtenirIdUtilisateur } = require("./utilsController");
 const sequelize = require("../config/database");
 const ActiviteTentative = require("../models/ActiviteTentative");
+const { Utilisateur, Quiz, Formation } = require("../models");
 
 const { TentativeQuiz } = db;
 
@@ -20,6 +20,10 @@ const TYPES_SORTIE = [
 ];
 
 const SEUIL_VERIFICATION = 4;
+
+const estDesactive = (valeur) => {
+  return valeur === false || valeur === 0 || valeur === "0" || valeur === "false";
+};
 
 // POST /api/apprenant/tentatives/:idTentative/activite
 exports.signalerActivite = async (req, res) => {
@@ -47,6 +51,17 @@ exports.signalerActivite = async (req, res) => {
       });
     }
 
+    const utilisateur = await Utilisateur.findByPk(idApprenant, {
+      attributes: ["idUtilisateur", "actif"],
+    });
+
+    if (utilisateur && estDesactive(utilisateur.actif)) {
+      return res.status(403).json({
+        message: "Votre compte a été désactivé par l'administrateur.",
+        compteDesactive: true,
+      });
+    }
+
     transaction = await sequelize.transaction();
 
     const tentative = await TentativeQuiz.findOne({
@@ -65,6 +80,30 @@ exports.signalerActivite = async (req, res) => {
       return res.status(404).json({
         message: "Tentative introuvable."
       });
+    }
+
+    if (tentative.codeQuiz) {
+      const quiz = await Quiz.findByPk(Number(tentative.codeQuiz), {
+        attributes: ["numFormation"],
+        transaction,
+      });
+
+      if (quiz?.numFormation) {
+        const formation = await Formation.findByPk(Number(quiz.numFormation), {
+          attributes: ["numFormation", "actif"],
+          transaction,
+        });
+
+        if (formation && estDesactive(formation.actif)) {
+          await transaction.rollback();
+          transaction = null;
+
+          return res.status(403).json({
+            message: "Cette formation a été désactivée par l'administrateur.",
+            formationDesactivee: true,
+          });
+        }
+      }
     }
 
     if (tentative.statut !== "en_cours") {

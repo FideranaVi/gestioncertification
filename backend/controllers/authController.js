@@ -15,6 +15,10 @@ const normaliserRole = (role) => {
   return roles[String(role || "").trim().toLowerCase()] || null;
 };
 
+const estDesactive = (valeur) => {
+  return valeur === false || valeur === 0 || valeur === "0" || valeur === "false";
+};
+
 const inscription = async (req, res) => {
   try {
     const { nom, prenom, email, pwd } = req.body;
@@ -161,6 +165,13 @@ const connexion = async (req, res) => {
       });
     }
 
+    if (estDesactive(utilisateur.actif)) {
+      return res.status(403).json({
+        message: "Votre compte a été désactivé par l'administrateur.",
+        compteDesactive: true,
+      });
+    }
+
     const role = normaliserRole(utilisateur.role);
 
     if (!role) {
@@ -236,10 +247,8 @@ const connexionGoogle = async (req, res) => {
       });
     }
 
-
     const nomNormalise = String(payload.family_name || payload.name || "Utilisateur").trim().slice(0, 50);
     const prenomNormalise = String(payload.given_name || payload.name || "Google").trim().slice(0, 50);
-
 
     let utilisateur = await Utilisateur.findOne({
       where: { email: emailNormalise }
@@ -260,6 +269,13 @@ const connexionGoogle = async (req, res) => {
       console.log("Nouvel apprenant créé via Google :", emailNormalise);
     } else {
       console.log("Connexion Google existant :", emailNormalise, "Role :", utilisateur.role);
+    }
+
+    if (estDesactive(utilisateur.actif)) {
+      return res.status(403).json({
+        message: "Votre compte a été désactivé par l'administrateur.",
+        compteDesactive: true,
+      });
     }
 
     const role = normaliserRole(utilisateur.role);

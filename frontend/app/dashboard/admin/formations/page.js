@@ -117,7 +117,10 @@ function formatDate(date) {
 }
 
 function estActif(item) {
-  return item.actif !== false && item.statut !== "inactif" && item.etat !== "desactive";
+  if (!item) return false;
+  const v = item.actif;
+  if (v === false || v === 0 || v === "0" || v === "false") return false;
+  return item.statut !== "inactif" && item.etat !== "desactive";
 }
 
 function initialesDe(nomComplet) {
@@ -200,10 +203,11 @@ export default function AdminFormations() {
     const nouvelEtat = !estActif(formation);
     if (!confirm(`${nouvelEtat ? "Activer" : "Désactiver"} la formation "${formation.titre || formation.description}" ?`)) return;
     try {
-      await requete(`${API}/formations/${id}/statut`, token, { method: "PATCH", body: JSON.stringify({ actif: nouvelEtat }) });
-      setFormations((prev) => prev.map((f) => (f.numFormation || f.id) === id ? { ...f, actif: nouvelEtat } : f));
+      const res = await requete(`${API}/formations/${id}/statut`, token, { method: "PATCH", body: JSON.stringify({ actif: nouvelEtat }) });
+      const vraiActif = res?.formation?.actif ?? res?.actif ?? nouvelEtat;
+      setFormations((prev) => prev.map((f) => (f.numFormation || f.id) === id ? { ...f, actif: vraiActif } : f));
       if (formationVoir && (formationVoir.numFormation || formationVoir.id) === id) {
-        setFormationVoir((prev) => ({ ...prev, actif: nouvelEtat }));
+        setFormationVoir((prev) => ({ ...prev, actif: vraiActif }));
       }
     } catch (err) { alert(err.message); }
   }
