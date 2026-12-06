@@ -188,7 +188,7 @@ export default function FormateurDashboard() {
   const fileRef = useRef(null);
   const notifRef = useRef(null);
 
-  // ===== LEARNING PRO AI CHATBOT - CORRIGÉ =====
+  // ===== LEARNING PRO AI CHATBOT - CORRIGÉ GROQ v6.1 =====
   const [chatOuvert, setChatOuvert] = useState(false);
   const [chatMessage, setChatMessage] = useState("");
   const [chatLoading, setChatLoading] = useState(false);
@@ -198,6 +198,7 @@ export default function FormateurDashboard() {
   const [dernierQuizIA, setDernierQuizIA] = useState(null);
   const [derniereFormationIA, setDerniereFormationIA] = useState(null);
   const [dernierModuleIA, setDernierModuleIA] = useState(null);
+  const [creationIAEnCours, setCreationIAEnCours] = useState(false);
   const chatScrollRef = useRef(null);
 
   useEffect(() => {
@@ -211,7 +212,6 @@ export default function FormateurDashboard() {
     setChatMessages((p) => [...p, { role: "formateur", texte: msg }]);
     setChatMessage("");
     setChatLoading(true);
-    // On reset les anciens boutons Utiliser pour ne pas mélanger
     setDernierQuizIA(null);
     setDerniereFormationIA(null);
     setDernierModuleIA(null);
@@ -235,7 +235,6 @@ export default function FormateurDashboard() {
         setDernierModuleIA(data.module);
       }
     } catch (err) {
-      // ✅ CORRIGÉ : on n'ajoute plus le message Gemini en dur, on affiche la vraie erreur du backend
       setChatMessages((p) => [...p, { role: "ia", texte: "Erreur : " + err.message }]);
     } finally {
       setChatLoading(false);
@@ -247,20 +246,76 @@ export default function FormateurDashboard() {
     try { localStorage.setItem("learningProAIQuiz", JSON.stringify(dernierQuizIA)); } catch {}
     router.push("/dashboard/formateur/quiz/creer");
   };
-  const utiliserFormationIA = () => {
-    if (!derniereFormationIA) return;
-    try { localStorage.setItem("learningProAIFormation", JSON.stringify(derniereFormationIA)); } catch {}
-    // On remplit le formulaire de création avec la formation de l'IA
-    setFormationEnCours({
-      titre: derniereFormationIA.titre || "",
-      description: derniereFormationIA.description || "",
-      dateDebut: "",
-      dateFin: "",
-    });
-    setAfficherFormFormation(true);
-    setChatOuvert(false);
-    setSucces("Formation de l'IA chargée dans le formulaire. Vérifie et clique sur Créer.");
+
+  // ✅ FIX PRINCIPAL : crée VRAIMENT la formation + ses modules en base, pas juste le formulaire
+  const utiliserFormationIA = async () => {
+    if (!derniereFormationIA || creationIAEnCours) return;
+    setCreationIAEnCours(true);
+    try {
+      const aujourdHui = new Date().toISOString().slice(0, 10);
+      const dans30Jours = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+
+      // 1. Créer la FORMATION en base
+      const formationCreee = await apiRequest("/formations", {
+        method: "POST",
+        body: JSON.stringify({
+          titre: derniereFormationIA.titre || "",
+          description: derniereFormationIA.description || "",
+          dateDebut: aujourdHui,
+          dateFin: dans30Jours,
+        }),
+      });
+
+      // 2. Récupérer le numFormation créé (tous les formats possibles)
+      const numFormation = formationCreee?.formation?.numFormation
+        || formationCreee?.numFormation
+        || formationCreee?.data?.numFormation
+        || formationCreee?.formation?.id
+        || formationCreee?.id;
+
+      if (!numFormation) throw new Error("Formation créée mais numFormation introuvable. Vérifie la réponse du backend.");
+
+      // 3. Créer chaque MODULE de l'IA en base
+      const modulesIA = derniereFormationIA.modules || [];
+      let modulesCrees = 0;
+      for (let i = 0; i < modulesIA.length; i++) {
+        const m = modulesIA[i];
+        try {
+          await apiRequest("/modules", {
+            method: "POST",
+            body: JSON.stringify({
+              numFormation,
+              titre: m.titre || `Module ${i + 1}`,
+              description: m.description || "",
+              ordre: i + 1,
+            }),
+          });
+          modulesCrees++;
+        } catch (e) {
+          console.log("⚠️ Module non créé:", m.titre, e.message);
+        }
+      }
+
+      // 4. Sauvegarder aussi les contenus pour la page Modules (PDF / VIDEO / LINK à uploader)
+      try {
+        localStorage.setItem("learningProAIFormationCreee", JSON.stringify({ numFormation, formation: derniereFormationIA }));
+      } catch {}
+
+      // 5. Recharger + aller voir le résultat
+      setChatOuvert(false);
+      setDerniereFormationIA(null);
+      await chargerDashboard();
+      setSucces(`✅ Formation "${derniereFormationIA.titre}" créée avec ${modulesCrees}/${modulesIA.length} module(s) ! Elle est maintenant dans Mes formations.`);
+      router.push("/dashboard/formateur/formations");
+    } catch (err) {
+      setSucces("");
+      setErreur("Impossible de créer la formation de l'IA : " + err.message);
+      setChatMessages((p) => [...p, { role: "ia", texte: "❌ Impossible de créer la formation : " + err.message + "\nVérifie que tu es bien connecté en formateur." }]);
+    } finally {
+      setCreationIAEnCours(false);
+    }
   };
+
   const utiliserModuleIA = () => {
     if (!dernierModuleIA) return;
     try { localStorage.setItem("learningProAIModule", JSON.stringify(dernierModuleIA)); } catch {}
@@ -680,7 +735,7 @@ export default function FormateurDashboard() {
         <Link href="/dashboard/formateur/certificats" className={styles.bottomNavLink}><Trophy size={20} /><span>Certificats</span></Link>
       </nav>
 
-      {/* ===== CHATBOT - BIEN PLACÉ EN BAS À DROITE, AU-DESSUS DE LA BARRE DU BAS ===== */}
+      {/* ===== CHATBOT ===== */}
       {!chatOuvert ? (
         <button type="button" onClick={() => setChatOuvert(true)} style={{ position: "fixed", bottom: 88, right: 16, zIndex: 9998, background: "#1877f2", color: "#fff", border: "none", borderRadius: "50px", padding: "14px 20px", fontSize: 15, fontWeight: 700, cursor: "pointer", boxShadow: "0 4px 20px rgba(0,0,0,0.3)", display: "flex", alignItems: "center", gap: 8 }}>
           <Sparkles size={18} /> Learning Pro AI
@@ -688,7 +743,7 @@ export default function FormateurDashboard() {
       ) : (
         <div style={{ position: "fixed", bottom: 88, right: 16, zIndex: 9998, width: 390, maxWidth: "calc(100vw - 32px)", background: "#fff", borderRadius: 16, boxShadow: "0 8px 30px rgba(0,0,0,0.3)", display: "flex", flexDirection: "column", overflow: "hidden" }}>
           <div style={{ background: "#1877f2", color: "#fff", padding: "12px 14px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 8 }}><Bot size={20} /><div><strong style={{ display: "block", fontSize: 15 }}>Learning Pro AI</strong><small style={{ opacity: 0.85 }}>Vraie IA • En ligne</small></div></div>
+            <div style={{ display: "flex", alignItems: "center", gap: 8 }}><Bot size={20} /><div><strong style={{ display: "block", fontSize: 15 }}>Learning Pro AI</strong><small style={{ opacity: 0.85 }}>Vraie IA • Groq • En ligne</small></div></div>
             <button type="button" onClick={() => setChatOuvert(false)} style={{ background: "rgba(255,255,255,0.2)", border: "none", color: "#fff", borderRadius: "50%", width: 30, height: 30, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}><X size={16} /></button>
           </div>
 
@@ -698,23 +753,20 @@ export default function FormateurDashboard() {
             ))}
             {chatLoading && <small style={{ color: "#65676b" }}>L&apos;IA écrit...</small>}
 
-            {/* ✅ BOUTON FORMATION */}
             {derniereFormationIA && (
               <div style={{ background: "#e7f3ff", border: "1px solid #b3d4fc", padding: 10, borderRadius: 10, fontSize: 13 }}>
                 <strong>✅ Formation générée : {derniereFormationIA.titre}</strong>
-                <p style={{ margin: "4px 0 8px", color: "#444" }}>Vérifie le titre et la description dans le formulaire avant de créer.</p>
-                <button type="button" onClick={utiliserFormationIA} style={{ width: "100%", background: "#1877f2", color: "#fff", border: "none", borderRadius: 8, padding: "9px", cursor: "pointer", fontWeight: 700 }}>→ Utiliser cette formation</button>
+                <p style={{ margin: "4px 0 8px", color: "#444" }}>{derniereFormationIA.modules?.length || 0} module(s) — Elle sera créée pour de vrai dans Mes formations.</p>
+                <button type="button" onClick={utiliserFormationIA} disabled={creationIAEnCours} style={{ width: "100%", background: creationIAEnCours ? "#94a3b8" : "#1877f2", color: "#fff", border: "none", borderRadius: 8, padding: "9px", cursor: creationIAEnCours ? "not-allowed" : "pointer", fontWeight: 700 }}>{creationIAEnCours ? "Création en cours..." : "→ Utiliser cette formation"}</button>
               </div>
             )}
-            {/* ✅ BOUTON MODULE */}
             {dernierModuleIA && (
               <div style={{ background: "#fef3c7", border: "1px solid #fcd34d", padding: 10, borderRadius: 10, fontSize: 13 }}>
                 <strong>✅ Module généré : {dernierModuleIA.titre}</strong>
-                <p style={{ margin: "4px 0 8px", color: "#444" }}>{dernierModuleIA.lecons?.length || 0} leçon(s) — Vérifie avant d&apos;ajouter.</p>
+                <p style={{ margin: "4px 0 8px", color: "#444" }}>{dernierModuleIA.contenus?.length || 0} contenu(s) — 1 PDF + 1 VIDÉO + 1 LINK — Vérifie avant d&apos;ajouter.</p>
                 <button type="button" onClick={utiliserModuleIA} style={{ width: "100%", background: "#d97706", color: "#fff", border: "none", borderRadius: 8, padding: "9px", cursor: "pointer", fontWeight: 700 }}>→ Utiliser ce module</button>
               </div>
             )}
-            {/* ✅ BOUTON QUIZ */}
             {dernierQuizIA && (
               <div style={{ background: "#e7f3ff", border: "1px solid #b3d4fc", padding: 10, borderRadius: 10, fontSize: 13 }}>
                 <strong>✅ Quiz généré : {dernierQuizIA.topic} ({dernierQuizIA.questions.length} questions)</strong>
