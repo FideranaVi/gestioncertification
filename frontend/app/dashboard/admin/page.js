@@ -28,8 +28,8 @@ import {
   Sparkles,
 } from "lucide-react";
 import styles from "./admin.module.css";
-
 import { obtenirApiAdmin } from "@/lib/api";
+
 const API = obtenirApiAdmin();
 
 function getToken() {
@@ -128,13 +128,7 @@ function initialesDe(nomComplet) {
 }
 
 function nomCompletDe(u) {
-  return (
-    u.nomComplet ||
-    [u.nom, u.prenom].filter(Boolean).join(" ") ||
-    u.nom ||
-    u.email ||
-    "Utilisateur"
-  );
+  return u.nomComplet || [u.nom, u.prenom].filter(Boolean).join(" ") || u.nom || u.email || "Utilisateur";
 }
 
 function idDe(u) {
@@ -154,21 +148,29 @@ function classeRole(role) {
 function idFormation(f) {
   return f.numFormation ?? f.idFormation ?? f.id ?? f._id;
 }
+
 function titreFormation(f) {
   return f.titre || f.nom || `Formation #${idFormation(f)}`;
 }
+
 function nomFormateurFormation(f) {
   const form = f.formateur || f.Formateur || f.utilisateur || f.auteur || {};
   const nom = [form.nom, form.prenom].filter(Boolean).join(" ") || form.nomComplet || f.nomFormateur || f.nomCompletFormateur || "";
   return nom || "Un formateur";
 }
+
 function formaterBadgeNotifications(nombre) {
   if (nombre <= 0) return "";
   if (nombre > 15) return "15+";
   return String(nombre);
 }
+
 function lireListeLocale(cle) {
-  try { return JSON.parse(localStorage.getItem(cle) || "[]"); } catch { return []; }
+  try {
+    return JSON.parse(localStorage.getItem(cle) || "[]");
+  } catch {
+    return [];
+  }
 }
 
 export default function AdminDashboard() {
@@ -185,8 +187,6 @@ export default function AdminDashboard() {
   const [menuProfil, setMenuProfil] = useState(false);
   const [afficherTout, setAfficherTout] = useState(false);
   const [utilisateurVoir, setUtilisateurVoir] = useState(null);
-
-  // ===== NOTIFICATIONS FACEBOOK =====
   const [showNotifications, setShowNotifications] = useState(false);
   const [notifications, setNotifications] = useState([]);
   const [notificationsVues, setNotificationsVues] = useState(() => {
@@ -220,26 +220,19 @@ export default function AdminDashboard() {
       .finally(() => setChargement(false));
   }
 
-  // Détecte les NOUVELLES formations / NOUVEAUX utilisateurs -> notifications
-  const detecterNouveautes = (nouvellesFormations, nouveauxUtilisateurs) => {
+  function detecterNouveautes(nouvellesFormations, nouveauxUtilisateurs) {
     const connusFormations = lireListeLocale("adminConnusFormations");
     const connusUtilisateurs = lireListeLocale("adminConnusUtilisateurs");
     const premierChargement = connusRef.current.formations === null && connusFormations.length === 0 && connusUtilisateurs.length === 0;
-
     const idsFormations = nouvellesFormations.map((f) => String(idFormation(f)));
     const idsUtilisateurs = nouveauxUtilisateurs.map((u) => String(idDe(u)));
-
     if (premierChargement) {
-      // 1ère fois : on mémorise sans notifier, pour ne pas spammer avec l'ancien
       connusRef.current = { formations: idsFormations, utilisateurs: idsUtilisateurs };
       localStorage.setItem("adminConnusFormations", JSON.stringify(idsFormations));
       localStorage.setItem("adminConnusUtilisateurs", JSON.stringify(idsUtilisateurs));
       return;
     }
-
     const nouvelles = [];
-
-    // --- Formateur a créé une formation ---
     nouvellesFormations.forEach((f) => {
       if (!connusFormations.includes(String(idFormation(f)))) {
         nouvelles.push({
@@ -252,26 +245,24 @@ export default function AdminDashboard() {
         });
       }
     });
-
-    // --- Nouvel utilisateur inscrit ---
     nouveauxUtilisateurs.forEach((u) => {
       if (!connusUtilisateurs.includes(String(idDe(u)))) {
         const role = roleDe(u);
         nouvelles.push({
           id: `utilisateur-${idDe(u)}`,
           type: role === "formateur" ? "formateur" : role === "apprenant" ? "apprenant" : "utilisateur",
-          titre: role === "formateur"
-            ? `Nouveau formateur : ${nomCompletDe(u)}`
-            : role === "apprenant"
-              ? `Nouvel apprenant inscrit : ${nomCompletDe(u)}`
-              : `Nouvel utilisateur inscrit : ${nomCompletDe(u)}`,
+          titre:
+            role === "formateur"
+              ? `Nouveau formateur : ${nomCompletDe(u)}`
+              : role === "apprenant"
+                ? `Nouvel apprenant inscrit : ${nomCompletDe(u)}`
+                : `Nouvel utilisateur inscrit : ${nomCompletDe(u)}`,
           texte: role === "formateur" ? "Un formateur vient de s'inscrire / a été créé." : "Nouvelle inscription sur la plateforme.",
           lien: "/dashboard/admin/utilisateurs",
           lienTexte: "Voir les utilisateurs →",
         });
       }
     });
-
     if (nouvelles.length > 0) {
       setNotifications((prev) => {
         const existants = new Set(prev.map((n) => n.id));
@@ -279,11 +270,10 @@ export default function AdminDashboard() {
         return [...aAjouter, ...prev];
       });
     }
-
     connusRef.current = { formations: idsFormations, utilisateurs: idsUtilisateurs };
     localStorage.setItem("adminConnusFormations", JSON.stringify(idsFormations));
     localStorage.setItem("adminConnusUtilisateurs", JSON.stringify(idsUtilisateurs));
-  };
+  }
 
   useEffect(() => {
     const token = getToken();
@@ -310,18 +300,22 @@ export default function AdminDashboard() {
             setErreur(err.message);
           }
         })
-        .finally(() => { if (!annule) setChargement(false); });
-
+        .finally(() => {
+          if (!annule) setChargement(false);
+        });
     chargerTout();
     const intervalle = setInterval(chargerTout, 5000);
-    return () => { annule = true; clearInterval(intervalle); };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    return () => {
+      annule = true;
+      clearInterval(intervalle);
+    };
   }, []);
 
-  // Fermer le panneau notif quand on clique ailleurs, comme Facebook
   useEffect(() => {
     if (!showNotifications) return;
-    const fermer = (e) => { if (notifRef.current && !notifRef.current.contains(e.target)) setShowNotifications(false); };
+    const fermer = (e) => {
+      if (notifRef.current && !notifRef.current.contains(e.target)) setShowNotifications(false);
+    };
     document.addEventListener("mousedown", fermer);
     return () => document.removeEventListener("mousedown", fermer);
   }, [showNotifications]);
@@ -329,20 +323,33 @@ export default function AdminDashboard() {
   const notificationsNonVues = notifications.filter((n) => !notificationsVues.includes(n.id));
   const badgeNotifications = formaterBadgeNotifications(notificationsNonVues.length);
 
-  const marquerNotificationsVues = () => {
+  function marquerNotificationsVues() {
     const ids = notifications.map((n) => n.id);
     setNotificationsVues(ids);
     localStorage.setItem("notificationsVuesAdmin", JSON.stringify(ids));
-  };
+  }
 
-  const basculerNotifications = () => {
+  function basculerNotifications() {
     if (!showNotifications) {
       setShowNotifications(true);
       marquerNotificationsVues();
     } else {
       setShowNotifications(false);
     }
-  };
+  }
+
+  function testerNotification() {
+    const test = {
+      id: `test-${Date.now()}`,
+      type: "formation",
+      titre: "Test — Un formateur a créé une formation",
+      texte: `"Formation test" — si tu vois ça, la cloche marche.`,
+      lien: "/dashboard/admin/formations",
+      lienTexte: "Voir les formations →",
+    };
+    setNotifications((prev) => [test, ...prev]);
+    setShowNotifications(true);
+  }
 
   async function basculerUtilisateur(u) {
     const token = getToken();
@@ -358,7 +365,9 @@ export default function AdminDashboard() {
       if (utilisateurVoir && idDe(utilisateurVoir) === id) {
         setUtilisateurVoir((prev) => ({ ...prev, actif: nouvelEtat }));
       }
-    } catch (err) { alert(err.message); }
+    } catch (err) {
+      alert(err.message);
+    }
   }
 
   function deconnexion() {
@@ -367,7 +376,6 @@ export default function AdminDashboard() {
     router.push("/connexion");
   }
 
-  // --- Chiffres Vue d'ensemble ---
   const totalUtilisateurs = stats?.totalUtilisateurs ?? utilisateurs.length;
   const totalFormateurs = stats?.totalFormateurs ?? utilisateurs.filter((u) => roleDe(u) === "formateur").length;
   const totalApprenants = stats?.totalApprenants ?? utilisateurs.filter((u) => roleDe(u) === "apprenant").length;
@@ -402,12 +410,148 @@ export default function AdminDashboard() {
 
   return (
     <div className={styles.dashboard}>
+      <div ref={notifRef} style={{ position: "fixed", top: "12px", right: "12px", zIndex: 9999 }}>
+        <button
+          type="button"
+          onClick={basculerNotifications}
+          aria-label="Notifications"
+          title="Notifications"
+          style={{
+            position: "relative",
+            width: "44px",
+            height: "44px",
+            borderRadius: "50%",
+            border: "2px solid #fff",
+            cursor: "pointer",
+            background: showNotifications ? "#1877f2" : "#e4e6eb",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            boxShadow: "0 2px 10px rgba(0,0,0,0.25)",
+          }}
+        >
+          <Bell size={22} color={showNotifications ? "#fff" : "#111"} strokeWidth={2.2} />
+          {badgeNotifications && (
+            <span
+              style={{
+                position: "absolute",
+                top: "-6px",
+                right: "-6px",
+                background: "#e11d48",
+                color: "#fff",
+                borderRadius: "999px",
+                minWidth: "22px",
+                height: "22px",
+                padding: "0 5px",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                fontSize: "12px",
+                fontWeight: "800",
+                border: "2px solid #fff",
+              }}
+            >
+              {badgeNotifications}
+            </span>
+          )}
+        </button>
+        {showNotifications && (
+          <div
+            style={{
+              position: "fixed",
+              top: "64px",
+              right: "12px",
+              width: "360px",
+              maxWidth: "calc(100vw - 24px)",
+              maxHeight: "480px",
+              overflowY: "auto",
+              background: "#fff",
+              borderRadius: "12px",
+              boxShadow: "0 8px 30px rgba(0,0,0,0.25)",
+              zIndex: 9999,
+              padding: "12px",
+            }}
+          >
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "10px" }}>
+              <strong style={{ fontSize: "18px", color: "#111" }}>Notifications</strong>
+              <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
+                <button
+                  type="button"
+                  onClick={testerNotification}
+                  style={{ border: "none", background: "#f0f2f5", borderRadius: "999px", padding: "4px 10px", fontSize: "12px", cursor: "pointer" }}
+                >
+                  Tester
+                </button>
+                <button type="button" onClick={() => setShowNotifications(false)} style={{ border: "none", background: "transparent", cursor: "pointer" }}>
+                  <X size={18} color="#111" />
+                </button>
+              </div>
+            </div>
+            {notifications.length === 0 ? (
+              <p style={{ color: "#65676b", fontSize: "14px" }}>Aucune notification pour le moment.</p>
+            ) : (
+              notifications.map((n) => (
+                <Link
+                  key={n.id}
+                  href={n.lien}
+                  onClick={() => setShowNotifications(false)}
+                  style={{
+                    display: "flex",
+                    gap: "10px",
+                    textDecoration: "none",
+                    color: "#111",
+                    padding: "10px 8px",
+                    borderRadius: "8px",
+                    background: notificationsVues.includes(n.id) ? "#fff" : "#f0f2f5",
+                  }}
+                >
+                  <span
+                    style={{
+                      width: "36px",
+                      height: "36px",
+                      minWidth: "36px",
+                      borderRadius: "50%",
+                      background: n.type === "formation" ? "#dbeafe" : n.type === "formateur" ? "#fef3c7" : "#dcfce7",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                    }}
+                  >
+                    {n.type === "formation" ? (
+                      <BookOpen size={18} color="#1877f2" />
+                    ) : n.type === "formateur" ? (
+                      <GraduationCap size={18} color="#d97706" />
+                    ) : n.type === "apprenant" ? (
+                      <UserCheck size={18} color="#16a34a" />
+                    ) : (
+                      <Sparkles size={18} color="#16a34a" />
+                    )}
+                  </span>
+                  <span>
+                    <span style={{ display: "block", fontWeight: "600", fontSize: "14px" }}>{n.titre}</span>
+                    <span style={{ display: "block", fontSize: "13px", color: "#65676b" }}>{n.texte}</span>
+                    <span style={{ display: "block", fontSize: "13px", color: "#1877f2", marginTop: "4px" }}>{n.lienTexte}</span>
+                  </span>
+                </Link>
+              ))
+            )}
+          </div>
+        )}
+      </div>
+
       {menuMobile && <div className={styles.overlay} onClick={() => setMenuMobile(false)} />}
       <aside className={`${styles.sidebar} ${menuMobile ? styles.sidebarOpen : ""}`}>
         <div className={styles.logo}>
-          <div className={styles.logoIcon}><GraduationCap size={26} /></div>
-          <div className={styles.logoText}><h2>Learning Pro</h2><span>Administration</span></div>
-          <button className={styles.closeSidebar} onClick={() => setMenuMobile(false)} aria-label="Fermer le menu"><X size={20} /></button>
+          <div className={styles.logoIcon}>
+            <GraduationCap size={26} />
+          </div>
+          <div className={styles.logoText}>
+            <h2>Learning Pro</h2>
+            <span>Administration</span>
+          </div>
+          <button className={styles.closeSidebar} onClick={() => setMenuMobile(false)} aria-label="Fermer le menu">
+            <X size={20} />
+          </button>
         </div>
         <Link href="/dashboard/admin/profil" className={styles.profilSidebar}>
           {admin.photo ? (
@@ -418,134 +562,68 @@ export default function AdminDashboard() {
           )}
           <div className={styles.profilSidebarInfos}>
             <strong>{admin.nom}</strong>
-            <span className={styles.profilSidebarRole}><ShieldCheck size={13} /> Administrateur</span>
+            <span className={styles.profilSidebarRole}>
+              <ShieldCheck size={13} /> Administrateur
+            </span>
             <span className={styles.profilSidebarEmail}>{admin.email || "Email indisponible"}</span>
           </div>
           <ChevronRight size={16} className={styles.profilSidebarFleche} />
         </Link>
         <div className={styles.menuLabel}>MENU PRINCIPAL</div>
         <nav className={styles.navigation}>
-          <Link href="/dashboard/admin" className={`${styles.navLink} ${styles.active}`}><LayoutDashboard size={20} /><span>Tableau de bord</span></Link>
-          <Link href="/dashboard/admin/utilisateurs" className={styles.navLink}><Users size={20} /><span>Gestion utilisateurs</span></Link>
-          <Link href="/dashboard/admin/formations" className={styles.navLink}><BookOpen size={20} /><span>Gestion formations</span></Link>
-          <Link href="/dashboard/admin/utilisateurs/ajouter" className={styles.navLink}><UserPlus size={20} /><span>Créer un formateur</span></Link>
-          <Link href="/dashboard/admin/profil" className={styles.navLink}><User size={20} /><span>Mon profil</span></Link>
+          <Link href="/dashboard/admin" className={`${styles.navLink} ${styles.active}`}>
+            <LayoutDashboard size={20} />
+            <span>Tableau de bord</span>
+          </Link>
+          <Link href="/dashboard/admin/utilisateurs" className={styles.navLink}>
+            <Users size={20} />
+            <span>Gestion utilisateurs</span>
+          </Link>
+          <Link href="/dashboard/admin/formations" className={styles.navLink}>
+            <BookOpen size={20} />
+            <span>Gestion formations</span>
+          </Link>
+          <Link href="/dashboard/admin/utilisateurs/ajouter" className={styles.navLink}>
+            <UserPlus size={20} />
+            <span>Créer un formateur</span>
+          </Link>
+          <Link href="/dashboard/admin/profil" className={styles.navLink}>
+            <User size={20} />
+            <span>Mon profil</span>
+          </Link>
         </nav>
         <div className={styles.sidebarBottom}>
           <div className={styles.adminCard}>
-            <div className={styles.adminAvatar}><ShieldCheck size={21} /></div>
-            <div className={styles.adminInfo}><strong>Administrateur</strong><span>Gestion de plateforme</span></div>
+            <div className={styles.adminAvatar}>
+              <ShieldCheck size={21} />
+            </div>
+            <div className={styles.adminInfo}>
+              <strong>Administrateur</strong>
+              <span>Gestion de plateforme</span>
+            </div>
           </div>
-          <button className={styles.logoutButton} onClick={deconnexion}><LogOut size={20} /><span>Déconnexion</span></button>
+          <button className={styles.logoutButton} onClick={deconnexion}>
+            <LogOut size={20} />
+            <span>Déconnexion</span>
+          </button>
         </div>
       </aside>
 
       <main className={styles.main}>
         <header className={styles.header}>
           <div className={styles.headerLeft}>
-            <button className={styles.menuMobileButton} onClick={() => setMenuMobile(true)} aria-label="Ouvrir le menu"><Menu size={20} /></button>
-            <div><span className={styles.headerSubtitle}>Administration</span><h1>Tableau de bord</h1></div>
+            <button className={styles.menuMobileButton} onClick={() => setMenuMobile(true)} aria-label="Ouvrir le menu">
+              <Menu size={20} />
+            </button>
+            <div>
+              <span className={styles.headerSubtitle}>Administration</span>
+              <h1>Tableau de bord</h1>
+            </div>
           </div>
           <div className={styles.headerRight}>
-            {/* CLOCHE FACEBOOK - SEULEMENT L'ICONE + BADGE */}
-            <div ref={notifRef} style={{ position: "relative" }}>
-              <button
-                type="button"
-                onClick={basculerNotifications}
-                aria-label="Notifications"
-                title="Notifications"
-                style={{
-                  position: "relative",
-                  width: "40px",
-                  height: "40px",
-                  borderRadius: "50%",
-                  border: "none",
-                  cursor: "pointer",
-                  background: showNotifications ? "#dbeafe" : "#e4e6eb",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
-              >
-                <Bell size={20} color="#111" />
-                {badgeNotifications && (
-                  <span style={{
-                    position: "absolute",
-                    top: "-4px",
-                    right: "-4px",
-                    background: "#e11d48",
-                    color: "#fff",
-                    borderRadius: "999px",
-                    minWidth: "20px",
-                    height: "20px",
-                    padding: "0 4px",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    fontSize: "11px",
-                    fontWeight: "700",
-                    border: "2px solid #fff",
-                  }}>
-                    {badgeNotifications}
-                  </span>
-                )}
-              </button>
-
-              {/* PANNEAU NOTIFICATIONS - COMME FACEBOOK */}
-              {showNotifications && (
-                <div style={{
-                  position: "absolute",
-                  top: "48px",
-                  right: "0",
-                  width: "360px",
-                  maxWidth: "calc(100vw - 20px)",
-                  maxHeight: "480px",
-                  overflowY: "auto",
-                  background: "#fff",
-                  borderRadius: "12px",
-                  boxShadow: "0 8px 30px rgba(0,0,0,0.18)",
-                  zIndex: 100,
-                  padding: "12px",
-                }}>
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "10px" }}>
-                    <strong style={{ fontSize: "18px" }}>Notifications</strong>
-                    <button type="button" onClick={() => setShowNotifications(false)} style={{ border: "none", background: "transparent", cursor: "pointer" }}><X size={18} /></button>
-                  </div>
-                  {notifications.length === 0 ? (
-                    <p style={{ color: "#65676b", fontSize: "14px" }}>Aucune notification pour le moment.</p>
-                  ) : (
-                    notifications.map((n) => (
-                      <Link
-                        key={n.id}
-                        href={n.lien}
-                        onClick={() => setShowNotifications(false)}
-                        style={{ display: "flex", gap: "10px", textDecoration: "none", color: "#111", padding: "10px 8px", borderRadius: "8px", background: notificationsVues.includes(n.id) ? "#fff" : "#f0f2f5" }}
-                      >
-                        <span style={{
-                          width: "36px",
-                          height: "36px",
-                          minWidth: "36px",
-                          borderRadius: "50%",
-                          background: n.type === "formation" ? "#dbeafe" : n.type === "formateur" ? "#fef3c7" : "#dcfce7",
-                          display: "flex",
-                          alignItems: "center",
-                          justifyContent: "center",
-                        }}>
-                          {n.type === "formation" ? <BookOpen size={18} color="#1877f2" /> : n.type === "formateur" ? <GraduationCap size={18} color="#d97706" /> : n.type === "apprenant" ? <UserCheck size={18} color="#16a34a" /> : <Sparkles size={18} color="#16a34a" />}
-                        </span>
-                        <span>
-                          <span style={{ display: "block", fontWeight: "600", fontSize: "14px" }}>{n.titre}</span>
-                          <span style={{ display: "block", fontSize: "13px", color: "#65676b" }}>{n.texte}</span>
-                          <span style={{ display: "block", fontSize: "13px", color: "#1877f2", marginTop: "4px" }}>{n.lienTexte}</span>
-                        </span>
-                      </Link>
-                    ))
-                  )}
-                </div>
-              )}
-            </div>
-
-            <button className={styles.refreshButton} title="Actualiser" onClick={charger} disabled={chargement}><RefreshCw size={18} /></button>
+            <button className={styles.refreshButton} title="Actualiser" onClick={charger} disabled={chargement}>
+              <RefreshCw size={18} />
+            </button>
             <div className={styles.profileWrap}>
               <button type="button" className={styles.profile} onClick={() => setMenuProfil((v) => !v)}>
                 {admin.photo ? (
@@ -554,7 +632,10 @@ export default function AdminDashboard() {
                 ) : (
                   <div className={styles.profileAvatar}>{initialesDe(admin.nom)}</div>
                 )}
-                <div className={styles.profileText}><strong>{admin.nom}</strong><span>Administrateur</span></div>
+                <div className={styles.profileText}>
+                  <strong>{admin.nom}</strong>
+                  <span>Administrateur</span>
+                </div>
               </button>
               {menuProfil && (
                 <div className={styles.profileMenu}>
@@ -565,10 +646,22 @@ export default function AdminDashboard() {
                     ) : (
                       <div className={styles.profileMenuAvatar}>{initialesDe(admin.nom)}</div>
                     )}
-                    <div><strong>{admin.nom}</strong><span><Mail size={12} /> {admin.email || "Email indisponible"}</span><span><ShieldCheck size={12} /> Administrateur</span></div>
+                    <div>
+                      <strong>{admin.nom}</strong>
+                      <span>
+                        <Mail size={12} /> {admin.email || "Email indisponible"}
+                      </span>
+                      <span>
+                        <ShieldCheck size={12} /> Administrateur
+                      </span>
+                    </div>
                   </div>
-                  <Link href="/dashboard/admin/profil" className={styles.profileMenuLink} onClick={() => setMenuProfil(false)}><User size={17} /> Voir mon profil</Link>
-                  <button type="button" className={styles.profileMenuLogout} onClick={deconnexion}><LogOut size={17} /> Déconnexion</button>
+                  <Link href="/dashboard/admin/profil" className={styles.profileMenuLink} onClick={() => setMenuProfil(false)}>
+                    <User size={17} /> Voir mon profil
+                  </Link>
+                  <button type="button" className={styles.profileMenuLogout} onClick={deconnexion}>
+                    <LogOut size={17} /> Déconnexion
+                  </button>
                 </div>
               )}
             </div>
@@ -582,30 +675,84 @@ export default function AdminDashboard() {
               <h2>Vue d&apos;ensemble</h2>
               <p>L&apos;admin supervise la plateforme. Il ne gère ni les certificats, ni les quiz. Il active / désactive utilisateurs et formations.</p>
             </div>
-            <Link href="/dashboard/admin/utilisateurs/ajouter" className={styles.backButton}>+ Créer un formateur</Link>
+            <Link href="/dashboard/admin/utilisateurs/ajouter" className={styles.backButton}>
+              + Créer un formateur
+            </Link>
           </div>
 
           {erreur && <div className={styles.errorMessage}>{erreur}</div>}
 
-          {/* ===== 6 CHIFFRES ===== */}
           <div className={styles.stats}>
-            <div className={styles.statCard}><div className={styles.statIcon}><Users size={22} /></div><div><span>Utilisateurs</span><strong>{chargement ? "..." : totalUtilisateurs}</strong></div></div>
-            <div className={styles.statCard}><div className={styles.statIcon}><GraduationCap size={22} /></div><div><span>Formateurs</span><strong>{chargement ? "..." : totalFormateurs}</strong></div></div>
-            <div className={styles.statCard}><div className={styles.statIcon}><User size={22} /></div><div><span>Apprenants</span><strong>{chargement ? "..." : totalApprenants}</strong></div></div>
-            <div className={styles.statCard}><div className={styles.statIcon}><BookOpen size={22} /></div><div><span>Formations</span><strong>{chargement ? "..." : totalFormations}</strong></div></div>
-            <div className={styles.statCard}><div className={styles.statIcon}><Layers size={22} /></div><div><span>Modules</span><strong>{chargement ? "..." : totalModules}</strong></div></div>
-            <div className={styles.statCard}><div className={styles.statIcon}><ShieldCheck size={22} /></div><div><span>Utilisateurs actifs</span><strong>{chargement ? "..." : totalActifs}</strong></div></div>
+            <div className={styles.statCard}>
+              <div className={styles.statIcon}>
+                <Users size={22} />
+              </div>
+              <div>
+                <span>Utilisateurs</span>
+                <strong>{chargement ? "..." : totalUtilisateurs}</strong>
+              </div>
+            </div>
+            <div className={styles.statCard}>
+              <div className={styles.statIcon}>
+                <GraduationCap size={22} />
+              </div>
+              <div>
+                <span>Formateurs</span>
+                <strong>{chargement ? "..." : totalFormateurs}</strong>
+              </div>
+            </div>
+            <div className={styles.statCard}>
+              <div className={styles.statIcon}>
+                <User size={22} />
+              </div>
+              <div>
+                <span>Apprenants</span>
+                <strong>{chargement ? "..." : totalApprenants}</strong>
+              </div>
+            </div>
+            <div className={styles.statCard}>
+              <div className={styles.statIcon}>
+                <BookOpen size={22} />
+              </div>
+              <div>
+                <span>Formations</span>
+                <strong>{chargement ? "..." : totalFormations}</strong>
+              </div>
+            </div>
+            <div className={styles.statCard}>
+              <div className={styles.statIcon}>
+                <Layers size={22} />
+              </div>
+              <div>
+                <span>Modules</span>
+                <strong>{chargement ? "..." : totalModules}</strong>
+              </div>
+            </div>
+            <div className={styles.statCard}>
+              <div className={styles.statIcon}>
+                <ShieldCheck size={22} />
+              </div>
+              <div>
+                <span>Utilisateurs actifs</span>
+                <strong>{chargement ? "..." : totalActifs}</strong>
+              </div>
+            </div>
           </div>
 
-          {/* ===== LISTE UTILISATEURS ===== */}
           <div className={styles.listBox}>
             <div className={styles.listHead}>
-              <div><h3>Utilisateurs récents</h3><p>{afficherTout ? `${utilisateursFiltres.length} utilisateur(s)` : "Les 5 derniers inscrits"}</p></div>
+              <div>
+                <h3>Utilisateurs récents</h3>
+                <p>{afficherTout ? `${utilisateursFiltres.length} utilisateur(s)` : "Les 5 derniers inscrits"}</p>
+              </div>
               <span className={styles.count}>{utilisateurs.length} au total</span>
             </div>
 
             <div className={styles.filters}>
-              <div className={styles.searchBox}><Search size={18} /><input type="text" placeholder="Rechercher un nom, un email, un rôle..." value={recherche} onChange={(e) => setRecherche(e.target.value)} /></div>
+              <div className={styles.searchBox}>
+                <Search size={18} />
+                <input type="text" placeholder="Rechercher un nom, un email, un rôle..." value={recherche} onChange={(e) => setRecherche(e.target.value)} />
+              </div>
               <select value={filtre} onChange={(e) => setFiltre(e.target.value)}>
                 <option value="tous">Tous</option>
                 <option value="actif">Actifs</option>
@@ -614,13 +761,20 @@ export default function AdminDashboard() {
                 <option value="apprenant">Apprenants</option>
                 <option value="admin">Admins</option>
               </select>
-              <button className={styles.refreshButton2} onClick={charger}><RefreshCw size={16} /> Actualiser</button>
+              <button className={styles.refreshButton2} onClick={charger}>
+                <RefreshCw size={16} /> Actualiser
+              </button>
             </div>
 
             {chargement ? (
-              <div className={styles.emptyState}><p>Chargement des utilisateurs...</p></div>
+              <div className={styles.emptyState}>
+                <p>Chargement des utilisateurs...</p>
+              </div>
             ) : utilisateursFiltres.length === 0 ? (
-              <div className={styles.emptyState}><Users size={28} /><p>Aucun utilisateur trouvé.</p></div>
+              <div className={styles.emptyState}>
+                <Users size={28} />
+                <p>Aucun utilisateur trouvé.</p>
+              </div>
             ) : (
               <>
                 <div className={styles.userList}>
@@ -640,8 +794,12 @@ export default function AdminDashboard() {
                         <div className={styles.userActions}>
                           <span className={`${styles.badge} ${classeRole(role)}`}>{role === "admin" ? "Admin" : role === "formateur" ? "Formateur" : "Apprenant"}</span>
                           <span className={`${styles.badge} ${actif ? styles.badgeBlue : styles.badgeGray}`}>{actif ? "Actif" : "Inactif"}</span>
-                          <button type="button" onClick={() => basculerUtilisateur(u)} className={styles.toggleButton}><Power size={14} /> {actif ? "Désactiver" : "Activer"}</button>
-                          <button type="button" onClick={() => setUtilisateurVoir(u)} className={styles.detailLink}><Eye size={14} /> Voir</button>
+                          <button type="button" onClick={() => basculerUtilisateur(u)} className={styles.toggleButton}>
+                            <Power size={14} /> {actif ? "Désactiver" : "Activer"}
+                          </button>
+                          <button type="button" onClick={() => setUtilisateurVoir(u)} className={styles.detailLink}>
+                            <Eye size={14} /> Voir
+                          </button>
                         </div>
                       </div>
                     );
@@ -649,7 +807,9 @@ export default function AdminDashboard() {
                 </div>
                 {utilisateursFiltres.length > 5 && (
                   <div className={styles.voirToutWrap}>
-                    <button type="button" className={styles.voirToutBtn} onClick={() => setAfficherTout((v) => !v)}>{afficherTout ? "Voir moins — 5 derniers" : `Voir tout (${utilisateursFiltres.length})`}</button>
+                    <button type="button" className={styles.voirToutBtn} onClick={() => setAfficherTout((v) => !v)}>
+                      {afficherTout ? "Voir moins — 5 derniers" : `Voir tout (${utilisateursFiltres.length})`}
+                    </button>
                     <span className={styles.voirToutInfo}>{afficherTout ? "Tous les utilisateurs affichés" : `Affichage de ${utilisateursAffiches.length} sur ${utilisateursFiltres.length}`}</span>
                   </div>
                 )}
@@ -658,11 +818,28 @@ export default function AdminDashboard() {
           </div>
 
           <div className={styles.quickLinks}>
-            <Link href="/dashboard/admin/utilisateurs" className={styles.quickCard}><Users size={20} /><div><strong>Gestion utilisateurs</strong><span>Liste complète, Activer / Désactiver</span></div><ArrowRight size={16} /></Link>
-            <Link href="/dashboard/admin/formations" className={styles.quickCard}><BookOpen size={20} /><div><strong>Gestion formations</strong><span>Liste formations, Activer / Désactiver</span></div><ArrowRight size={16} /></Link>
+            <Link href="/dashboard/admin/utilisateurs" className={styles.quickCard}>
+              <Users size={20} />
+              <div>
+                <strong>Gestion utilisateurs</strong>
+                <span>Liste complète, Activer / Désactiver</span>
+              </div>
+              <ArrowRight size={16} />
+            </Link>
+            <Link href="/dashboard/admin/formations" className={styles.quickCard}>
+              <BookOpen size={20} />
+              <div>
+                <strong>Gestion formations</strong>
+                <span>Liste formations, Activer / Désactiver</span>
+              </div>
+              <ArrowRight size={16} />
+            </Link>
           </div>
 
-          <footer className={styles.footer}><span>© 2026 Learning Pro</span><span>Administration de la plateforme</span></footer>
+          <footer className={styles.footer}>
+            <span>© 2026 Learning Pro</span>
+            <span>Administration de la plateforme</span>
+          </footer>
         </div>
       </main>
 
@@ -671,25 +848,66 @@ export default function AdminDashboard() {
           <div className={styles.modal} onClick={(e) => e.stopPropagation()}>
             <div className={styles.modalHead}>
               <div className={styles.modalAvatar}>{initialesDe(nomCompletDe(utilisateurVoir))}</div>
-              <div><h3>{nomCompletDe(utilisateurVoir)}</h3><p>Utilisateur n° {idDe(utilisateurVoir) || "—"}</p></div>
-              <button className={styles.modalClose} onClick={() => setUtilisateurVoir(null)}><X size={18} /></button>
+              <div>
+                <h3>{nomCompletDe(utilisateurVoir)}</h3>
+                <p>Utilisateur n° {idDe(utilisateurVoir) || "—"}</p>
+              </div>
+              <button className={styles.modalClose} onClick={() => setUtilisateurVoir(null)}>
+                <X size={18} />
+              </button>
             </div>
             <div className={styles.modalBody}>
               <div className={styles.modalBadges}>
-                <span className={`${styles.badge} ${classeRole(roleDe(utilisateurVoir))}`}>{roleDe(utilisateurVoir) === "admin" ? "Admin" : roleDe(utilisateurVoir) === "formateur" ? "Formateur" : "Apprenant"}</span>
+                <span className={`${styles.badge} ${classeRole(roleDe(utilisateurVoir))}`}>
+                  {roleDe(utilisateurVoir) === "admin" ? "Admin" : roleDe(utilisateurVoir) === "formateur" ? "Formateur" : "Apprenant"}
+                </span>
                 <span className={`${styles.badge} ${estActif(utilisateurVoir) ? styles.badgeBlue : styles.badgeGray}`}>{estActif(utilisateurVoir) ? "Actif" : "Inactif"}</span>
               </div>
-              <div className={styles.detailBox}><Mail size={16} /><div><span>Email</span><strong>{utilisateurVoir.email || "—"}</strong></div></div>
+              <div className={styles.detailBox}>
+                <Mail size={16} />
+                <div>
+                  <span>Email</span>
+                  <strong>{utilisateurVoir.email || "—"}</strong>
+                </div>
+              </div>
               <div className={styles.detailGrid}>
-                <div className={styles.detailBox}><User size={16} /><div><span>Nom</span><strong>{utilisateurVoir.nom || "—"}</strong></div></div>
-                <div className={styles.detailBox}><User size={16} /><div><span>Prénom</span><strong>{utilisateurVoir.prenom || "—"}</strong></div></div>
-                <div className={styles.detailBox}><Calendar size={16} /><div><span>Inscrit le</span><strong>{formatDate(utilisateurVoir.dateCreation || utilisateurVoir.createdAt)}</strong></div></div>
-                <div className={styles.detailBox}><ShieldCheck size={16} /><div><span>Rôle</span><strong>{roleDe(utilisateurVoir) || "—"}</strong></div></div>
+                <div className={styles.detailBox}>
+                  <User size={16} />
+                  <div>
+                    <span>Nom</span>
+                    <strong>{utilisateurVoir.nom || "—"}</strong>
+                  </div>
+                </div>
+                <div className={styles.detailBox}>
+                  <User size={16} />
+                  <div>
+                    <span>Prénom</span>
+                    <strong>{utilisateurVoir.prenom || "—"}</strong>
+                  </div>
+                </div>
+                <div className={styles.detailBox}>
+                  <Calendar size={16} />
+                  <div>
+                    <span>Inscrit le</span>
+                    <strong>{formatDate(utilisateurVoir.dateCreation || utilisateurVoir.createdAt)}</strong>
+                  </div>
+                </div>
+                <div className={styles.detailBox}>
+                  <ShieldCheck size={16} />
+                  <div>
+                    <span>Rôle</span>
+                    <strong>{roleDe(utilisateurVoir) || "—"}</strong>
+                  </div>
+                </div>
               </div>
             </div>
             <div className={styles.modalActions}>
-              <button type="button" className={styles.modalCancel} onClick={() => setUtilisateurVoir(null)}>Fermer</button>
-              <button type="button" className={styles.toggleButton} onClick={() => basculerUtilisateur(utilisateurVoir)}><Power size={14} /> {estActif(utilisateurVoir) ? "Désactiver" : "Activer"}</button>
+              <button type="button" className={styles.modalCancel} onClick={() => setUtilisateurVoir(null)}>
+                Fermer
+              </button>
+              <button type="button" className={styles.toggleButton} onClick={() => basculerUtilisateur(utilisateurVoir)}>
+                <Power size={14} /> {estActif(utilisateurVoir) ? "Désactiver" : "Activer"}
+              </button>
             </div>
           </div>
         </div>
