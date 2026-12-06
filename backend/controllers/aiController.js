@@ -1,6 +1,6 @@
 // Learning Pro AI - Assistant créé pour Learning Pro
 // Pas d'API externe, pas de clé, fonctionne offline
-require("../middlewares/roleMiddlewares")
+// AUCUN require de middleware ici - sinon Render crash avec MODULE_NOT_FOUND
 
 const PATTERNS = {
   definition: [
@@ -106,7 +106,7 @@ function reponseChat(message, contexte) {
 
 exports.generateQuiz = async (req, res) => {
   try {
-    const { topic, contexte, count = 5, difficulty = "moyen", type = "mixte" } = req.body;
+    const { topic, contexte, count = 5, difficulty = "moyen", type = "mixte" } = req.body || {};
     if (!topic) return res.status(400).json({ message: "Topic requis" });
     const questions = genererQuestions({ topic, contexte, count, difficulty, type });
     return res.json({ questions, source: "Learning Pro AI v1" });
@@ -118,7 +118,7 @@ exports.generateQuiz = async (req, res) => {
 
 exports.chatIA = async (req, res) => {
   try {
-    const { message, topic, contexte } = req.body;
+    const { message, topic, contexte } = req.body || {};
     if (!message) return res.status(400).json({ message: "Message requis" });
     return res.json({ reponse: reponseChat(message, { topic, contexte }), source: "Learning Pro AI v1" });
   } catch (e) {
@@ -128,7 +128,7 @@ exports.chatIA = async (req, res) => {
 
 exports.ameliorerQuestion = async (req, res) => {
   try {
-    const { enonce } = req.body;
+    const { enonce } = req.body || {};
     if (!enonce) return res.status(400).json({ message: "Énoncé requis" });
     const ameliore = enonce.trim().endsWith("?") ? enonce.trim() : `${enonce.trim()} ?`;
     return res.json({
