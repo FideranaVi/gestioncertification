@@ -138,6 +138,12 @@ function formaterHeure(date) {
   const r = new Date(date);
   return Number.isNaN(r.getTime()) ? "—" : r.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
 }
+function estActif(formation) {
+  if (!formation) return false;
+  const v = formation.actif;
+  if (v === false || v === 0 || v === "0" || v === "false") return false;
+  return formation.statut !== "inactif" && formation.etat !== "desactive";
+}
 function obtenirEtatTentative(t) {
   if (t.statut === "terminee") return "terminee";
   if (typeof t.enLigneReel === "boolean") return t.enLigneReel ? "en_ligne" : "hors_ligne";
@@ -147,6 +153,16 @@ function obtenirEtatTentative(t) {
 function obtenirNomApprenant(t) {
   const a = t.apprenant || t.utilisateur || {};
   return t.nomApprenant || [a.prenom, a.nom].filter(Boolean).join(" ") || `Apprenant #${t.idApprenant ?? "?"}`;
+}
+function obtenirNomApprenantInscription(ins) {
+  const a = ins.apprenant || ins.utilisateur || ins.Apprenant || ins.Utilisateur || {};
+  return ins.nomApprenant || [a.prenom, a.nom].filter(Boolean).join(" ") || ins.nomComplet || `Apprenant #${ins.idApprenant ?? ins.idUtilisateur ?? "?"}`;
+}
+function obtenirTitreFormationInscription(ins, formations) {
+  if (ins.titreFormation) return ins.titreFormation;
+  if (ins.formation?.titre) return ins.formation.titre;
+  const f = formations.find((x) => String(x.numFormation) === String(ins.numFormation ?? ins.formation?.numFormation));
+  return f?.titre || `Formation #${ins.numFormation ?? "?"}`;
 }
 function normaliserTexte(v) {
   return String(v || "").trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[\s_-]+/g, "");
@@ -177,7 +193,13 @@ export default function FormateurDashboard() {
   const [creationFormation, setCreationFormation] = useState(false);
   const [recherche, setRecherche] = useState("");
   const [tentatives, setTentatives] = useState([]);
+  const [inscriptions, setInscriptions] = useState([]);
   const [showProfil, setShowProfil] = useState(false);
+  const [showNotifications, setShowNotifications] = useState(false);
+  const [notificationsVues, setNotificationsVues] = useState(() => {
+    if (typeof window === "undefined") return [];
+    try { return JSON.parse(localStorage.getItem("notificationsVuesFormateur") || "[]"); } catch { return []; }
+  });
   const [photoProfil, setPhotoProfil] = useState(() => (typeof window === "undefined" ? "" : localStorage.getItem("photoProfilFormateur") || ""));
   const fileRef = useRef(null);
 
@@ -228,6 +250,17 @@ export default function FormateurDashboard() {
     return () => { clearInterval(intervalle); controller.abort(); };
   }, []);
 
+  useEffect(() => {
+    if (!obtenirToken()) return;
+    const controller = new AbortController();
+    const charger = () => apiRequest("/inscriptions", { signal: controller.signal })
+      .then((data) => { if (!controller.signal.aborted) setInscriptions(extraireListe(data, "inscriptions")); })
+      .catch(() => { if (!controller.signal.aborted) setInscriptions([]); });
+    charger();
+    const intervalle = setInterval(charger, INTERVALLE_TENTATIVES);
+    return () => { clearInterval(intervalle); controller.abort(); };
+  }, []);
+
   const formationsFiltrees = useMemo(() => {
     const terme = recherche.trim().toLowerCase();
     if (!terme) return formations;
@@ -252,6 +285,53 @@ export default function FormateurDashboard() {
   const certificatsEnAttente = tentativesReussies.filter((t) => ["enattente", "pending", "nonvalide", "nonattribue", ""].includes(normaliserTexte(obtenirStatutCertificat(t))));
   const certificatsValides = tentativesReussies.filter((t) => ["validee", "valide", "approved", "approuve"].includes(normaliserTexte(obtenirStatutCertificat(t))));
 
+  const notifications = useMemo(() => {
+    const liste = [];
+    formations.filter((f) => !estActif(f)).forEach((f) => {
+      liste.push({
+        id: `desactivee-${f.numFormation}`,
+        type: "desactivee",
+        icone: "🚫",
+        titre: `Votre formation "${f.titre}" a été désactivée`,
+        texte: "Désactivée par l'administrateur. Vous ne pouvez plus la modifier, la supprimer ou gérer son quiz final.",
+        lien: "/dashboard/formateur/formations",
+        lienTexte: "Voir mes formations →",
+      });
+    });
+    inscriptions.forEach((ins, i) => {
+      liste.push({
+        id: `inscription-${ins.idInscription ?? ins.id ?? ins.numFormation}-${ins.idApprenant ?? i}`,
+        type: "inscription",
+        icone: "🌿",
+        titre: `${obtenirNomApprenantInscription(ins)} a suivi votre formation`,
+        texte: `Nouvel apprenant inscrit à "${obtenirTitreFormationInscription(ins, formations)}".`,
+        lien: "/dashboard/formateur/tentatives",
+        lienTexte: "Voir les apprenants →",
+      });
+    });
+    certificatsEnAttente.slice(0, 5).forEach((t) => {
+      liste.push({
+        id: `certificat-${t.idTentative}`,
+        type: "certificat",
+        icone: "🏅",
+        titre: `${obtenirNomApprenant(t)} a réussi son quiz`,
+        texte: "En attente de votre validation pour son certificat.",
+        lien: "/dashboard/formateur/certificats",
+        lienTexte: "Valider le certificat →",
+      });
+    });
+    return liste;
+  }, [formations, inscriptions, certificatsEnAttente]);
+
+  const notificationsNonVues = notifications.filter((n) => !notificationsVues.includes(n.id));
+
+  const marquerNotificationsVues = () => {
+    const ids = notifications.map((n) => n.id);
+    setNotificationsVues(ids);
+    localStorage.setItem("notificationsVuesFormateur", JSON.stringify(ids));
+    setShowNotifications(false);
+  };
+
   const afficherMessage = (message, type = "succes") => {
     if (type === "erreur") { setErreur(message); setSucces(""); } else { setSucces(message); setErreur(""); }
   };
@@ -271,6 +351,11 @@ export default function FormateurDashboard() {
   };
 
   const supprimerFormation = async (numFormation) => {
+    const formation = formations.find((f) => String(f.numFormation) === String(numFormation));
+    if (formation && !estActif(formation)) {
+      afficherMessage(`La formation "${formation.titre}" a été désactivée par l'administrateur. Vous ne pouvez pas la supprimer.`, "erreur");
+      return;
+    }
     if (!window.confirm("Voulez-vous vraiment supprimer cette formation ?")) return;
     try { await apiRequest(`/formations/${numFormation}`, { method: "DELETE" }); if (await chargerDashboard()) afficherMessage("Formation supprimée avec succès."); }
     catch (error) { afficherMessage(error.message, "erreur"); }
@@ -310,15 +395,48 @@ export default function FormateurDashboard() {
       <main className={styles.main}>
         <header className={styles.topbar}>
           <div><span className={styles.topbarSubtitle}>VOTRE ESPACE DE TRAVAIL</span><h1>Tableau de bord</h1></div>
-          <button type="button" className={styles.topProfileButton} onClick={() => setShowProfil(true)}>
-            <div className={styles.topbarUser}>
-              {photoAffichee ? <img src={photoAffichee} alt="Profil" className={styles.avatarImg} /> : <div className={styles.avatarSmall}>{initiale}</div>}
-              <div><strong>{nomComplet}</strong><span>Formateur</span></div>
-            </div>
-          </button>
+          <div style={{ display: "flex", gap: "10px", alignItems: "center" }}>
+            <button type="button" className={styles.topProfileButton} onClick={() => { setShowNotifications((v) => !v); if (!showNotifications) marquerNotificationsVues(); }} aria-label="Notifications">
+              <div className={styles.topbarUser}>
+                <span style={{ fontSize: "20px" }}>🔔</span>
+                <div><strong>Notifications</strong><span>{notificationsNonVues.length > 0 ? `${notificationsNonVues.length} nouvelle(s)` : "Aucune nouvelle"}</span></div>
+                {notificationsNonVues.length > 0 && <span style={{ background: "#e11d48", color: "#fff", borderRadius: "50%", minWidth: "22px", height: "22px", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "12px", fontWeight: "700" }}>{notificationsNonVues.length}</span>}
+              </div>
+            </button>
+            <button type="button" className={styles.topProfileButton} onClick={() => setShowProfil(true)}>
+              <div className={styles.topbarUser}>
+                {photoAffichee ? <img src={photoAffichee} alt="Profil" className={styles.avatarImg} /> : <div className={styles.avatarSmall}>{initiale}</div>}
+                <div><strong>{nomComplet}</strong><span>Formateur</span></div>
+              </div>
+            </button>
+          </div>
         </header>
 
         <div className={styles.content}>
+          {notifications.length > 0 && (
+            <section className={styles.errorMessage} style={{ display: "block" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "10px" }}>
+                <strong>🔔 Notifications ({notifications.length})</strong>
+                <button type="button" onClick={() => setShowNotifications((v) => !v)}>{showNotifications ? "Masquer ▲" : "Voir ▼"}</button>
+              </div>
+              {showNotifications && (
+                <div style={{ marginTop: "10px", display: "flex", flexDirection: "column", gap: "8px" }}>
+                  {notifications.map((n) => (
+                    <div key={n.id} style={{ background: "#fff", borderRadius: "10px", padding: "10px 12px", color: "#111" }}>
+                      <div><strong>{n.icone} {n.titre}</strong></div>
+                      <div>{n.texte}</div>
+                      <Link href={n.lien}>{n.lienTexte}</Link>
+                    </div>
+                  ))}
+                  <button type="button" onClick={marquerNotificationsVues}>Tout marquer comme lu</button>
+                </div>
+              )}
+              {!showNotifications && (
+                <div style={{ marginTop: "8px" }}>{notifications[0].icone} {notifications[0].titre} — {notifications[0].texte}</div>
+              )}
+            </section>
+          )}
+
           <section className={styles.welcome}>
             <div className={styles.welcomeText}>
               <span className={styles.welcomeTag}>ESPACE FORMATEUR</span>
@@ -392,17 +510,19 @@ export default function FormateurDashboard() {
               <div className={styles.formationList}>
                 {formationsFiltrees.slice(0, 3).map((formation) => {
                   const mods = obtenirModules(formation.numFormation);
+                  const actif = estActif(formation);
                   return (
                     <article className={styles.formationCard} key={formation.numFormation}>
                       <div className={styles.formationCardHeader}>
                         <div className={styles.formationTitleGroup}><div className={styles.formationIcon}><BookOpen size={20} /></div><div><h3>{formation.titre}</h3><span>Formation #{formation.numFormation}</span></div></div>
-                        <span className={`${styles.statusBadge} ${mods.length > 0 ? styles.statusReady : styles.statusPending}`}>{mods.length > 0 ? "Contenu disponible" : "À compléter"}</span>
+                        <span className={`${styles.statusBadge} ${!actif ? styles.statusPending : mods.length > 0 ? styles.statusReady : styles.statusPending}`}>{!actif ? "Désactivée par l'admin" : mods.length > 0 ? "Contenu disponible" : "À compléter"}</span>
                       </div>
+                      {!actif && <div className={styles.errorMessage}><span>!</span>Votre formation &quot;{formation.titre}&quot; a été désactivée par l&apos;administrateur.</div>}
                       <p className={styles.formationDescription}>{formation.description || "Aucune description renseignée."}</p>
                       <div className={styles.formationMeta}><span><strong>Début :</strong> {formaterDate(formation.dateDebut)}</span><span><strong>Fin :</strong> {formaterDate(formation.dateFin)}</span><span><strong>{mods.length}</strong> module(s)</span></div>
                       <div className={styles.formationFooter}>
                         <Link href="/dashboard/formateur/formations" className={styles.manageLink}>Gérer cette formation →</Link>
-                        <button type="button" className={styles.deleteFormationButton} onClick={() => supprimerFormation(formation.numFormation)}>Supprimer la formation</button>
+                        <button type="button" className={styles.deleteFormationButton} onClick={() => supprimerFormation(formation.numFormation)} disabled={!actif}>{!actif ? "Suppression bloquée — désactivée" : "Supprimer la formation"}</button>
                       </div>
                     </article>
                   );

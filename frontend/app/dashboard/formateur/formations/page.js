@@ -1,6 +1,28 @@
 "use client";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import {
+  ArrowLeft,
+  Award,
+  BookOpen,
+  Calendar,
+  CheckCircle2,
+  Eye,
+  FileCheck,
+  Flag,
+  GraduationCap,
+  Layers,
+  LayoutDashboard,
+  Lightbulb,
+  Pencil,
+  Plus,
+  RefreshCw,
+  Search,
+  ShieldAlert,
+  Trash2,
+  Users,
+  X,
+} from "lucide-react";
 import styles from "./formation.module.css";
 import { obtenirApiFormateur } from "@/lib/api";
 const API = obtenirApiFormateur();
@@ -23,6 +45,12 @@ function formatDate(date) {
 function getToday() {
   const d = new Date();
   return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, "0"), String(d.getDate()).padStart(2, "0")].join("-");
+}
+function estActif(formation) {
+  if (!formation) return false;
+  const v = formation.actif;
+  if (v === false || v === 0 || v === "0" || v === "false") return false;
+  return formation.statut !== "inactif" && formation.etat !== "desactive";
 }
 function getNombreApprenants(formation) {
   const valeur = formation.nombreApprenants ?? formation.nombreInscrits ?? formation.totalApprenants ?? formation.totalInscrits ?? formation.nbApprenants ?? formation.nbInscrits ?? formation.countApprenants ?? formation.inscriptionsCount;
@@ -124,11 +152,17 @@ export default function FormationsPage() {
     });
   }, [formations, recherche, filtre, nombreLecons]);
 
+  const formationsDesactivees = useMemo(() => formations.filter((f) => !estActif(f)), [formations]);
+
   const totalLecons = formations.reduce((t, f) => t + nombreLecons(f), 0);
   const totalInscriptions = formations.reduce((t, f) => t + (getNombreApprenants(f) || 0), 0);
 
   const ouvrirCreation = () => { setFormationModifiee(null); setFormulaire({ ...INITIAL_FORM, dateDebut: getToday() }); setErreur(""); setMessage(""); setModal(true); };
   const ouvrirModification = (formation) => {
+    if (!estActif(formation)) {
+      setErreur(`La formation "${formation.titre}" a été désactivée par l'administrateur. Vous ne pouvez pas la modifier.`);
+      return;
+    }
     setFormationModifiee(formation);
     setFormulaire({ titre: formation.titre || "", description: formation.description || "", dateDebut: formation.dateDebut ? String(formation.dateDebut).slice(0, 10) : "", dateFin: formation.dateFin ? String(formation.dateFin).slice(0, 10) : "" });
     setErreur(""); setModal(true);
@@ -138,6 +172,10 @@ export default function FormationsPage() {
 
   const enregistrerFormation = async (e) => {
     e.preventDefault();
+    if (formationModifiee && !estActif(formationModifiee)) {
+      setErreur(`La formation "${formationModifiee.titre}" a été désactivée par l'administrateur. Vous ne pouvez pas la modifier.`);
+      return;
+    }
     if (!formulaire.titre.trim()) { setErreur("Le nom de la formation est obligatoire."); return; }
     if (!formulaire.dateDebut) { setErreur("La date de début est obligatoire."); return; }
     if (formulaire.dateFin && formulaire.dateFin < formulaire.dateDebut) { setErreur("La date de fin doit être postérieure à la date de début."); return; }
@@ -150,6 +188,10 @@ export default function FormationsPage() {
   };
 
   const supprimerFormation = async (formation) => {
+    if (!estActif(formation)) {
+      setErreur(`La formation "${formation.titre}" a été désactivée par l'administrateur. Vous ne pouvez pas la supprimer.`);
+      return;
+    }
     if (!window.confirm(`Voulez-vous vraiment supprimer "${formation.titre}" ?`)) return;
     setSuppression(formation.numFormation); setErreur(""); setMessage("");
     try {
@@ -167,33 +209,43 @@ export default function FormationsPage() {
   return (
     <main className={styles.page}>
       <header className={styles.topbar}>
-        <Link href="/dashboard/formateur" className={styles.backLink}>← Dashboard</Link>
+        <Link href="/dashboard/formateur" className={styles.backLink}><ArrowLeft size={16} /> Dashboard</Link>
         <span className={styles.topTitle}>Mes formations</span>
-        <button type="button" className={styles.topAdd} onClick={ouvrirCreation} aria-label="Créer une formation">+</button>
+        <button type="button" className={styles.topAdd} onClick={ouvrirCreation} aria-label="Créer une formation"><Plus size={18} /></button>
       </header>
 
       <section className={styles.hero}>
         <div><span className={styles.eyebrow}>ESPACE FORMATEUR</span><h1>Mes formations</h1><p>Gérez vos formations, suivez les inscriptions des apprenants et préparez les évaluations finales.</p></div>
-        <button type="button" className={styles.addButton} onClick={ouvrirCreation}>✦ Créer une formation</button>
+        <button type="button" className={styles.addButton} onClick={ouvrirCreation}><Plus size={18} /> Créer une formation</button>
       </section>
 
-      {message && <div className={styles.success}><span>✓</span>{message}<button type="button" onClick={() => setMessage("")}>×</button></div>}
-      {erreur && !modal && <div className={styles.error}>{erreur}<button type="button" onClick={() => setErreur("")}>×</button></div>}
+      {formationsDesactivees.length > 0 && (
+        <div className={styles.error}>
+          <strong><ShieldAlert size={16} /> Formation désactivée par l&apos;administrateur :</strong>
+          {formationsDesactivees.map((f) => (
+            <div key={f.numFormation}>• Votre formation &quot;{f.titre}&quot; a été désactivée. Vous ne pouvez plus la modifier, la supprimer ou gérer son quiz final tant que l&apos;administrateur ne la réactive pas.</div>
+          ))}
+          <button type="button" onClick={() => chargerFormations()}><RefreshCw size={16} /> Actualiser</button>
+        </div>
+      )}
+
+      {message && <div className={styles.success}><span><CheckCircle2 size={18} /></span>{message}<button type="button" onClick={() => setMessage("")}><X size={16} /></button></div>}
+      {erreur && !modal && <div className={styles.error}>{erreur}<button type="button" onClick={() => setErreur("")}><X size={16} /></button></div>}
 
       <section className={styles.statistics}>
-        <article className={styles.statCard}><div className={styles.statIcon}>📖</div><div><span>Total formations</span><strong>{formations.length}</strong></div></article>
-        <article className={`${styles.statCard} ${styles.statHighlight}`}><div className={styles.statIcon}>🌿</div><div><span>Apprenants inscrits</span><strong>{totalInscriptions}</strong><small>Total toutes formations</small></div></article>
-        <article className={styles.statCard}><div className={styles.statIcon}>📚</div><div><span>Total modules</span><strong>{totalLecons}</strong></div></article>
-        <article className={styles.statCard}><div className={styles.statIcon}>✏️</div><div><span>Avec quiz final</span><strong>{formations.filter((f) => getQuizFinal(f)).length}</strong></div></article>
+        <article className={styles.statCard}><div className={styles.statIcon}><BookOpen size={22} /></div><div><span>Total formations</span><strong>{formations.length}</strong></div></article>
+        <article className={`${styles.statCard} ${styles.statHighlight}`}><div className={styles.statIcon}><Users size={22} /></div><div><span>Apprenants inscrits</span><strong>{totalInscriptions}</strong><small>Total toutes formations</small></div></article>
+        <article className={styles.statCard}><div className={styles.statIcon}><Layers size={22} /></div><div><span>Total modules</span><strong>{totalLecons}</strong></div></article>
+        <article className={styles.statCard}><div className={styles.statIcon}><FileCheck size={22} /></div><div><span>Avec quiz final</span><strong>{formations.filter((f) => getQuizFinal(f)).length}</strong></div></article>
       </section>
 
       <section className={styles.content}>
         <div className={styles.sectionHeader}>
           <div><h2>Bibliothèque de formations</h2><p>Consultez les inscriptions et gérez les évaluations finales.</p></div>
-          <button type="button" className={styles.refreshButton} onClick={chargerFormations} disabled={chargement}>↻ Actualiser</button>
+          <button type="button" className={styles.refreshButton} onClick={chargerFormations} disabled={chargement}><RefreshCw size={16} /> Actualiser</button>
         </div>
         <div className={styles.toolbar}>
-          <div className={styles.searchBox}><span>🔍</span><input type="search" placeholder="Rechercher une formation..." value={recherche} onChange={(e) => setRecherche(e.target.value)} /></div>
+          <div className={styles.searchBox}><span><Search size={18} /></span><input type="search" placeholder="Rechercher une formation..." value={recherche} onChange={(e) => setRecherche(e.target.value)} /></div>
           <select value={filtre} onChange={(e) => setFiltre(e.target.value)} className={styles.filter}>
             <option value="toutes">Toutes les formations</option>
             <option value="avecLecons">Avec des modules</option>
@@ -205,41 +257,47 @@ export default function FormationsPage() {
           <div className={styles.loading}><div className={styles.spinner}></div><p>Chargement des formations...</p></div>
         ) : formationsFiltrees.length === 0 ? (
           <div className={styles.empty}>
-            <div className={styles.emptyIcon}>🌱</div>
+            <div className={styles.emptyIcon}><BookOpen size={44} /></div>
             <h3>{recherche || filtre !== "toutes" ? "Aucun résultat trouvé" : "Aucune formation pour le moment"}</h3>
             <p>{recherche || filtre !== "toutes" ? "Essayez de modifier votre recherche ou votre filtre." : "Commencez par créer votre première formation."}</p>
-            {!recherche && filtre === "toutes" && <button type="button" onClick={ouvrirCreation} className={styles.addButton}>✦ Créer ma première formation</button>}
+            {!recherche && filtre === "toutes" && <button type="button" onClick={ouvrirCreation} className={styles.addButton}><Plus size={18} /> Créer ma première formation</button>}
           </div>
         ) : (
           <div className={styles.grid}>
             {formationsFiltrees.map((formation) => {
               const nombreApprenants = getNombreApprenants(formation);
               const quizFinal = getQuizFinal(formation);
+              const actif = estActif(formation);
               return (
                 <article className={styles.formationCard} key={formation.numFormation}>
                   <div className={styles.cardBanner}>
-                    <span className={styles.cardIcon}>📖</span>
-                    <span className={styles.cardBadge}>FORMATION</span>
-                    <span className={styles.followersBadge}>🌿 {nombreApprenants} inscrit{nombreApprenants > 1 ? "s" : ""}</span>
+                    <span className={styles.cardIcon}><BookOpen size={22} /></span>
+                    <span className={styles.cardBadge}>{actif ? "FORMATION" : "FORMATION DÉSACTIVÉE"}</span>
+                    <span className={styles.followersBadge}><Users size={14} /> {nombreApprenants} inscrit{nombreApprenants > 1 ? "s" : ""}</span>
                   </div>
                   <div className={styles.cardBody}>
                     <h3>{formation.titre}</h3>
+                    {!actif && <div className={styles.error}><ShieldAlert size={16} /> Votre formation &quot;{formation.titre}&quot; a été désactivée par l&apos;administrateur. Modification, suppression et quiz final bloqués.</div>}
                     <p className={styles.description}>{formation.description || "Aucune description disponible."}</p>
                     <div className={styles.cardStats}>
-                      <div className={styles.learnerStat}><span className={styles.learnerIcon}>🌿</span><div><strong>{nombreApprenants}</strong><span>Apprenants inscrits</span></div></div>
-                      <div className={styles.moduleStat}><span>📚</span><strong>{nombreLecons(formation)}</strong><span>Modules</span></div>
+                      <div className={styles.learnerStat}><span className={styles.learnerIcon}><Users size={20} /></span><div><strong>{nombreApprenants}</strong><span>Apprenants inscrits</span></div></div>
+                      <div className={styles.moduleStat}><span><Layers size={18} /></span><strong>{nombreLecons(formation)}</strong><span>Modules</span></div>
                     </div>
                     <div className={styles.cardDetails}>
-                      <div><span>🗓️</span><span>Début : {formatDate(formation.dateDebut)}</span></div>
-                      <div><span>🏁</span><span>Fin : {formatDate(formation.dateFin)}</span></div>
+                      <div><span><Calendar size={16} /></span><span>Début : {formatDate(formation.dateDebut)}</span></div>
+                      <div><span><Flag size={16} /></span><span>Fin : {formatDate(formation.dateFin)}</span></div>
                     </div>
                     <div className={styles.finalQuiz}>
-                      <div className={styles.finalQuizInfo}><span className={styles.quizIcon}>✏️</span><div><strong>Évaluation finale</strong><span>{quizFinal ? "Un quiz final est déjà associé." : "Aucun quiz final créé."}</span></div></div>
-                      <Link href={lienQuizFinal(formation)} className={styles.quizButton}>{quizFinal ? "Modifier le quiz final →" : "+ Créer le quiz final"}</Link>
+                      <div className={styles.finalQuizInfo}><span className={styles.quizIcon}><FileCheck size={20} /></span><div><strong>Évaluation finale</strong><span>{quizFinal ? "Un quiz final est déjà associé." : "Aucun quiz final créé."}</span></div></div>
+                      {actif ? (
+                        <Link href={lienQuizFinal(formation)} className={styles.quizButton}>{quizFinal ? "Modifier le quiz final →" : "+ Créer le quiz final"}</Link>
+                      ) : (
+                        <span className={styles.quizButton}><ShieldAlert size={16} /> Quiz final bloqué — formation désactivée</span>
+                      )}
                     </div>
                     <div className={styles.cardActions}>
-                      <button type="button" className={styles.editButton} onClick={() => ouvrirModification(formation)}>✏️ Modifier</button>
-                      <button type="button" className={styles.deleteButton} onClick={() => supprimerFormation(formation)} disabled={suppression === formation.numFormation}>{suppression === formation.numFormation ? "Suppression..." : "🗑️ Supprimer"}</button>
+                      <button type="button" className={styles.editButton} onClick={() => ouvrirModification(formation)} disabled={!actif}><Pencil size={16} /> Modifier</button>
+                      <button type="button" className={styles.deleteButton} onClick={() => supprimerFormation(formation)} disabled={!actif || suppression === formation.numFormation}>{suppression === formation.numFormation ? "Suppression..." : <><Trash2 size={16} /> Supprimer</>}</button>
                     </div>
                   </div>
                 </article>
@@ -250,12 +308,12 @@ export default function FormationsPage() {
       </section>
 
       <nav className={styles.bottomNav}>
-        <Link href="/dashboard/formateur"><span>🏠</span><small>Dashboard</small></Link>
-        <Link href="/dashboard/formateur/formations" className={styles.navActive}><span>📖</span><small>Formations</small></Link>
-        <Link href="/dashboard/formateur/modules"><span>📚</span><small>Modules</small></Link>
-        <Link href="/dashboard/formateur/quiz"><span>✏️</span><small>Quiz</small></Link>
-        <Link href="/dashboard/formateur/tentatives"><span>👀</span><small>Suivi</small></Link>
-        <Link href="/dashboard/formateur/certificats"><span>🏅</span><small>Certificats</small></Link>
+        <Link href="/dashboard/formateur"><span><LayoutDashboard size={20} /></span><small>Dashboard</small></Link>
+        <Link href="/dashboard/formateur/formations" className={styles.navActive}><span><BookOpen size={20} /></span><small>Formations</small></Link>
+        <Link href="/dashboard/formateur/modules"><span><Layers size={20} /></span><small>Modules</small></Link>
+        <Link href="/dashboard/formateur/quiz"><span><FileCheck size={20} /></span><small>Quiz</small></Link>
+        <Link href="/dashboard/formateur/tentatives"><span><Eye size={20} /></span><small>Suivi</small></Link>
+        <Link href="/dashboard/formateur/certificats"><span><Award size={20} /></span><small>Certificats</small></Link>
       </nav>
 
       {modal && (
@@ -263,7 +321,7 @@ export default function FormationsPage() {
           <section className={styles.modal} role="dialog" aria-modal="true" aria-labelledby="modal-title">
             <div className={styles.modalHeader}>
               <div><span className={styles.eyebrow}>ESPACE FORMATEUR</span><h2 id="modal-title">{formationModifiee ? "Modifier la formation" : "Créer une formation"}</h2><p>Renseignez les informations de votre formation.</p></div>
-              <button type="button" className={styles.closeButton} onClick={fermerModal} disabled={enregistrement}>×</button>
+              <button type="button" className={styles.closeButton} onClick={fermerModal} disabled={enregistrement}><X size={18} /></button>
             </div>
             {erreur && <div className={styles.error}>{erreur}</div>}
             <form onSubmit={enregistrerFormation} className={styles.form}>
@@ -273,7 +331,7 @@ export default function FormationsPage() {
                 <div className={styles.field}><label htmlFor="dateDebut">Date de début *</label><input id="dateDebut" name="dateDebut" type="date" value={formulaire.dateDebut} onChange={modifierChamp} required /></div>
                 <div className={styles.field}><label htmlFor="dateFin">Date de fin</label><input id="dateFin" name="dateFin" type="date" value={formulaire.dateFin} onChange={modifierChamp} min={formulaire.dateDebut || undefined} /></div>
               </div>
-              <div className={styles.formInfo}><span>💡</span><p>Après la création, vous pourrez organiser les modules, ajouter les leçons et préparer le quiz final.</p></div>
+              <div className={styles.formInfo}><span><Lightbulb size={18} /></span><p>Après la création, vous pourrez organiser les modules, ajouter les leçons et préparer le quiz final.</p></div>
               <div className={styles.modalActions}>
                 <button type="button" className={styles.cancelButton} onClick={fermerModal} disabled={enregistrement}>Annuler</button>
                 <button type="submit" className={styles.submitButton} disabled={enregistrement}>{enregistrement ? "Enregistrement..." : formationModifiee ? "Enregistrer les modifications" : "Créer la formation"}</button>
