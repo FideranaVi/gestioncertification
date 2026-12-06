@@ -1,6 +1,6 @@
 ﻿"use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -23,6 +23,9 @@ import {
   Power,
   Eye,
   Calendar,
+  Bell,
+  UserCheck,
+  Sparkles,
 } from "lucide-react";
 import styles from "./admin.module.css";
 
@@ -102,7 +105,7 @@ async function requete(url, token, options = {}) {
 
 function extraireListe(data, cle) {
   if (Array.isArray(data)) return data;
-  for (const key of [cle, "utilisateurs", "data"]) {
+  for (const key of [cle, "utilisateurs", "formations", "data"]) {
     if (Array.isArray(data?.[key])) return data[key];
   }
   return [];
@@ -148,9 +151,30 @@ function classeRole(role) {
   return styles.badgeLight;
 }
 
+function idFormation(f) {
+  return f.numFormation ?? f.idFormation ?? f.id ?? f._id;
+}
+function titreFormation(f) {
+  return f.titre || f.nom || `Formation #${idFormation(f)}`;
+}
+function nomFormateurFormation(f) {
+  const form = f.formateur || f.Formateur || f.utilisateur || f.auteur || {};
+  const nom = [form.nom, form.prenom].filter(Boolean).join(" ") || form.nomComplet || f.nomFormateur || f.nomCompletFormateur || "";
+  return nom || "Un formateur";
+}
+function formaterBadgeNotifications(nombre) {
+  if (nombre <= 0) return "";
+  if (nombre > 15) return "15+";
+  return String(nombre);
+}
+function lireListeLocale(cle) {
+  try { return JSON.parse(localStorage.getItem(cle) || "[]"); } catch { return []; }
+}
+
 export default function AdminDashboard() {
   const router = useRouter();
   const [utilisateurs, setUtilisateurs] = useState([]);
+  const [formations, setFormations] = useState([]);
   const [stats, setStats] = useState(null);
   const [admin] = useState(() => construireProfilAdminInitial());
   const [chargement, setChargement] = useState(true);
@@ -162,6 +186,16 @@ export default function AdminDashboard() {
   const [afficherTout, setAfficherTout] = useState(false);
   const [utilisateurVoir, setUtilisateurVoir] = useState(null);
 
+  // ===== NOTIFICATIONS FACEBOOK =====
+  const [showNotifications, setShowNotifications] = useState(false);
+  const [notifications, setNotifications] = useState([]);
+  const [notificationsVues, setNotificationsVues] = useState(() => {
+    if (typeof window === "undefined") return [];
+    return lireListeLocale("notificationsVuesAdmin");
+  });
+  const notifRef = useRef(null);
+  const connusRef = useRef({ formations: null, utilisateurs: null });
+
   function charger() {
     const token = getToken();
     setChargement(true);
@@ -170,11 +204,13 @@ export default function AdminDashboard() {
         Promise.all([
           requete(`${API}/utilisateurs`, token),
           requete(`${API}/statistiques`, token).catch(() => null),
+          requete(`${API}/formations`, token).catch(() => []),
         ])
       )
-      .then(([dataUsers, dataStats]) => {
+      .then(([dataUsers, dataStats, dataFormations]) => {
         setUtilisateurs(extraireListe(dataUsers, "utilisateurs"));
         setStats(dataStats);
+        setFormations(extraireListe(dataFormations, "formations"));
         setErreur("");
       })
       .catch((err) => {
@@ -184,31 +220,129 @@ export default function AdminDashboard() {
       .finally(() => setChargement(false));
   }
 
+  // Détecte les NOUVELLES formations / NOUVEAUX utilisateurs -> notifications
+  const detecterNouveautes = (nouvellesFormations, nouveauxUtilisateurs) => {
+    const connusFormations = lireListeLocale("adminConnusFormations");
+    const connusUtilisateurs = lireListeLocale("adminConnusUtilisateurs");
+    const premierChargement = connusRef.current.formations === null && connusFormations.length === 0 && connusUtilisateurs.length === 0;
+
+    const idsFormations = nouvellesFormations.map((f) => String(idFormation(f)));
+    const idsUtilisateurs = nouveauxUtilisateurs.map((u) => String(idDe(u)));
+
+    if (premierChargement) {
+      // 1ère fois : on mémorise sans notifier, pour ne pas spammer avec l'ancien
+      connusRef.current = { formations: idsFormations, utilisateurs: idsUtilisateurs };
+      localStorage.setItem("adminConnusFormations", JSON.stringify(idsFormations));
+      localStorage.setItem("adminConnusUtilisateurs", JSON.stringify(idsUtilisateurs));
+      return;
+    }
+
+    const nouvelles = [];
+
+    // --- Formateur a créé une formation ---
+    nouvellesFormations.forEach((f) => {
+      if (!connusFormations.includes(String(idFormation(f)))) {
+        nouvelles.push({
+          id: `formation-${idFormation(f)}`,
+          type: "formation",
+          titre: `${nomFormateurFormation(f)} a créé une formation`,
+          texte: `"${titreFormation(f)}" — nouvelle formation à superviser.`,
+          lien: "/dashboard/admin/formations",
+          lienTexte: "Voir les formations →",
+        });
+      }
+    });
+
+    // --- Nouvel utilisateur inscrit ---
+    nouveauxUtilisateurs.forEach((u) => {
+      if (!connusUtilisateurs.includes(String(idDe(u)))) {
+        const role = roleDe(u);
+        nouvelles.push({
+          id: `utilisateur-${idDe(u)}`,
+          type: role === "formateur" ? "formateur" : role === "apprenant" ? "apprenant" : "utilisateur",
+          titre: role === "formateur"
+            ? `Nouveau formateur : ${nomCompletDe(u)}`
+            : role === "apprenant"
+              ? `Nouvel apprenant inscrit : ${nomCompletDe(u)}`
+              : `Nouvel utilisateur inscrit : ${nomCompletDe(u)}`,
+          texte: role === "formateur" ? "Un formateur vient de s'inscrire / a été créé." : "Nouvelle inscription sur la plateforme.",
+          lien: "/dashboard/admin/utilisateurs",
+          lienTexte: "Voir les utilisateurs →",
+        });
+      }
+    });
+
+    if (nouvelles.length > 0) {
+      setNotifications((prev) => {
+        const existants = new Set(prev.map((n) => n.id));
+        const aAjouter = nouvelles.filter((n) => !existants.has(n.id));
+        return [...aAjouter, ...prev];
+      });
+    }
+
+    connusRef.current = { formations: idsFormations, utilisateurs: idsUtilisateurs };
+    localStorage.setItem("adminConnusFormations", JSON.stringify(idsFormations));
+    localStorage.setItem("adminConnusUtilisateurs", JSON.stringify(idsUtilisateurs));
+  };
+
   useEffect(() => {
     const token = getToken();
     let annule = false;
-    Promise.resolve()
-      .then(() =>
-        Promise.all([
-          requete(`${API}/utilisateurs`, token),
-          requete(`${API}/statistiques`, token).catch(() => null),
-        ])
-      )
-      .then(([dataUsers, dataStats]) => {
-        if (annule) return;
-        setUtilisateurs(extraireListe(dataUsers, "utilisateurs"));
-        setStats(dataStats);
-        setErreur("");
-      })
-      .catch((err) => {
-        if (!annule) {
-          setUtilisateurs([]);
-          setErreur(err.message);
-        }
-      })
-      .finally(() => { if (!annule) setChargement(false); });
-    return () => { annule = true; };
+    const chargerTout = () =>
+      Promise.all([
+        requete(`${API}/utilisateurs`, token),
+        requete(`${API}/statistiques`, token).catch(() => null),
+        requete(`${API}/formations`, token).catch(() => []),
+      ])
+        .then(([dataUsers, dataStats, dataFormations]) => {
+          if (annule) return;
+          const listeUsers = extraireListe(dataUsers, "utilisateurs");
+          const listeFormations = extraireListe(dataFormations, "formations");
+          setUtilisateurs(listeUsers);
+          setStats(dataStats);
+          setFormations(listeFormations);
+          setErreur("");
+          detecterNouveautes(listeFormations, listeUsers);
+        })
+        .catch((err) => {
+          if (!annule) {
+            setUtilisateurs([]);
+            setErreur(err.message);
+          }
+        })
+        .finally(() => { if (!annule) setChargement(false); });
+
+    chargerTout();
+    const intervalle = setInterval(chargerTout, 5000);
+    return () => { annule = true; clearInterval(intervalle); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Fermer le panneau notif quand on clique ailleurs, comme Facebook
+  useEffect(() => {
+    if (!showNotifications) return;
+    const fermer = (e) => { if (notifRef.current && !notifRef.current.contains(e.target)) setShowNotifications(false); };
+    document.addEventListener("mousedown", fermer);
+    return () => document.removeEventListener("mousedown", fermer);
+  }, [showNotifications]);
+
+  const notificationsNonVues = notifications.filter((n) => !notificationsVues.includes(n.id));
+  const badgeNotifications = formaterBadgeNotifications(notificationsNonVues.length);
+
+  const marquerNotificationsVues = () => {
+    const ids = notifications.map((n) => n.id);
+    setNotificationsVues(ids);
+    localStorage.setItem("notificationsVuesAdmin", JSON.stringify(ids));
+  };
+
+  const basculerNotifications = () => {
+    if (!showNotifications) {
+      setShowNotifications(true);
+      marquerNotificationsVues();
+    } else {
+      setShowNotifications(false);
+    }
+  };
 
   async function basculerUtilisateur(u) {
     const token = getToken();
@@ -237,7 +371,7 @@ export default function AdminDashboard() {
   const totalUtilisateurs = stats?.totalUtilisateurs ?? utilisateurs.length;
   const totalFormateurs = stats?.totalFormateurs ?? utilisateurs.filter((u) => roleDe(u) === "formateur").length;
   const totalApprenants = stats?.totalApprenants ?? utilisateurs.filter((u) => roleDe(u) === "apprenant").length;
-  const totalFormations = stats?.totalFormations ?? 0;
+  const totalFormations = stats?.totalFormations ?? formations.length;
   const totalModules = stats?.totalModules ?? 0;
   const totalActifs = stats?.totalActifs ?? utilisateurs.filter(estActif).length;
 
@@ -313,6 +447,104 @@ export default function AdminDashboard() {
             <div><span className={styles.headerSubtitle}>Administration</span><h1>Tableau de bord</h1></div>
           </div>
           <div className={styles.headerRight}>
+            {/* CLOCHE FACEBOOK - SEULEMENT L'ICONE + BADGE */}
+            <div ref={notifRef} style={{ position: "relative" }}>
+              <button
+                type="button"
+                onClick={basculerNotifications}
+                aria-label="Notifications"
+                title="Notifications"
+                style={{
+                  position: "relative",
+                  width: "40px",
+                  height: "40px",
+                  borderRadius: "50%",
+                  border: "none",
+                  cursor: "pointer",
+                  background: showNotifications ? "#dbeafe" : "#e4e6eb",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
+                <Bell size={20} color="#111" />
+                {badgeNotifications && (
+                  <span style={{
+                    position: "absolute",
+                    top: "-4px",
+                    right: "-4px",
+                    background: "#e11d48",
+                    color: "#fff",
+                    borderRadius: "999px",
+                    minWidth: "20px",
+                    height: "20px",
+                    padding: "0 4px",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    fontSize: "11px",
+                    fontWeight: "700",
+                    border: "2px solid #fff",
+                  }}>
+                    {badgeNotifications}
+                  </span>
+                )}
+              </button>
+
+              {/* PANNEAU NOTIFICATIONS - COMME FACEBOOK */}
+              {showNotifications && (
+                <div style={{
+                  position: "absolute",
+                  top: "48px",
+                  right: "0",
+                  width: "360px",
+                  maxWidth: "calc(100vw - 20px)",
+                  maxHeight: "480px",
+                  overflowY: "auto",
+                  background: "#fff",
+                  borderRadius: "12px",
+                  boxShadow: "0 8px 30px rgba(0,0,0,0.18)",
+                  zIndex: 100,
+                  padding: "12px",
+                }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "10px" }}>
+                    <strong style={{ fontSize: "18px" }}>Notifications</strong>
+                    <button type="button" onClick={() => setShowNotifications(false)} style={{ border: "none", background: "transparent", cursor: "pointer" }}><X size={18} /></button>
+                  </div>
+                  {notifications.length === 0 ? (
+                    <p style={{ color: "#65676b", fontSize: "14px" }}>Aucune notification pour le moment.</p>
+                  ) : (
+                    notifications.map((n) => (
+                      <Link
+                        key={n.id}
+                        href={n.lien}
+                        onClick={() => setShowNotifications(false)}
+                        style={{ display: "flex", gap: "10px", textDecoration: "none", color: "#111", padding: "10px 8px", borderRadius: "8px", background: notificationsVues.includes(n.id) ? "#fff" : "#f0f2f5" }}
+                      >
+                        <span style={{
+                          width: "36px",
+                          height: "36px",
+                          minWidth: "36px",
+                          borderRadius: "50%",
+                          background: n.type === "formation" ? "#dbeafe" : n.type === "formateur" ? "#fef3c7" : "#dcfce7",
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                        }}>
+                          {n.type === "formation" ? <BookOpen size={18} color="#1877f2" /> : n.type === "formateur" ? <GraduationCap size={18} color="#d97706" /> : n.type === "apprenant" ? <UserCheck size={18} color="#16a34a" /> : <Sparkles size={18} color="#16a34a" />}
+                        </span>
+                        <span>
+                          <span style={{ display: "block", fontWeight: "600", fontSize: "14px" }}>{n.titre}</span>
+                          <span style={{ display: "block", fontSize: "13px", color: "#65676b" }}>{n.texte}</span>
+                          <span style={{ display: "block", fontSize: "13px", color: "#1877f2", marginTop: "4px" }}>{n.lienTexte}</span>
+                        </span>
+                      </Link>
+                    ))
+                  )}
+                </div>
+              )}
+            </div>
+
             <button className={styles.refreshButton} title="Actualiser" onClick={charger} disabled={chargement}><RefreshCw size={18} /></button>
             <div className={styles.profileWrap}>
               <button type="button" className={styles.profile} onClick={() => setMenuProfil((v) => !v)}>
