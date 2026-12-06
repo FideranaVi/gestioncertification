@@ -1,4 +1,6 @@
 .dashboard{display:flex;min-height:100vh;background:#eef1f4;color:#1c1e21;font-family:"Segoe UI",system-ui,-apple-system,sans-serif}
+
+/* ===== SIDEBAR PC ===== */
 .sidebar{width:270px;flex-shrink:0;background:#fff;border-right:1px solid #dfe3e8;display:flex;flex-direction:column;padding:20px 14px;position:sticky;top:0;height:100vh}
 .logo{display:flex;align-items:center;gap:10px;text-decoration:none;color:#1c1e21;font-weight:700;letter-spacing:.5px;padding:4px 10px 18px}
 .logoIcon{width:36px;height:36px;border-radius:9px;background:#4a6b8a;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:18px}
@@ -12,14 +14,17 @@
 .profileMiniButton{border:none;background:none;cursor:pointer;text-align:left;padding:0;text-decoration:none;color:inherit}
 .sidebarProfile{display:flex;align-items:center;gap:10px;padding:8px;border-radius:9px}
 .sidebarProfile:hover{background:#eef1f4}
+.avatarImg{width:40px;height:40px;border-radius:50%;object-fit:cover}
 .avatar{width:40px;height:40px;border-radius:50%;background:#e8edf1;color:#4a6b8a;display:flex;align-items:center;justify-content:center;font-weight:700;flex-shrink:0}
 .profileInfo{display:flex;flex-direction:column;min-width:0}
 .profileInfo strong{font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .profileInfo span{font-size:11.5px;color:#65676b}
 .logoutButton{display:flex;align-items:center;gap:10px;border:none;background:none;padding:10px;border-radius:9px;color:#65676b;font-size:14px;font-weight:600;cursor:pointer}
 .logoutButton:hover{background:#fdecec;color:#b3261e}
+
+/* ===== MAIN ===== */
 .main{flex:1;min-width:0;display:flex;flex-direction:column}
-.topbar{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:18px 28px;background:#fff;border-bottom:1px solid #dfe3e8;position:sticky;top:0;z-index:20}
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:18px 28px;background:#fff;border-bottom:1px solid #dfe3e8;position:sticky;top:0;z-index:20;position:relative}
 .topbarSubtitle{font-size:11px;font-weight:700;letter-spacing:1px;color:#65676b}
 .topbar h1{margin:2px 0 0;font-size:22px;font-weight:700}
 .topProfileButton{border:none;background:none;cursor:pointer;text-decoration:none;color:inherit}
@@ -28,16 +33,9 @@
 .topbarUser div{display:flex;flex-direction:column}
 .topbarUser strong{font-size:13.5px}
 .topbarUser span{font-size:12px;color:#65676b}
-.notifBtn{position:relative;background:#eef1f4;border:none;width:40px;height:40px;border-radius:50%;cursor:pointer;font-size:17px}
-.notifCount{position:absolute;top:-4px;right:-4px;background:#c0392b;color:#fff;font-size:11px;font-weight:700;min-width:18px;height:18px;border-radius:50%;display:flex;align-items:center;justify-content:center;padding:0 4px}
-.notifPanel{position:absolute;top:72px;right:28px;width:320px;max-width:calc(100vw - 32px);background:#fff;border:1px solid #dfe3e8;border-radius:14px;box-shadow:0 12px 32px rgba(0,0,0,.14);padding:14px;z-index:60}
-.notifPanel h3{margin:0 0 10px;font-size:15px}
-.notifVide{color:#65676b;font-size:13px;margin:0}
-.notifItem{padding:9px 0;border-bottom:1px solid #eef1f4;font-size:13px}
-.notifItem:last-child{border-bottom:none}
-.notifItem p{margin:0 0 3px}
-.notifItem small{color:#65676b}
 .content{padding:22px 28px 90px;max-width:1120px;width:100%;margin:0 auto}
+
+/* ===== WELCOME ===== */
 .welcome{display:flex;justify-content:space-between;gap:20px;background:#fff;border:1px solid #dfe3e8;border-radius:14px;padding:24px;margin-bottom:16px}
 .welcomeText{flex:1}
 .welcomeTag{font-size:11px;font-weight:700;letter-spacing:1px;color:#4a6b8a}
@@ -45,14 +43,22 @@
 .welcomeText p{margin:0 0 16px;color:#65676b;font-size:14px;line-height:1.55;max-width:600px}
 .welcomeButton{display:inline-flex;align-items:center;gap:7px;border:none;background:#4a6b8a;color:#fff;padding:11px 16px;border-radius:9px;font-weight:600;font-size:13.5px;cursor:pointer;text-decoration:none}
 .welcomeButton:hover{background:#3d5a73}
-.welcomeButtonOutline{display:inline-flex;align-items:center;gap:7px;background:#fff;color:#4a6b8a;border:1.5px solid #4a6b8a;padding:10px 15px;border-radius:9px;font-weight:600;font-size:13.5px;cursor:pointer;text-decoration:none}
 .welcomeDecoration{display:flex;flex-direction:column;align-items:flex-end;gap:10px;flex-shrink:0}
-.decorationCircle{width:84px;height:84px;border-radius:50%;background:#e8edf1;color:#4a6b8a;display:flex;align-items:center;justify-content:center;font-size:34px}
+.decorationCircle{width:84px;height:84px;border-radius:50%;background:#e8edf1;color:#4a6b8a;display:flex;align-items:center;justify-content:center}
 .decorationText{display:flex;flex-direction:column;align-items:flex-end;font-size:14px;color:#65676b;line-height:1.4}
 .decorationText strong{color:#1c1e21}
+
+/* ===== MESSAGES ===== */
+.errorMessage,.successMessage{display:flex;align-items:center;gap:9px;border-radius:10px;padding:12px 14px;font-size:13.5px;margin-bottom:14px}
+.errorMessage{background:#fdecec;border:1px solid #f5c6c6;color:#7a1f1f}
+.successMessage{background:#e6f4ea;border:1px solid #c6e7cd;color:#1e5a2e}
+.errorMessage span,.successMessage span{width:22px;height:22px;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;flex-shrink:0}
+.errorMessage button,.successMessage button{margin-left:auto;border:none;background:none;font-size:18px;cursor:pointer}
+
+/* ===== STATS ===== */
 .statsGrid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:12px}
 .statCard{background:#fff;border:1px solid #dfe3e8;border-radius:12px;padding:16px;display:flex;gap:12px;align-items:flex-start}
-.statIcon{width:44px;height:44px;border-radius:10px;display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:20px}
+.statIcon{width:44px;height:44px;border-radius:10px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
 .blueIcon{background:#e8edf1;color:#4a6b8a}
 .orangeIcon{background:#fef3e2;color:#8a5a12}
 .purpleIcon{background:#f0eef8;color:#5b4a8a}
@@ -60,8 +66,25 @@
 .statCard span{font-size:12.5px;color:#65676b}
 .statCard strong{font-size:22px;line-height:1.2}
 .statCard small{font-size:12px;color:#65676b}
+
+/* ===== FORM CREATION ===== */
+.creationForm{background:#fff;border:1px solid #dfe3e8;border-radius:12px;padding:20px;margin-bottom:16px}
+.formHeading{display:flex;justify-content:space-between;gap:12px;margin-bottom:16px}
+.formHeading h3{margin:0;font-size:17px}
+.formHeading p{margin:4px 0 0;color:#65676b;font-size:13px}
+.closeButton{border:none;background:#eef1f4;width:32px;height:32px;border-radius:50%;font-size:20px;cursor:pointer;flex-shrink:0}
+.formGrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.formGrid label{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:600}
+.fullWidth{grid-column:1/-1}
+.formGrid input,.formGrid textarea{border:1px solid #dfe3e8;border-radius:9px;padding:11px 12px;font-size:13.5px;font-weight:400;background:#fff;outline:none}
+.formGrid input:focus,.formGrid textarea:focus{border-color:#4a6b8a}
+.formActions{display:flex;justify-content:flex-end;gap:10px;margin-top:16px}
+.cancelButton{border:1px solid #dfe3e8;background:#fff;padding:10px 16px;border-radius:9px;font-weight:600;cursor:pointer}
 .primaryButton{display:inline-flex;align-items:center;gap:7px;border:none;background:#4a6b8a;color:#fff;padding:10px 16px;border-radius:9px;font-weight:600;font-size:13.5px;cursor:pointer;text-decoration:none;white-space:nowrap}
 .primaryButton:hover{background:#3d5a73}
+.primaryButton:disabled{opacity:.6;cursor:not-allowed}
+
+/* ===== SECTIONS ===== */
 .quickSection,.formationsSection{background:#fff;border:1px solid #dfe3e8;border-radius:14px;padding:20px;margin-bottom:16px}
 .sectionHeading{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;margin-bottom:16px}
 .sectionEyebrow{font-size:11px;font-weight:700;letter-spacing:1px;color:#4a6b8a}
@@ -70,11 +93,20 @@
 .quickGrid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
 .quickCard{display:flex;gap:12px;align-items:center;background:#f7f8fa;border:1px solid #eef1f4;border-radius:11px;padding:14px;text-decoration:none;color:#1c1e21}
 .quickCard:hover{border-color:#4a6b8a;background:#fff}
-.quickIcon{width:42px;height:42px;border-radius:10px;background:#e8edf1;color:#4a6b8a;display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:20px}
+.quickIcon{width:42px;height:42px;border-radius:10px;background:#e8edf1;color:#4a6b8a;display:flex;align-items:center;justify-content:center;flex-shrink:0}
 .quickCard div{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}
 .quickCard strong{font-size:14px}
 .quickCard span{font-size:12.5px;color:#65676b;line-height:1.4}
 .quickArrow{color:#65676b;flex-shrink:0}
+
+/* ===== LISTE FORMATIONS ===== */
+.listToolbar{display:flex;justify-content:space-between;align-items:center;gap:14px;background:#f7f8fa;border:1px solid #eef1f4;border-radius:10px;padding:12px 14px;margin-bottom:12px}
+.listToolbar div{display:flex;flex-direction:column}
+.listToolbar strong{font-size:13.5px}
+.listToolbar span{font-size:12px;color:#65676b}
+.searchWrap{display:flex;align-items:center;gap:8px;background:#fff;border:1px solid #dfe3e8;border-radius:9px;padding:0 12px}
+.searchWrap svg{color:#65676b;flex-shrink:0}
+.searchInput{border:none;outline:none;padding:10px 0;font-size:13.5px;width:230px;background:transparent}
 .loadingState,.emptyState{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:34px 16px}
 .loader{width:32px;height:32px;border-radius:50%;border:3px solid #e4e6eb;border-top-color:#4a6b8a;animation:spin .8s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
@@ -92,8 +124,14 @@
 .statusReady{background:#e6f4ea;color:#1e5a2e}
 .statusPending{background:#fef3e2;color:#8a5a12}
 .formationDescription{margin:10px 0;color:#65676b;font-size:13.5px;line-height:1.5}
+.formationMeta{display:flex;flex-wrap:wrap;gap:16px;font-size:12.5px;color:#65676b;border-top:1px solid #eef1f4;padding-top:11px}
+.formationMeta strong{color:#1c1e21}
 .formationFooter{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:12px}
 .manageLink{color:#4a6b8a;text-decoration:none;font-size:13px;font-weight:600}
+.deleteFormationButton{border:1px solid #f5c6c6;background:#fff;color:#b3261e;padding:8px 12px;border-radius:8px;font-size:12.5px;font-weight:600;cursor:pointer}
+.deleteFormationButton:hover{background:#fdecec}
+
+/* ===== TENTATIVES ===== */
 .lessonList{display:flex;flex-direction:column;gap:8px}
 .noLessons{text-align:center;color:#65676b;padding:22px;font-size:13.5px}
 .lessonItem{display:flex;justify-content:space-between;align-items:center;gap:12px;background:#f7f8fa;border:1px solid #eef1f4;border-radius:10px;padding:13px 14px}
@@ -101,7 +139,32 @@
 .lessonInfo strong{font-size:13.5px}
 .lessonInfo span{font-size:12px;color:#65676b}
 .footer{display:flex;justify-content:space-between;gap:12px;padding:14px 2px 0;color:#65676b;font-size:12.5px}
+
+/* ===== BOTTOM NAV MOBILE ===== */
 .bottomNav{display:none}
+
+/* ===== PROFIL MODAL ===== */
+.profilOverlay{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:100;display:flex;align-items:center;justify-content:center;padding:16px}
+.profilModal{background:#fff;border-radius:14px;width:100%;max-width:430px;padding:22px;position:relative;max-height:90vh;overflow:auto}
+.profilClose{position:absolute;top:12px;right:12px;border:none;background:#eef1f4;width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.profilHeader{display:flex;flex-direction:column;align-items:center;text-align:center;margin-bottom:16px}
+.profilPhotoWrap{position:relative}
+.profilPhoto{width:96px;height:96px;border-radius:50%;object-fit:cover;border:3px solid #e8edf1}
+.profilAvatar{width:96px;height:96px;border-radius:50%;background:#e8edf1;color:#4a6b8a;display:flex;align-items:center;justify-content:center;font-size:36px;font-weight:700}
+.profilCamera{position:absolute;right:0;bottom:0;width:32px;height:32px;border-radius:50%;background:#fff;border:1px solid #dfe3e8;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.profilHeader h2{margin:10px 0 4px;font-size:19px}
+.profilRole{font-size:12px;font-weight:600;color:#4a6b8a;background:#e8edf1;padding:5px 11px;border-radius:999px}
+.profilInfos{display:flex;flex-direction:column}
+.profilRow{display:flex;gap:11px;align-items:center;padding:11px 0;border-bottom:1px solid #eef1f4}
+.profilRow:last-child{border-bottom:none}
+.profilRow svg{color:#4a6b8a;flex-shrink:0}
+.profilRow div{display:flex;flex-direction:column;min-width:0}
+.profilRow small{font-size:11.5px;color:#65676b}
+.profilRow strong{font-size:13.5px;word-break:break-word}
+.profilFullButton{display:flex;align-items:center;justify-content:center;margin-top:16px;background:#4a6b8a;color:#fff;text-decoration:none;padding:11px;border-radius:9px;font-weight:600;font-size:13.5px}
+.profilLogout{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin-top:8px;border:1px solid #dfe3e8;background:#fff;padding:11px;border-radius:9px;font-weight:600;cursor:pointer;color:#65676b}
+
+/* ===== CHAT IA - JUSTE BOUTON FLOTTANT, RIEN D'AUTRE ===== */
 .chatFab{position:fixed;bottom:92px;right:20px;width:52px;height:52px;border-radius:50%;background:#4a6b8a;color:#fff;font-size:22px;border:none;cursor:pointer;box-shadow:0 4px 14px rgba(74,107,138,.45);z-index:100;display:flex;align-items:center;justify-content:center}
 .chatFab:hover{background:#3d5a73}
 .chatBox{position:fixed;bottom:92px;right:20px;width:360px;max-width:calc(100vw - 24px);max-height:520px;background:#fff;border:1px solid #dfe3e8;border-radius:16px;box-shadow:0 12px 32px rgba(0,0,0,.18);display:flex;flex-direction:column;overflow:hidden;z-index:100}
@@ -119,5 +182,30 @@
 .chatForm input:focus{border-color:#4a6b8a}
 .chatForm button{width:38px;height:38px;border-radius:50%;border:none;background:#4a6b8a;color:#fff;cursor:pointer;font-size:15px;flex-shrink:0}
 .chatForm button:disabled{opacity:.6;cursor:not-allowed}
-@media (max-width:1020px){.sidebar{display:none}.statsGrid{grid-template-columns:repeat(2,1fr)}.quickGrid{grid-template-columns:1fr}.bottomNav{display:flex;justify-content:space-around;position:fixed;left:0;right:0;bottom:0;z-index:30;background:#fff;border-top:1px solid #dfe3e8;padding:10px 8px calc(10px + env(safe-area-inset-bottom))}.bottomNavLink{display:flex;flex-direction:column;align-items:center;gap:3px;text-decoration:none;color:#65676b;font-size:11px;font-weight:500}.bottomNavLink.active{color:#4a6b8a;font-weight:700}.content{padding:18px 16px 90px}}
-@media (max-width:640px){.topbar{padding:14px 16px}.welcome{flex-direction:column;padding:18px}.welcomeDecoration{align-items:flex-start}.decorationText{align-items:flex-start}.statsGrid{grid-template-columns:1fr}.sectionHeading{flex-direction:column}.formationCardHeader{flex-direction:column}.formationFooter{flex-direction:column;align-items:stretch}.lessonItem{flex-direction:column;align-items:flex-start}.footer{flex-direction:column}.chatBox{right:12px;left:12px;width:auto}}
+
+@media (max-width:1020px){
+.sidebar{display:none}
+.statsGrid{grid-template-columns:repeat(2,1fr)}
+.quickGrid{grid-template-columns:1fr}
+.bottomNav{display:flex;justify-content:space-around;position:fixed;left:0;right:0;bottom:0;z-index:30;background:#fff;border-top:1px solid #dfe3e8;padding:10px 8px calc(10px + env(safe-area-inset-bottom))}
+.bottomNavLink{display:flex;flex-direction:column;align-items:center;gap:3px;text-decoration:none;color:#65676b;font-size:11px;font-weight:500}
+.bottomNavLink.active{color:#4a6b8a;font-weight:700}
+.content{padding:18px 16px 90px}
+}
+@media (max-width:640px){
+.topbar{padding:14px 16px}
+.welcome{flex-direction:column;padding:18px}
+.welcomeDecoration{align-items:flex-start}
+.decorationText{align-items:flex-start}
+.statsGrid{grid-template-columns:1fr}
+.formGrid{grid-template-columns:1fr}
+.sectionHeading{flex-direction:column}
+.listToolbar{flex-direction:column;align-items:stretch}
+.searchInput{width:100%}
+.formationCardHeader{flex-direction:column}
+.formationFooter{flex-direction:column;align-items:stretch}
+.deleteFormationButton{width:100%}
+.lessonItem{flex-direction:column;align-items:flex-start}
+.footer{flex-direction:column}
+.chatBox{right:12px;left:12px;width:auto}
+}
