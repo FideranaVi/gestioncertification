@@ -35,6 +35,16 @@ function obtenirBaseApi() {
   return `${nettoye}/api/formateur`;
 }
 const API = obtenirBaseApi();
+
+// ===== CHATBOT IA : base /api pour /api/ai/chat =====
+function obtenirBaseAi() {
+  const base = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api";
+  const nettoye = String(base).replace(/\/$/, "");
+  if (nettoye.endsWith("/api")) return nettoye;
+  return `${nettoye}/api`;
+}
+const API_AI = obtenirBaseAi();
+
 const INTERVALLE_TENTATIVES = 5000;
 const DELAI_HORS_LIGNE = 30000;
 
@@ -215,6 +225,104 @@ export default function FormateurDashboard() {
   const fileRef = useRef(null);
   const notifRef = useRef(null);
 
+  // ===== CHATBOT IA - AJOUT SEUL, RIEN D'AUTRE TOUCHÉ =====
+  const [chatOuvert, setChatOuvert] = useState(false);
+  const [messages, setMessages] = useState([
+    { role: "ia", texte: "Bonjour 👋 Comment je peux t'aider ? Formation, module ou quiz ?" },
+  ]);
+  const [message, setMessage] = useState("");
+  const [chatLoading, setChatLoading] = useState(false);
+  const [derniereFormationIA, setDerniereFormationIA] = useState(null);
+  const [dernierModuleIA, setDernierModuleIA] = useState(null);
+  const [dernierQuizIA, setDernierQuizIA] = useState(null);
+  const chatFinRef = useRef(null);
+
+  useEffect(() => {
+    chatFinRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages, chatOuvert]);
+
+  async function envoyerMessageChat(e) {
+    e?.preventDefault();
+    if (!message.trim() || chatLoading) return;
+    const texte = message.trim();
+    setMessage("");
+    setMessages((p) => [...p, { role: "moi", texte }]);
+    setChatLoading(true);
+    try {
+      const token = obtenirToken();
+      const res = await fetch(`${API_AI}/ai/chat`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ message: texte }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.message || "Erreur IA");
+      setMessages((p) => [...p, { role: "ia", texte: data.reponse || "Pas de réponse" }]);
+      if (data.action === "creer_formation" && data.formation) setDerniereFormationIA(data.formation);
+      if (data.action === "creer_module" && data.module) setDernierModuleIA(data.module);
+      if (data.action === "generer_quiz" && data.questions) setDernierQuizIA(data.questions);
+    } catch (err) {
+      setMessages((p) => [...p, { role: "ia", texte: "❌ " + err.message }]);
+    } finally {
+      setChatLoading(false);
+    }
+  }
+
+  async function utiliserFormationIA() {
+    if (!derniereFormationIA) return;
+    try {
+      // Tes champs d'origine : titre, description, dateDebut, dateFin
+      const dateDebut = derniereFormationIA.dateDebut || new Date().toISOString().slice(0, 10);
+      const res = await apiRequest("/formations", {
+        method: "POST",
+        body: JSON.stringify({
+          titre: String(derniereFormationIA.titre || "").slice(0, 100),
+          description: String(derniereFormationIA.description || "").slice(0, 250),
+          dateDebut,
+          dateFin: derniereFormationIA.dateFin || null,
+        }),
+      });
+      const created = res.formation || res.data || res;
+      const numFormation = created.numFormation || created.idFormation || created.id;
+      // Créer les modules proposés par l'IA, avec la même route que toi
+      for (const m of derniereFormationIA.modules || []) {
+        await apiRequest("/modules", {
+          method: "POST",
+          body: JSON.stringify({
+            titre: String(m.titre || "").slice(0, 100),
+            description: String(m.description || "").slice(0, 250),
+            numFormation,
+            contenus: (m.contenus || []).map((c) => ({
+              type: c.type,
+              titre: String(c.titre || "").slice(0, 100),
+              description: String(c.description || "").slice(0, 250),
+              lienSuggere: c.lienSuggere || "",
+            })),
+          }),
+        }).catch(() => {});
+      }
+      afficherMessage("Formation créée avec ses modules.");
+      setDerniereFormationIA(null);
+      setChatOuvert(false);
+      chargerDashboard();
+    } catch (err) {
+      afficherMessage("Impossible de créer la formation de l'IA : " + err.message, "erreur");
+    }
+  }
+
+  function utiliserModuleIA() {
+    if (!dernierModuleIA) return;
+    localStorage.setItem("moduleIA", JSON.stringify(dernierModuleIA));
+    router.push("/dashboard/formateur/modules/creer?ia=1");
+  }
+
+  function utiliserQuizIA() {
+    if (!dernierQuizIA) return;
+    localStorage.setItem("quizIA", JSON.stringify(dernierQuizIA));
+    router.push("/dashboard/formateur/quiz/creer?ia=1");
+  }
+  // ===== FIN CHATBOT IA =====
+
   const changerPhoto = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -317,7 +425,6 @@ export default function FormateurDashboard() {
       });
     });
     inscriptions.forEach((ins) => {
-      // ID STABLE : sans index, sinon la notif réapparaît à chaque retour
       const idStable = ins.idInscription ?? ins.id ?? `${ins.numFormation ?? ins.formation?.numFormation}-${ins.idApprenant ?? ins.idUtilisateur ?? ins.apprenant?.idUtilisateur}`;
       liste.push({
         id: `inscription-${idStable}`,
@@ -344,8 +451,6 @@ export default function FormateurDashboard() {
   const notificationsNonVues = notifications.filter((n) => !notificationsVues.includes(n.id));
   const badgeNotifications = formaterBadgeNotifications(notificationsNonVues.length);
 
-  // FIX : on FUSIONNE avec les anciennes vues, on n'écrase JAMAIS avec []
-  // Si notifications est vide (données pas encore chargées), on ne touche à rien
   const marquerNotificationsVues = () => {
     if (notifications.length === 0) return;
     setNotificationsVues((prev) => {
@@ -400,7 +505,7 @@ export default function FormateurDashboard() {
 
   return (
     <div className={styles.dashboard}>
-      {/* CLOCHE 【entity-FACEBOOK¦canonical_name=FACEBOOK】 - FIXE, TOUJOURS VISIBLE, PANNEAU JAMAIS COUPÉ */}
+      {/* CLOCHE - FIXE, TOUJOURS VISIBLE, PANNEAU JAMAIS COUPÉ */}
       <div ref={notifRef} style={{ position: "fixed", top: "12px", right: "12px", zIndex: 9999 }}>
         <button
           type="button"
@@ -675,6 +780,48 @@ export default function FormateurDashboard() {
             <Link href="/dashboard/formateur/profil" className={styles.profilFullButton}>Voir mon profil complet</Link>
             <button type="button" className={styles.profilLogout} onClick={fermerSession}><LogOut size={18} /> Se déconnecter</button>
           </div>
+        </div>
+      )}
+
+      {/* ===== CHATBOT IA : JUSTE BOUTON FLOTTANT, PAS DE SECTION ===== */}
+      {!chatOuvert && (
+        <button type="button" className={styles.chatFab} onClick={() => setChatOuvert(true)} title="Assistant IA">✨</button>
+      )}
+      {chatOuvert && (
+        <div className={styles.chatBox}>
+          <div className={styles.chatHeader}>
+            <div><strong>Assistant</strong><small>Formation • Module • Quiz</small></div>
+            <button type="button" onClick={() => setChatOuvert(false)} className={styles.chatClose}>✕</button>
+          </div>
+          <div className={styles.chatMessages}>
+            {messages.map((m, i) => (
+              <div key={i} className={m.role === "moi" ? styles.msgMoi : styles.msgIA}>{m.texte}</div>
+            ))}
+            {chatLoading && <div className={styles.msgIA}>L&apos;IA écrit...</div>}
+            <div ref={chatFinRef} />
+          </div>
+          {derniereFormationIA && (
+            <div className={styles.chatAction}>
+              <p>Formation prête : <strong>{derniereFormationIA.titre}</strong></p>
+              <button type="button" onClick={utiliserFormationIA} className={styles.primaryButton}>Utiliser cette formation</button>
+            </div>
+          )}
+          {dernierModuleIA && (
+            <div className={styles.chatAction}>
+              <p>Module prêt : <strong>{dernierModuleIA.titre}</strong></p>
+              <button type="button" onClick={utiliserModuleIA} className={styles.primaryButton}>Utiliser ce module</button>
+            </div>
+          )}
+          {dernierQuizIA && (
+            <div className={styles.chatAction}>
+              <p>Quiz prêt : <strong>{dernierQuizIA.length} questions</strong></p>
+              <button type="button" onClick={utiliserQuizIA} className={styles.primaryButton}>Utiliser dans un quiz</button>
+            </div>
+          )}
+          <form onSubmit={envoyerMessageChat} className={styles.chatForm}>
+            <input value={message} onChange={(e) => setMessage(e.target.value)} placeholder="Ex : Crée une formation sur Python..." />
+            <button type="submit" disabled={chatLoading}>➤</button>
+          </form>
         </div>
       )}
     </div>

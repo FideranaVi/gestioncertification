@@ -189,3 +189,22 @@
 .lessonItem{flex-direction:column;align-items:flex-start}
 .footer{flex-direction:column}
 }
+/* ===== CHATBOT IA - AJOUT SEUL ===== */
+.chatFab{position:fixed;bottom:88px;right:18px;width:52px;height:52px;border-radius:50%;background:#4a6b8a;color:#fff;font-size:22px;border:none;cursor:pointer;box-shadow:0 4px 14px rgba(74,107,138,.45);z-index:10000;display:flex;align-items:center;justify-content:center}
+.chatFab:hover{background:#3d5a73}
+.chatBox{position:fixed;bottom:88px;right:18px;width:360px;max-width:calc(100vw - 24px);max-height:520px;background:#fff;border:1px solid #dddfe2;border-radius:16px;box-shadow:0 12px 32px rgba(0,0,0,.18);display:flex;flex-direction:column;overflow:hidden;z-index:10000}
+.chatHeader{display:flex;justify-content:space-between;align-items:center;padding:12px 14px;background:#4a6b8a;color:#fff}
+.chatHeader strong{font-size:14px}
+.chatHeader small{display:block;color:#d6e2ec;font-weight:400;font-size:11px;margin-top:1px}
+.chatClose{border:none;background:rgba(255,255,255,.18);color:#fff;width:28px;height:28px;border-radius:50%;cursor:pointer;font-size:13px}
+.chatMessages{padding:12px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;min-height:200px;max-height:300px}
+.msgIA{background:#f0f2f5;color:#1c1e21;padding:9px 11px;border-radius:12px;white-space:pre-wrap;word-break:break-word;font-size:14px;line-height:1.45;align-self:flex-start;max-width:92%}
+.msgMoi{background:#4a6b8a;color:#fff;padding:9px 11px;border-radius:12px;align-self:flex-end;max-width:85%;font-size:14px;line-height:1.45;word-break:break-word}
+.chatAction{margin:0 12px 10px;padding:10px;background:#e8edf1;border:1px solid #d5dce3;border-radius:10px;font-size:13px}
+.chatAction p{margin:0 0 8px}
+.chatForm{display:flex;gap:8px;padding:10px;border-top:1px solid #e4e6eb}
+.chatForm input{flex:1;min-width:0;border:1px solid #ccd0d5;border-radius:20px;padding:9px 12px;outline:none;font-size:14px}
+.chatForm input:focus{border-color:#4a6b8a}
+.chatForm button{width:38px;height:38px;border-radius:50%;border:none;background:#4a6b8a;color:#fff;cursor:pointer;font-size:15px;flex-shrink:0}
+.chatForm button:disabled{opacity:.6;cursor:not-allowed}
+@media (max-width:560px){.chatBox{right:12px;left:12px;width:auto}}
