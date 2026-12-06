@@ -1,12 +1,12 @@
-// Learning Pro AI v6.2 - GROQ - VRAIE IA Spécialiste Formateur - VRAIS LIENS
+// Learning Pro AI v6.3 FINAL - GROQ - VRAIE IA Spécialiste Formateur
 // 1er choix : GROQ avec openai/gpt-oss-120b (gratuit, rapide, stable)
 // 2ème choix : Pollinations (sans clé)
 // 3ème choix : Gemini (si GEMINI_API_KEY)
 // Dans ce projet :
 // - Formation = titre + description + modules
-// - Module = titre + description + contenus PDF / VIDEO / LINK
+// - Module = titre + description + contenus PDF / VIDEO / LINK avec lienSuggere = VRAIE URL
 // - Quiz = questions choix_multiple / vrai_faux
-// NOUVEAU v6.2 : chaque contenu a un lienSuggere = VRAIE URL à vérifier, pas un titre inventé
+// FIX v6.3 : description max 250 caractères (MySQL = 255 max), titre max 100
 
 const GROQ_KEY = process.env.GROQ_API_KEY;
 const GEMINI_KEY = process.env.GEMINI_API_KEY;
@@ -15,19 +15,16 @@ const GEMINI_KEY = process.env.GEMINI_API_KEY;
 function genererLienReel(type, sujet, titre) {
   const s = `${sujet} ${titre}`.toLowerCase();
   const query = encodeURIComponent(`${sujet} ${titre}`.slice(0, 80));
-  // VIDEO : toujours une vraie recherche YouTube qui existe
   if (type === "video") return `https://www.youtube.com/results?search_query=${query}`;
-  // LINK / PDF : sites officiels connus selon le sujet
   if (s.includes("python")) return "https://docs.python.org/3/";
   if (s.includes("javascript") || s.includes("js") || s.includes("react") || s.includes("html") || s.includes("css") || s.includes("web")) return "https://developer.mozilla.org/fr/docs/Web";
   if (s.includes("java") && !s.includes("javascript")) return "https://docs.oracle.com/javase/tutorial/";
   if (s.includes("sql") || s.includes("mysql") || s.includes("base de donn")) return "https://www.w3schools.com/sql/";
   if (s.includes("php")) return "https://www.php.net/manual/fr/";
-  if (s.includes("node") || s.includes("express")) return "https://nodejs.org/fr/docs";
+  if (s.includes("node") || s.includes("【entity-express¦canonical_name=Express】")) return "https://nodejs.org/fr/docs";
   if (s.includes("excel") || s.includes("bureautique")) return "https://support.microsoft.com/fr-fr/excel";
   if (s.includes("anglais")) return "https://www.bbc.co.uk/learningenglish/";
   if (s.includes("comptab") || s.includes("gestion")) return "https://www.economie.gouv.fr/entreprises";
-  // Par défaut : vrai site qui existe toujours
   if (type === "pdf") return "https://www.w3schools.com/";
   return "https://developer.mozilla.org/fr/docs/Web";
 }
@@ -37,18 +34,26 @@ function completerContenus(contenus, sujet) {
   return contenus.map((c) => {
     const type = (c.type || "link").toLowerCase();
     const typeNormalise = type === "lien" ? "link" : type === "vidéo" ? "video" : type;
-    // Si l'IA n'a pas donné de lien, ou a donné un faux lien, on met un vrai lien
     let lien = c.lienSuggere || c.lien || c.url || "";
     if (!lien || !lien.startsWith("http") || lien.includes("exemple") || lien.includes("...") || lien === "https://...") {
       lien = genererLienReel(typeNormalise, sujet, c.titre || sujet);
     }
     return {
       type: typeNormalise,
-      titre: c.titre || `Contenu ${typeNormalise}`,
-      description: c.description || `Ressource sur ${sujet}`,
+      titre: String(c.titre || `Contenu ${typeNormalise}`).slice(0, 100),
+      description: String(c.description || `Ressource sur ${sujet}`).slice(0, 250),
       lienSuggere: lien,
     };
   });
+}
+
+// Coupe proprement à 250 sans couper un mot au milieu si possible
+function couper250(texte) {
+  const t = String(texte || "").trim();
+  if (t.length <= 250) return t;
+  const coupe = t.slice(0, 247);
+  const dernierEspace = coupe.lastIndexOf(" ");
+  return (dernierEspace > 150 ? coupe.slice(0, dernierEspace) : coupe) + "...";
 }
 
 // ========== APPEL IA - GROQ EN PREMIER ==========
@@ -252,7 +257,7 @@ function normaliserQuestions(brut) {
   }).filter((q) => q.enonce && q.reponses.length >= 2);
 }
 
-// ========== SPÉCIALISTE 1 : FORMATION - VRAIS LIENS ==========
+// ========== SPÉCIALISTE 1 : FORMATION - VRAIS LIENS + 250 CARACTÈRES ==========
 async function specialisteFormation(message, sujet, nbModules) {
   const prompt = `Tu es Learning Pro AI, spécialiste en création de formations professionnelles.
 Le formateur demande : "${message}".
@@ -262,20 +267,21 @@ Crée UNE formation complète en FRANÇAIS, originale, pédagogique.
 Réponds UNIQUEMENT avec un objet JSON, sans texte avant ou après, sans markdown, sans \`\`\`.
 Format exact :
 {
-  "titre": "Titre accrocheur et clair",
-  "description": "Description en 2-3 phrases : ce que l'apprenant va apprendre, pour qui, et ce qu'il saura faire à la fin",
+  "titre": "Titre accrocheur et clair, max 80 caractères",
+  "description": "Description COURTE, max 200 caractères, 1-2 phrases max : ce que l'apprenant va apprendre",
   "objectifs": ["Objectif concret 1", "Objectif concret 2", "Objectif concret 3", "Objectif concret 4"],
   "modules": [
-    { "titre": "Module 1 : ...", "description": "Ce qu'on apprend dans ce module, en 1 phrase claire", "contenus": [
-      { "type": "pdf", "titre": "...", "description": "...", "lienSuggere": "https://..." },
-      { "type": "video", "titre": "...", "description": "...", "lienSuggere": "https://..." },
-      { "type": "link", "titre": "...", "description": "...", "lienSuggere": "https://..." }
+    { "titre": "Module 1 : ...", "description": "Description COURTE max 200 caractères, 1 phrase", "contenus": [
+      { "type": "pdf", "titre": "...", "description": "Max 200 caractères", "lienSuggere": "https://..." },
+      { "type": "video", "titre": "...", "description": "Max 200 caractères", "lienSuggere": "https://..." },
+      { "type": "link", "titre": "...", "description": "Max 200 caractères", "lienSuggere": "https://..." }
     ] }
   ],
   "duree": "Ex : 4 semaines",
   "niveau": "Débutant"
 }
 Règles : ${nbModules} modules exactement, numérotés Module 1 à Module ${nbModules}, progression logique. Chaque module a 3 contenus : 1 PDF + 1 VIDEO + 1 LINK.
+RÈGLE LONGUEUR - OBLIGATOIRE : titre max 80 caractères, description max 200 caractères. Si tu dépasses, la base de données refuse.
 RÈGLE LIENS RÉELS - TRÈS IMPORTANT :
 Chaque contenu DOIT avoir un "lienSuggere" avec une VRAIE URL qui existe vraiment.
 - Pour LINK : utilise uniquement des sites officiels connus : docs.python.org, developer.mozilla.org, w3schools.com, openclassrooms.com, docs.oracle.com, nodejs.org, php.net, etc. N'invente JAMAIS un domaine.
@@ -285,26 +291,33 @@ Si tu n'es pas sûr d'une URL exacte, donne la page d'accueil du site officiel (
 Ne mets JAMAIS "https://..." ou "Ex : https://..." comme lien.`;
   const texte = await appelerIA(prompt);
   const formation = extraireJSON(texte);
-  if (!formation.titre) formation.titre = `Formation ${sujet}`;
-  if (!formation.description) formation.description = `Apprendre ${sujet} pas à pas.`;
+  // ✅ FIX FINAL : on coupe tout à la bonne taille pour MySQL (255 max)
+  formation.titre = String(formation.titre || `Formation ${sujet}`).slice(0, 100);
+  formation.description = couper250(formation.description || `Apprendre ${sujet} pas à pas.`);
   if (!Array.isArray(formation.modules)) formation.modules = [];
   if (!Array.isArray(formation.objectifs)) formation.objectifs = [`Comprendre ${sujet}`, `Pratiquer ${sujet}`];
+  formation.objectifs = formation.objectifs.map((o) => String(o).slice(0, 250));
   formation.modules = formation.modules.map((m) => {
+    const moduleNettoye = {
+      titre: String(m.titre || "").slice(0, 100),
+      description: couper250(m.description || ""),
+      contenus: [],
+    };
     if (!Array.isArray(m.contenus) || m.contenus.length < 3) {
-      m.contenus = [
-        { type: "pdf", titre: `Cours PDF - ${m.titre || sujet}`, description: `Cours complet à télécharger sur ${m.titre || sujet}`, lienSuggere: genererLienReel("pdf", sujet, m.titre || sujet) },
-        { type: "video", titre: `Vidéo - ${m.titre || sujet}`, description: `Démonstration en vidéo sur ${m.titre || sujet}`, lienSuggere: genererLienReel("video", sujet, m.titre || sujet) },
-        { type: "link", titre: `Lien utile - ${m.titre || sujet}`, description: `Documentation / ressource externe sur ${m.titre || sujet}`, lienSuggere: genererLienReel("link", sujet, m.titre || sujet) },
+      moduleNettoye.contenus = [
+        { type: "pdf", titre: `Cours PDF - ${moduleNettoye.titre}`.slice(0, 100), description: couper250(`Cours complet à télécharger sur ${moduleNettoye.titre}`), lienSuggere: genererLienReel("pdf", sujet, moduleNettoye.titre) },
+        { type: "video", titre: `Vidéo - ${moduleNettoye.titre}`.slice(0, 100), description: couper250(`Démonstration en vidéo sur ${moduleNettoye.titre}`), lienSuggere: genererLienReel("video", sujet, moduleNettoye.titre) },
+        { type: "link", titre: `Lien utile - ${moduleNettoye.titre}`.slice(0, 100), description: couper250(`Documentation sur ${moduleNettoye.titre}`), lienSuggere: genererLienReel("link", sujet, moduleNettoye.titre) },
       ];
     } else {
-      m.contenus = completerContenus(m.contenus, sujet);
+      moduleNettoye.contenus = completerContenus(m.contenus, sujet);
     }
-    return m;
+    return moduleNettoye;
   });
   return formation;
 }
 
-// ========== SPÉCIALISTE 2 : MODULE - PDF / VIDEO / LINK - VRAIS LIENS ==========
+// ========== SPÉCIALISTE 2 : MODULE - PDF / VIDEO / LINK - VRAIS LIENS + 250 ==========
 async function specialisteModule(message, sujet) {
   const prompt = `Tu es Learning Pro AI, spécialiste en création de modules pour Learning Pro.
 Le formateur demande : "${message}".
@@ -315,18 +328,19 @@ Crée UN module complet en FRANÇAIS.
 Réponds UNIQUEMENT avec un objet JSON, sans texte avant ou après, sans markdown, sans \`\`\`.
 Format exact :
 {
-  "titre": "Titre clair du module",
-  "description": "Description du module en 2 phrases : ce qu'on apprend et pourquoi c'est important",
+  "titre": "Titre clair du module, max 80 caractères",
+  "description": "Description COURTE max 200 caractères, 1-2 phrases",
   "ordre": 1,
   "duree": "Ex : 2 heures",
   "objectifs": ["Objectif 1", "Objectif 2"],
   "contenus": [
-    { "type": "pdf", "titre": "Titre du PDF à uploader", "description": "Ce que ce PDF doit contenir en 1 phrase", "lienSuggere": "https://..." },
-    { "type": "video", "titre": "Titre de la vidéo à ajouter", "description": "Ce que la vidéo doit montrer en 1 phrase", "lienSuggere": "https://..." },
-    { "type": "link", "titre": "Titre du lien utile", "description": "Ce que l'apprenant va trouver sur ce lien", "lienSuggere": "https://..." }
+    { "type": "pdf", "titre": "Titre du PDF", "description": "Max 200 caractères", "lienSuggere": "https://..." },
+    { "type": "video", "titre": "Titre de la vidéo", "description": "Max 200 caractères", "lienSuggere": "https://..." },
+    { "type": "link", "titre": "Titre du lien utile", "description": "Max 200 caractères", "lienSuggere": "https://..." }
   ]
 }
 Règles : contenus = exactement 1 PDF + 1 VIDEO + 1 LINK, titres concrets et différents.
+RÈGLE LONGUEUR - OBLIGATOIRE : titre max 80 caractères, description max 200 caractères.
 RÈGLE LIENS RÉELS - TRÈS IMPORTANT :
 Chaque contenu DOIT avoir un "lienSuggere" avec une VRAIE URL qui existe.
 - LINK : uniquement sites officiels connus : docs.python.org, developer.mozilla.org, w3schools.com, openclassrooms.com, etc. N'invente JAMAIS un domaine.
@@ -335,13 +349,13 @@ Chaque contenu DOIT avoir un "lienSuggere" avec une VRAIE URL qui existe.
 Si tu n'es pas sûr, donne la page d'accueil du site officiel, pas une URL inventée. Ne mets JAMAIS "https://..." ou "Ex : https://...".`;
   const texte = await appelerIA(prompt);
   const module = extraireJSON(texte);
-  if (!module.titre) module.titre = `Module ${sujet}`;
-  if (!module.description) module.description = `Apprendre ${sujet}.`;
+  module.titre = String(module.titre || `Module ${sujet}`).slice(0, 100);
+  module.description = couper250(module.description || `Apprendre ${sujet}.`);
   if (!Array.isArray(module.contenus)) module.contenus = [];
   const types = module.contenus.map((c) => (c.type || "").toLowerCase());
-  if (!types.includes("pdf")) module.contenus.push({ type: "pdf", titre: `Cours PDF - ${sujet}`, description: `Cours complet à télécharger sur ${sujet}`, lienSuggere: genererLienReel("pdf", sujet, sujet) });
-  if (!types.includes("video") && !types.includes("vidéo")) module.contenus.push({ type: "video", titre: `Vidéo - ${sujet}`, description: `Démonstration en vidéo sur ${sujet}`, lienSuggere: genererLienReel("video", sujet, sujet) });
-  if (!types.includes("link") && !types.includes("lien")) module.contenus.push({ type: "link", titre: `Lien utile - ${sujet}`, description: `Ressource externe sur ${sujet}`, lienSuggere: genererLienReel("link", sujet, sujet) });
+  if (!types.includes("pdf")) module.contenus.push({ type: "pdf", titre: `Cours PDF - ${sujet}`.slice(0, 100), description: couper250(`Cours complet à télécharger sur ${sujet}`), lienSuggere: genererLienReel("pdf", sujet, sujet) });
+  if (!types.includes("video") && !types.includes("vidéo")) module.contenus.push({ type: "video", titre: `Vidéo - ${sujet}`.slice(0, 100), description: couper250(`Démonstration en vidéo sur ${sujet}`), lienSuggere: genererLienReel("video", sujet, sujet) });
+  if (!types.includes("link") && !types.includes("lien")) module.contenus.push({ type: "link", titre: `Lien utile - ${sujet}`.slice(0, 100), description: couper250(`Ressource externe sur ${sujet}`), lienSuggere: genererLienReel("link", sujet, sujet) });
   module.contenus = completerContenus(module.contenus, sujet);
   return module;
 }
@@ -377,7 +391,7 @@ exports.generateQuiz = async (req, res) => {
     const { topic, count = 5, difficulty = "moyen" } = req.body || {};
     if (!topic) return res.status(400).json({ message: "Topic requis" });
     const questions = await specialisteQuiz(topic, count, difficulty);
-    return res.json({ questions, source: "Learning Pro AI v6.2 - Groq gpt-oss-120b - Vrais liens" });
+    return res.json({ questions, source: "Learning Pro AI v6.3 FINAL - Groq gpt-oss-120b" });
   } catch (e) {
     console.error("❌ generateQuiz:", e.message);
     return res.status(500).json({ message: "Erreur chat IA : " + e.message });
@@ -388,7 +402,7 @@ exports.generateFormation = async (req, res) => {
     const { topic, message = "", nbModules = 3 } = req.body || {};
     const sujet = topic || extraireSujet(message) || "sujet général";
     const formation = await specialisteFormation(message || `Crée une formation sur ${sujet}`, sujet, nbModules);
-    return res.json({ formation, action: "creer_formation", source: "Learning Pro AI v6.2 - Groq gpt-oss-120b - Vrais liens" });
+    return res.json({ formation, action: "creer_formation", source: "Learning Pro AI v6.3 FINAL - Groq gpt-oss-120b" });
   } catch (e) {
     console.error("❌ generateFormation:", e.message);
     return res.status(500).json({ message: "Erreur IA Formation : " + e.message });
@@ -399,7 +413,7 @@ exports.generateModule = async (req, res) => {
     const { topic, message = "", formation = "" } = req.body || {};
     const sujet = topic || extraireSujet(message) || "module général";
     const module = await specialisteModule(message || `Crée un module sur ${sujet}`, sujet);
-    return res.json({ module, action: "creer_module", source: "Learning Pro AI v6.2 - Groq gpt-oss-120b - Vrais liens" });
+    return res.json({ module, action: "creer_module", source: "Learning Pro AI v6.3 FINAL - Groq gpt-oss-120b" });
   } catch (e) {
     console.error("❌ generateModule:", e.message);
     return res.status(500).json({ message: "Erreur IA Module : " + e.message });
@@ -412,7 +426,7 @@ exports.chatIA = async (req, res) => {
     const { message, topic = "", contexte = "" } = req.body || {};
     if (!message) return res.status(400).json({ message: "Message requis" });
     const intention = detecterIntention(message);
-    console.log("🧠 [AI v6.2 Groq] Intention:", intention, "| Message:", message);
+    console.log("🧠 [AI v6.3 FINAL Groq] Intention:", intention, "| Message:", message);
     if (intention === "generer_quiz") {
       const count = extraireNombreQuestions(message, 5);
       const sujet = extraireSujet(message) || topic || contexte || "sujet général";
@@ -420,7 +434,7 @@ exports.chatIA = async (req, res) => {
       const questions = await specialisteQuiz(sujet, count, difficulty);
       return res.json({
         reponse: `J'ai créé ${questions.length} questions sur "${sujet}" (${difficulty}). Vérifie-les et clique sur "Utiliser dans un quiz" pour les ajouter. Tu restes le validateur final.`,
-        action: "generer_quiz", topic: sujet, questions, source: "Learning Pro AI v6.2 - Groq gpt-oss-120b",
+        action: "generer_quiz", topic: sujet, questions, source: "Learning Pro AI v6.3 FINAL - Groq gpt-oss-120b",
       });
     }
     if (intention === "creer_formation") {
@@ -437,7 +451,7 @@ exports.chatIA = async (req, res) => {
       }).join("\n") || "";
       return res.json({
         reponse: `Voici ta formation sur "${formation.titre}" :\n\n${formation.description}\n\nObjectifs :\n${formation.objectifs?.map((o) => `• ${o}`).join("\n") || ""}\n\nModules proposés (${formation.modules?.length || 0}) :\n${modulesTexte}\n\nNiveau : ${formation.niveau || ""} | Durée : ${formation.duree || ""}\n\nClique sur "Utiliser cette formation" pour la créer. Vérifie chaque lien avant de le donner aux apprenants.`,
-        action: "creer_formation", topic: sujet, formation, source: "Learning Pro AI v6.2 - Groq gpt-oss-120b",
+        action: "creer_formation", topic: sujet, formation, source: "Learning Pro AI v6.3 FINAL - Groq gpt-oss-120b",
       });
     }
     if (intention === "creer_module") {
@@ -450,26 +464,26 @@ exports.chatIA = async (req, res) => {
       }).join("\n") || "";
       return res.json({
         reponse: `Voici ton module "${module.titre}" :\n\n${module.description}\n\nContenus à ajouter (comme dans ton projet) :\n${contenusTexte}\n\nDurée : ${module.duree || ""}\n\n✅ Chaque contenu a maintenant un VRAI lien à vérifier. Clique dessus, vérifie que ça marche, puis colle-le dans ton module.\n\nClique sur "Utiliser ce module" pour l'ajouter à ta formation.`,
-        action: "creer_module", topic: sujet, module, source: "Learning Pro AI v6.2 - Groq gpt-oss-120b",
+        action: "creer_module", topic: sujet, module, source: "Learning Pro AI v6.3 FINAL - Groq gpt-oss-120b",
       });
     }
     if (intention === "ameliorer") {
       const texteAAmeliorer = extraireTexteAAmeliorer(message);
-      const texte = await appelerIA(`Tu es un expert en pédagogie. Améliore ce texte de formateur en français, plus clair, plus professionnel, plus attractif pour les apprenants, 2-3 phrases, sans changer le sens. Texte à améliorer : "${texteAAmeliorer}". Réponds uniquement avec le texte amélioré, sans introduction.`);
-      return res.json({ reponse: `Voici une version améliorée :\n\n${texte}`, action: "ameliorer", suggestion: texte, source: "Learning Pro AI v6.2 - Groq gpt-oss-120b" });
+      const texte = await appelerIA(`Tu es un expert en pédagogie. Améliore ce texte de formateur en français, plus clair, plus professionnel, plus attractif pour les apprenants, max 200 caractères, 1-2 phrases, sans changer le sens. Texte à améliorer : "${texteAAmeliorer}". Réponds uniquement avec le texte amélioré, sans introduction.`);
+      return res.json({ reponse: `Voici une version améliorée :\n\n${couper250(texte)}`, action: "ameliorer", suggestion: couper250(texte), source: "Learning Pro AI v6.3 FINAL - Groq gpt-oss-120b" });
     }
     if (intention === "idee") {
       const sujet = extraireSujet(message) || topic || "sujet général";
-      const texte = await appelerIA(`Tu es Learning Pro AI, expert en formation. Le formateur demande : "${message}". Sujet : "${sujet}". Propose 3 idées de formation CONCRÈTES et ORIGINALES en français. Pour chaque idée : titre accrocheur, description en 1 phrase, public cible, et 3 modules avec pour chacun 1 PDF + 1 VIDEO + 1 LINK + un lienSuggere avec une VRAIE URL qui existe (site officiel connu). Réponds en français avec des puces, clair et motivant.`);
-      return res.json({ reponse: texte, action: "idee", source: "Learning Pro AI v6.2 - Groq gpt-oss-120b" });
+      const texte = await appelerIA(`Tu es Learning Pro AI, expert en formation. Le formateur demande : "${message}". Sujet : "${sujet}". Propose 3 idées de formation CONCRÈTES et ORIGINALES en français. Pour chaque idée : titre accrocheur, description en 1 phrase max 200 caractères, public cible, et 3 modules avec pour chacun 1 PDF + 1 VIDEO + 1 LINK + un lienSuggere avec une VRAIE URL qui existe (site officiel connu). Réponds en français avec des puces, clair et motivant.`);
+      return res.json({ reponse: texte, action: "idee", source: "Learning Pro AI v6.3 FINAL - Groq gpt-oss-120b" });
     }
     if (intention === "expliquer") {
       const sujet = extraireSujet(message) || message;
       const texte = await appelerIA(`Tu es Learning Pro AI, professeur pédagogue. Explique "${sujet}" en français, simplement, comme à un débutant mais sans être enfantin. Structure : 1) C'est quoi en 2 phrases, 2) Un exemple concret, 3) Pourquoi c'est utile. Termine par : "Tu veux que je te prépare une formation, un module ou un quiz sur ${sujet} ?". Réponds en français, court et clair.`);
-      return res.json({ reponse: texte, action: "expliquer", source: "Learning Pro AI v6.2 - Groq gpt-oss-120b" });
+      return res.json({ reponse: texte, action: "expliquer", source: "Learning Pro AI v6.3 FINAL - Groq gpt-oss-120b" });
     }
     const texte = await appelerIA(`Tu es Learning Pro AI, assistant expert d'un formateur sur Learning Pro. Tu sais créer des formations complètes avec modules (chaque module = 1 PDF + 1 VIDEO + 1 LINK avec un vrai lien à vérifier), des modules, et des quiz. Tu sais aussi expliquer un concept, donner des idées, et améliorer une description. Réponds en français, court, utile, pédagogique, comme un vrai assistant. Si le formateur ne sait pas quoi demander, propose-lui : "Crée une formation sur...", "Crée un module sur...", "Crée un quiz de 5 questions sur...". Message du formateur : "${message}". Sujet actuel : "${topic}".`);
-    return res.json({ reponse: texte, action: "discuter", source: "Learning Pro AI v6.2 - Groq gpt-oss-120b" });
+    return res.json({ reponse: texte, action: "discuter", source: "Learning Pro AI v6.3 FINAL - Groq gpt-oss-120b" });
   } catch (e) {
     console.error("❌ chatIA:", e.message);
     return res.status(500).json({ message: "Erreur chat IA : " + e.message });
@@ -480,13 +494,13 @@ exports.ameliorerQuestion = async (req, res) => {
   try {
     const { enonce } = req.body || {};
     if (!enonce) return res.status(400).json({ message: "Énoncé requis" });
-    const texte = await appelerIA(`Améliore cette description en français, 2 phrases claires et professionnelles, sans changer le sens : "${enonce}". Réponds uniquement avec la description.`);
-    return res.json({ suggestion: texte.trim().slice(0, 500), conseil: "Améliorée par Learning Pro AI." });
+    const texte = await appelerIA(`Améliore cette description en français, max 200 caractères, 1-2 phrases claires et professionnelles, sans changer le sens : "${enonce}". Réponds uniquement avec la description.`);
+    return res.json({ suggestion: couper250(texte.trim()), conseil: "Améliorée par Learning Pro AI." });
   } catch (e) {
     return res.status(500).json({ message: "Erreur IA : " + e.message });
   }
 };
 
 exports.debugIA = async (req, res) => {
-  return res.json({ version: "v6.2 - Groq openai/gpt-oss-120b + VRAIS LIENS + Spécialiste Formation / Module PDF-VIDEO-LINK / Quiz", ia: "Groq gpt-oss-120b (principal) + Pollinations + Gemini fallback", groqKeyPresente: !!process.env.GROQ_API_KEY, geminiKeyPresente: !!process.env.GEMINI_API_KEY });
+  return res.json({ version: "v6.3 FINAL - Groq openai/gpt-oss-120b + VRAIS LIENS + 250 caracteres + Spécialiste Formation / Module PDF-VIDEO-LINK / Quiz", ia: "Groq gpt-oss-120b (principal) + Pollinations + Gemini fallback", groqKeyPresente: !!process.env.GROQ_API_KEY, geminiKeyPresente: !!process.env.GEMINI_API_KEY });
 };
