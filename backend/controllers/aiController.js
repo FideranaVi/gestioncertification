@@ -1,39 +1,55 @@
-// Learning Pro AI v5.1 - VRAIE IA Spécialiste Formateur - CONFORME AU PROJET
+// Learning Pro AI v6 - GROQ - VRAIE IA Spécialiste Formateur
+// 1er choix : GROQ (gratuit, rapide, stable) - VRAIE IA LLM
+// 2ème choix : Pollinations (sans clé)
+// 3ème choix : Gemini (si GEMINI_API_KEY)
 // Dans ce projet :
 // - Formation = titre + description + modules
-// - Module = titre + description + contenus PDF / VIDEO / LINK (pas de leçons en texte)
-// - Quiz = questions choix_multiple / vrai_faux avec réponses + explication
-// 1er choix : Pollinations (gratuit, sans clé) - VRAIE IA LLM
-// 2ème choix : Gemini (si GEMINI_API_KEY valide)
+// - Module = titre + description + contenus PDF / VIDEO / LINK
+// - Quiz = questions choix_multiple / vrai_faux
 
+const GROQ_KEY = process.env.GROQ_API_KEY;
 const GEMINI_KEY = process.env.GEMINI_API_KEY;
 
-// ========== APPEL IA ==========
-async function appelerPollinations(prompt) {
-  const res = await fetch("https://text.pollinations.ai/openai", {
+// ========== APPEL IA - GROQ EN PREMIER ==========
+async function appelerGroq(prompt) {
+  if (!GROQ_KEY) throw new Error("Pas de clé GROQ");
+  const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${GROQ_KEY}`,
+    },
     body: JSON.stringify({
-      model: "openai",
+      model: "llama-3.3-70b-versatile",
       messages: [{ role: "user", content: prompt }],
+      temperature: 0.7,
       max_tokens: 4000,
     }),
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    console.log("❌ [AI] Pollinations status", res.status, JSON.stringify(data).slice(0, 500));
-    throw new Error(`Pollinations status ${res.status}`);
+    console.log("❌ [AI] Groq status", res.status, JSON.stringify(data).slice(0, 500));
+    throw new Error(`Groq status ${res.status} : ${data?.error?.message || ""}`);
   }
   const texte = data?.choices?.[0]?.message?.content || "";
-  if (!texte || texte.length < 10) throw new Error("Pollinations vide");
+  if (!texte || texte.length < 10) throw new Error("Groq vide");
   return texte;
 }
 
-async function appelerPollinationsGET(prompt) {
-  const res = await fetch(`https://text.pollinations.ai/${encodeURIComponent(prompt)}`, { method: "GET" });
-  if (!res.ok) throw new Error(`Pollinations GET ${res.status}`);
-  const texte = await res.text();
-  if (!texte || texte.length < 10) throw new Error("Pollinations GET vide");
+async function appelerPollinations(prompt) {
+  const res = await fetch("https://text.pollinations.ai/openai", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      model: "llama",
+      messages: [{ role: "user", content: prompt }],
+      max_tokens: 4000,
+    }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(`Pollinations status ${res.status}`);
+  const texte = data?.choices?.[0]?.message?.content || "";
+  if (!texte || texte.length < 10) throw new Error("Pollinations vide");
   return texte;
 }
 
@@ -56,18 +72,26 @@ async function appelerGemini(prompt) {
 }
 
 async function appelerIA(prompt) {
+  const erreurs = [];
   try {
-    console.log("🤖 [AI] Pollinations POST...");
-    return await appelerPollinations(prompt);
-  } catch (e1) {
-    console.log("⚠️ [AI] POST échoué:", e1.message, "- Essai GET...");
-    try {
-      return await appelerPollinationsGET(prompt);
-    } catch (e2) {
-      console.log("⚠️ [AI] GET échoué:", e2.message, "- Essai Gemini...");
-      return await appelerGemini(prompt);
-    }
-  }
+    console.log("🤖 [AI] Groq...");
+    const t = await appelerGroq(prompt);
+    console.log("✅ [AI] Groq OK");
+    return t;
+  } catch (e) { console.log("⚠️ Groq échoué:", e.message); erreurs.push("Groq: " + e.message); }
+  try {
+    console.log("🤖 [AI] Pollinations...");
+    const t = await appelerPollinations(prompt);
+    console.log("✅ [AI] Pollinations OK");
+    return t;
+  } catch (e) { console.log("⚠️ Pollinations échoué:", e.message); erreurs.push("Pollinations: " + e.message); }
+  try {
+    console.log("🤖 [AI] Gemini...");
+    const t = await appelerGemini(prompt);
+    console.log("✅ [AI] Gemini OK");
+    return t;
+  } catch (e) { console.log("⚠️ Gemini échoué:", e.message); erreurs.push("Gemini: " + e.message); }
+  throw new Error("Toutes les IA ont échoué : " + erreurs.join(" | ") + " | Vérifie que GROQ_API_KEY est bien dans Render > backend > Environment et que le backend est Live.");
 }
 
 // ========== EXTRAIRE JSON ROBUSTE ==========
@@ -117,7 +141,6 @@ function detecterIntention(message) {
   if (m.includes("parle") || m.includes("explique") || m.includes("c'est quoi") || m.includes("cest quoi") || m.includes("apprends") || m.includes("apprend")) return "expliquer";
   return "discuter";
 }
-
 function extraireNombreModules(message, defaut = 3) {
   const match = message.match(/(\d+)\s*(module|chapitre)/i);
   if (match) return Math.min(Math.max(parseInt(match[1], 10), 1), 15);
@@ -194,10 +217,8 @@ async function specialisteFormation(message, sujet, nbModules) {
 Le formateur demande : "${message}".
 Sujet : "${sujet}".
 Nombre de modules EXACT à créer : ${nbModules}.
-
 Crée UNE formation complète en FRANÇAIS, originale, pédagogique.
 Réponds UNIQUEMENT avec un objet JSON, sans texte avant ou après, sans markdown, sans \`\`\`.
-
 Format exact :
 {
   "titre": "Titre accrocheur et clair",
@@ -216,7 +237,6 @@ Règles : ${nbModules} modules exactement, numérotés Module 1 à Module ${nbMo
   if (!formation.description) formation.description = `Apprendre ${sujet} pas à pas.`;
   if (!Array.isArray(formation.modules)) formation.modules = [];
   if (!Array.isArray(formation.objectifs)) formation.objectifs = [`Comprendre ${sujet}`, `Pratiquer ${sujet}`];
-  // Garantit que chaque module a ses 3 contenus PDF / VIDEO / LINK
   formation.modules = formation.modules.map((m) => {
     if (!Array.isArray(m.contenus) || m.contenus.length < 3) {
       m.contenus = [
@@ -230,21 +250,15 @@ Règles : ${nbModules} modules exactement, numérotés Module 1 à Module ${nbMo
   return formation;
 }
 
-// ========== SPÉCIALISTE 2 : MODULE - PDF / VIDEO / LINK - CONFORME AU PROJET ==========
+// ========== SPÉCIALISTE 2 : MODULE - PDF / VIDEO / LINK ==========
 async function specialisteModule(message, sujet) {
   const prompt = `Tu es Learning Pro AI, spécialiste en création de modules pour Learning Pro.
 Le formateur demande : "${message}".
 Sujet du module : "${sujet}".
-
 ATTENTION - Dans ce projet, un module ne contient PAS de leçons en texte.
-Un module contient 3 types de contenu :
-- PDF : un document à télécharger
-- VIDEO : une vidéo à regarder
-- LINK : un lien externe utile
-
+Un module contient 3 types de contenu : PDF (document à télécharger), VIDEO (vidéo à regarder), LINK (lien externe utile).
 Crée UN module complet en FRANÇAIS.
 Réponds UNIQUEMENT avec un objet JSON, sans texte avant ou après, sans markdown, sans \`\`\`.
-
 Format exact :
 {
   "titre": "Titre clair du module",
@@ -264,7 +278,6 @@ Règles : contenus = exactement 1 PDF + 1 VIDEO + 1 LINK, titres concrets et dif
   if (!module.titre) module.titre = `Module ${sujet}`;
   if (!module.description) module.description = `Apprendre ${sujet}.`;
   if (!Array.isArray(module.contenus)) module.contenus = [];
-  // Force les 3 types si l'IA en a oublié un
   const types = module.contenus.map((c) => (c.type || "").toLowerCase());
   if (!types.includes("pdf")) module.contenus.push({ type: "pdf", titre: `Cours PDF - ${sujet}`, description: `Cours complet à télécharger sur ${sujet}` });
   if (!types.includes("video") && !types.includes("vidéo")) module.contenus.push({ type: "video", titre: `Vidéo - ${sujet}`, description: `Démonstration en vidéo sur ${sujet}` });
@@ -285,7 +298,6 @@ Règles STRICTES :
 - Chaque question a une explication pédagogique courte.
 - Mélange les types.
 - Réponds UNIQUEMENT avec un tableau JSON, sans texte avant ou après, sans markdown, sans \`\`\`.
-
 Format exact :
 [
   { "typeQuestion": "choix_multiple", "enonce": "...", "points": 1, "explication": "...", "reponses": [{ "libelle": "...", "esCorrect": true }, { "libelle": "...", "esCorrect": false }, { "libelle": "...", "esCorrect": false }, { "libelle": "...", "esCorrect": false }] },
@@ -304,31 +316,29 @@ exports.generateQuiz = async (req, res) => {
     const { topic, count = 5, difficulty = "moyen" } = req.body || {};
     if (!topic) return res.status(400).json({ message: "Topic requis" });
     const questions = await specialisteQuiz(topic, count, difficulty);
-    return res.json({ questions, source: "Learning Pro AI v5.1 - Spécialiste Quiz" });
+    return res.json({ questions, source: "Learning Pro AI v6 - Groq" });
   } catch (e) {
     console.error("❌ generateQuiz:", e.message);
     return res.status(500).json({ message: "Erreur chat IA : " + e.message });
   }
 };
-
 exports.generateFormation = async (req, res) => {
   try {
     const { topic, message = "", nbModules = 3 } = req.body || {};
     const sujet = topic || extraireSujet(message) || "sujet général";
     const formation = await specialisteFormation(message || `Crée une formation sur ${sujet}`, sujet, nbModules);
-    return res.json({ formation, action: "creer_formation", source: "Learning Pro AI v5.1 - Spécialiste Formation" });
+    return res.json({ formation, action: "creer_formation", source: "Learning Pro AI v6 - Groq" });
   } catch (e) {
     console.error("❌ generateFormation:", e.message);
     return res.status(500).json({ message: "Erreur IA Formation : " + e.message });
   }
 };
-
 exports.generateModule = async (req, res) => {
   try {
     const { topic, message = "", formation = "" } = req.body || {};
     const sujet = topic || extraireSujet(message) || "module général";
     const module = await specialisteModule(message || `Crée un module sur ${sujet}`, sujet);
-    return res.json({ module, action: "creer_module", source: "Learning Pro AI v5.1 - Spécialiste Module PDF/VIDEO/LINK" });
+    return res.json({ module, action: "creer_module", source: "Learning Pro AI v6 - Groq" });
   } catch (e) {
     console.error("❌ generateModule:", e.message);
     return res.status(500).json({ message: "Erreur IA Module : " + e.message });
@@ -340,10 +350,8 @@ exports.chatIA = async (req, res) => {
   try {
     const { message, topic = "", contexte = "" } = req.body || {};
     if (!message) return res.status(400).json({ message: "Message requis" });
-
     const intention = detecterIntention(message);
-    console.log("🧠 [AI v5.1] Intention:", intention, "| Message:", message);
-
+    console.log("🧠 [AI v6 Groq] Intention:", intention, "| Message:", message);
     if (intention === "generer_quiz") {
       const count = extraireNombreQuestions(message, 5);
       const sujet = extraireSujet(message) || topic || contexte || "sujet général";
@@ -351,13 +359,9 @@ exports.chatIA = async (req, res) => {
       const questions = await specialisteQuiz(sujet, count, difficulty);
       return res.json({
         reponse: `J'ai créé ${questions.length} questions sur "${sujet}" (${difficulty}). Vérifie-les et clique sur "Utiliser dans un quiz" pour les ajouter. Tu restes le validateur final.`,
-        action: "generer_quiz",
-        topic: sujet,
-        questions,
-        source: "Learning Pro AI v5.1",
+        action: "generer_quiz", topic: sujet, questions, source: "Learning Pro AI v6 - Groq",
       });
     }
-
     if (intention === "creer_formation") {
       const nbModules = extraireNombreModules(message, 3);
       const sujet = extraireSujet(message) || topic || "sujet général";
@@ -371,13 +375,9 @@ exports.chatIA = async (req, res) => {
       }).join("\n") || "";
       return res.json({
         reponse: `Voici ta formation sur "${formation.titre}" :\n\n${formation.description}\n\nObjectifs :\n${formation.objectifs?.map((o) => `• ${o}`).join("\n") || ""}\n\nModules proposés (${formation.modules?.length || 0}) :\n${modulesTexte}\n\nNiveau : ${formation.niveau || ""} | Durée : ${formation.duree || ""}\n\nClique sur "Utiliser cette formation" pour la créer.`,
-        action: "creer_formation",
-        topic: sujet,
-        formation,
-        source: "Learning Pro AI v5.1",
+        action: "creer_formation", topic: sujet, formation, source: "Learning Pro AI v6 - Groq",
       });
     }
-
     if (intention === "creer_module") {
       const sujet = extraireSujet(message) || topic || "module général";
       const module = await specialisteModule(message, sujet);
@@ -387,33 +387,26 @@ exports.chatIA = async (req, res) => {
       }).join("\n") || "";
       return res.json({
         reponse: `Voici ton module "${module.titre}" :\n\n${module.description}\n\nContenus à ajouter (comme dans ton projet) :\n${contenusTexte}\n\nDurée : ${module.duree || ""}\n\n⚠️ L'IA ne peut pas uploader le PDF / la vidéo à ta place. Elle te dit quoi préparer, c'est toi qui upload le vrai fichier / colle le vrai lien après.\n\nClique sur "Utiliser ce module" pour l'ajouter à ta formation.`,
-        action: "creer_module",
-        topic: sujet,
-        module,
-        source: "Learning Pro AI v5.1",
+        action: "creer_module", topic: sujet, module, source: "Learning Pro AI v6 - Groq",
       });
     }
-
     if (intention === "ameliorer") {
       const texteAAmeliorer = extraireTexteAAmeliorer(message);
       const texte = await appelerIA(`Tu es un expert en pédagogie. Améliore ce texte de formateur en français, plus clair, plus professionnel, plus attractif pour les apprenants, 2-3 phrases, sans changer le sens. Texte à améliorer : "${texteAAmeliorer}". Réponds uniquement avec le texte amélioré, sans introduction.`);
-      return res.json({ reponse: `Voici une version améliorée :\n\n${texte}`, action: "ameliorer", suggestion: texte, source: "Learning Pro AI v5.1" });
+      return res.json({ reponse: `Voici une version améliorée :\n\n${texte}`, action: "ameliorer", suggestion: texte, source: "Learning Pro AI v6 - Groq" });
     }
-
     if (intention === "idee") {
       const sujet = extraireSujet(message) || topic || "sujet général";
       const texte = await appelerIA(`Tu es Learning Pro AI, expert en formation. Le formateur demande : "${message}". Sujet : "${sujet}". Propose 3 idées de formation CONCRÈTES et ORIGINALES en français. Pour chaque idée : titre accrocheur, description en 1 phrase, public cible, et 3 modules avec pour chacun 1 PDF + 1 VIDEO + 1 LINK. Réponds en français avec des puces, clair et motivant.`);
-      return res.json({ reponse: texte, action: "idee", source: "Learning Pro AI v5.1" });
+      return res.json({ reponse: texte, action: "idee", source: "Learning Pro AI v6 - Groq" });
     }
-
     if (intention === "expliquer") {
       const sujet = extraireSujet(message) || message;
       const texte = await appelerIA(`Tu es Learning Pro AI, professeur pédagogue. Explique "${sujet}" en français, simplement, comme à un débutant mais sans être enfantin. Structure : 1) C'est quoi en 2 phrases, 2) Un exemple concret, 3) Pourquoi c'est utile. Termine par : "Tu veux que je te prépare une formation, un module ou un quiz sur ${sujet} ?". Réponds en français, court et clair.`);
-      return res.json({ reponse: texte, action: "expliquer", source: "Learning Pro AI v5.1" });
+      return res.json({ reponse: texte, action: "expliquer", source: "Learning Pro AI v6 - Groq" });
     }
-
     const texte = await appelerIA(`Tu es Learning Pro AI, assistant expert d'un formateur sur Learning Pro. Tu sais créer des formations complètes avec modules (chaque module = 1 PDF + 1 VIDEO + 1 LINK), des modules, et des quiz. Tu sais aussi expliquer un concept, donner des idées, et améliorer une description. Réponds en français, court, utile, pédagogique, comme un vrai assistant. Si le formateur ne sait pas quoi demander, propose-lui : "Crée une formation sur...", "Crée un module sur...", "Crée un quiz de 5 questions sur...". Message du formateur : "${message}". Sujet actuel : "${topic}".`);
-    return res.json({ reponse: texte, action: "discuter", source: "Learning Pro AI v5.1" });
+    return res.json({ reponse: texte, action: "discuter", source: "Learning Pro AI v6 - Groq" });
   } catch (e) {
     console.error("❌ chatIA:", e.message);
     return res.status(500).json({ message: "Erreur chat IA : " + e.message });
@@ -432,5 +425,5 @@ exports.ameliorerQuestion = async (req, res) => {
 };
 
 exports.debugIA = async (req, res) => {
-  return res.json({ version: "v5.1 - Spécialiste Formation / Module PDF-VIDEO-LINK / Quiz / Expliquer / Améliorer", ia: "Pollinations (sans clé) + Gemini fallback", geminiKeyPresente: !!process.env.GEMINI_API_KEY });
+  return res.json({ version: "v6 - Groq + Spécialiste Formation / Module PDF-VIDEO-LINK / Quiz", ia: "Groq (principal) + Pollinations + Gemini fallback", groqKeyPresente: !!process.env.GROQ_API_KEY, geminiKeyPresente: !!process.env.GEMINI_API_KEY });
 };
