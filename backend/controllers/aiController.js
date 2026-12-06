@@ -1,5 +1,8 @@
-// Learning Pro AI v4 - VRAIE IA Spécialiste
-// Spécialiste : Créer Formation / Créer Module / Générer Quiz / Discuter
+// Learning Pro AI v5.1 - VRAIE IA Spécialiste Formateur - CONFORME AU PROJET
+// Dans ce projet :
+// - Formation = titre + description + modules
+// - Module = titre + description + contenus PDF / VIDEO / LINK (pas de leçons en texte)
+// - Quiz = questions choix_multiple / vrai_faux avec réponses + explication
 // 1er choix : Pollinations (gratuit, sans clé) - VRAIE IA LLM
 // 2ème choix : Gemini (si GEMINI_API_KEY valide)
 
@@ -7,7 +10,6 @@ const GEMINI_KEY = process.env.GEMINI_API_KEY;
 
 // ========== APPEL IA ==========
 async function appelerPollinations(prompt) {
-  // POST OpenAI-compatible - version qui marche en 2026
   const res = await fetch("https://text.pollinations.ai/openai", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -28,7 +30,6 @@ async function appelerPollinations(prompt) {
 }
 
 async function appelerPollinationsGET(prompt) {
-  // Fallback GET si POST échoue
   const res = await fetch(`https://text.pollinations.ai/${encodeURIComponent(prompt)}`, { method: "GET" });
   if (!res.ok) throw new Error(`Pollinations GET ${res.status}`);
   const texte = await res.text();
@@ -69,108 +70,221 @@ async function appelerIA(prompt) {
   }
 }
 
-// ========== UTILS ==========
+// ========== EXTRAIRE JSON ROBUSTE ==========
 function extraireJSON(texte) {
-  // Enlève les ```json ... ``` si l'IA en met
   let propre = texte.replace(/```json/gi, "").replace(/```/g, "").trim();
-  // Cherche un tableau [...]
-  const matchTableau = propre.match(/\[[\s\S]*\]/);
-  if (matchTableau) return JSON.parse(matchTableau[0]);
-  // Sinon cherche un objet {...}
-  const matchObjet = propre.match(/\{[\s\S]*\}/);
-  if (matchObjet) return JSON.parse(matchObjet[0]);
-  console.log("❌ JSON introuvable dans:", texte.slice(0, 800));
+  try { return JSON.parse(propre); } catch {}
+  for (let start = 0; start < propre.length; start++) {
+    const premier = propre[start];
+    if (premier !== "{" && premier !== "[") continue;
+    const ouvrant = premier;
+    const fermant = premier === "{" ? "}" : "]";
+    let profondeur = 0;
+    let dansChaine = false;
+    let echappe = false;
+    for (let i = start; i < propre.length; i++) {
+      const c = propre[i];
+      if (dansChaine) {
+        if (echappe) echappe = false;
+        else if (c === "\\") echappe = true;
+        else if (c === '"') dansChaine = false;
+        continue;
+      }
+      if (c === '"') { dansChaine = true; continue; }
+      if (c === ouvrant) profondeur++;
+      if (c === fermant) {
+        profondeur--;
+        if (profondeur === 0) {
+          const candidat = propre.slice(start, i + 1);
+          try { return JSON.parse(candidat); } catch {}
+          break;
+        }
+      }
+    }
+  }
+  console.log("❌ JSON introuvable dans:", texte.slice(0, 1000));
   throw new Error("L'IA n'a pas renvoyé de JSON valide. Réessaie.");
 }
 
+// ========== COMPRENDRE LE FORMATEUR ==========
 function detecterIntention(message) {
   const m = message.toLowerCase();
-  // Ordre important : module avant formation, quiz avant tout
-  if (m.includes("quiz") || m.includes("question") || m.includes("qcm") || m.includes("évaluation") || m.includes("evaluation")) return "generer_quiz";
-  if (m.includes("module") || m.includes("leçon") || m.includes("lecon") || m.includes("chapitre")) return "creer_module";
-  if (m.includes("formation") || m.includes("cours")) return "creer_formation";
-  if (m.includes("amélior") || m.includes("amelior") || m.includes("corrige") || m.includes("reformule")) return "ameliorer";
-  if (m.includes("idée") || m.includes("idee") || m.includes("suggère") || m.includes("suggere") || m.includes("propose")) return "idee";
+  if (m.includes("quiz") || m.includes("question") || m.includes("qcm") || m.includes("évaluation") || m.includes("evaluation") || m.includes("examen")) return "generer_quiz";
+  if (m.includes("module") || m.includes("leçon") || m.includes("lecon") || m.includes("chapitre") || m.includes("pdf") || m.includes("vidéo") || m.includes("video") || m.includes("link") || m.includes("lien")) return "creer_module";
+  if (m.includes("formation") || m.includes("cours") || m.includes("programme") || m.includes("prépare") || m.includes("prepare") || m.includes("crée une") || m.includes("cree une")) return "creer_formation";
+  if (m.includes("amélior") || m.includes("amelior") || m.includes("corrige") || m.includes("reformule") || m.includes("ameliore")) return "ameliorer";
+  if (m.includes("idée") || m.includes("idee") || m.includes("suggère") || m.includes("suggere") || m.includes("propose") || m.includes("inspiration")) return "idee";
+  if (m.includes("parle") || m.includes("explique") || m.includes("c'est quoi") || m.includes("cest quoi") || m.includes("apprends") || m.includes("apprend")) return "expliquer";
   return "discuter";
 }
 
-function extraireNombre(message, defaut = 5) {
-  const match = message.match(/(\d+)\s*(question|qcm|module|leçon|lecon)/i) || message.match(/(\d+)/);
+function extraireNombreModules(message, defaut = 3) {
+  const match = message.match(/(\d+)\s*(module|chapitre)/i);
+  if (match) return Math.min(Math.max(parseInt(match[1], 10), 1), 15);
+  return defaut;
+}
+function extraireNombreQuestions(message, defaut = 5) {
+  const match = message.match(/(\d+)\s*(question|qcm)/i) || message.match(/quiz de (\d+)/i);
   if (match) return Math.min(Math.max(parseInt(match[1], 10), 1), 10);
   return defaut;
 }
-
 function extraireSujet(message) {
-  const match = message.match(/sur\s+(.+)/i) || message.match(/de\s+(.+)/i) || message.match(/pour\s+(.+)/i) || message.match(/en\s+(.+)/i);
-  if (match) return match[1].replace(/['".?]/g, "").replace(/ma formation.*/i, "").trim().slice(0, 120);
-  return "";
+  let s = message
+    .replace(/prepare (une |un )?/i, "")
+    .replace(/crée (une |un )?/i, "")
+    .replace(/cree (une |un )?/i, "")
+    .replace(/donne[- ]moi (une )?/i, "")
+    .replace(/une idée de /i, "")
+    .replace(/une idee de /i, "")
+    .replace(/formation (sur |de |en )?/i, "")
+    .replace(/module (sur |de |en )?/i, "")
+    .replace(/quiz (de \d+ questions )?(sur |de |en )?/i, "")
+    .replace(/qui contient.*$/i, "")
+    .replace(/avec \d+.*$/i, "")
+    .replace(/ma description.*$/i, "")
+    .replace(/parle moi de /i, "")
+    .replace(/explique( moi)? /i, "")
+    .trim();
+  s = s.replace(/^["'«]+|["'».?]+$/g, "").trim();
+  if (!s || s.length < 2) return "";
+  return s.slice(0, 120);
+}
+function extraireTexteAAmeliorer(message) {
+  const match = message.match(/amélior\w* (ma |mon |la )?description (de formation )?(de |sur |:)?\s*(.+)/i)
+    || message.match(/amélior\w*.*?:\s*(.+)/i)
+    || message.match(/:\s*(.+)/);
+  if (match && match[match.length - 1] && match[match.length - 1].length > 3) return match[match.length - 1].trim();
+  return message;
 }
 
-// ========== SPÉCIALISTE 1 : CRÉER FORMATION ==========
-async function specialisteFormation(message, sujet) {
-  const prompt = `Tu es Learning Pro AI, spécialiste en création de formations.
-Le formateur dit : "${message}". Sujet : "${sujet}".
+// ========== NORMALISATION QUIZ ==========
+function normaliserQuestions(brut) {
+  const liste = Array.isArray(brut) ? brut : brut.questions || brut.quiz || [];
+  return liste.filter(Boolean).map((q, i) => {
+    const type = q.typeQuestion === "vrai_faux" ? "vrai_faux" : "choix_multiple";
+    let reponses = Array.isArray(q.reponses) ? q.reponses : [];
+    if (!reponses.length && Array.isArray(q.options)) reponses = q.options.map((o) => ({ libelle: typeof o === "string" ? o : o.libelle || o.texte || "", esCorrect: !!o.esCorrect || !!o.correct }));
+    reponses = reponses.filter((r) => r && (r.libelle || r.texte)).map((r) => ({
+      libelle: String(r.libelle || r.texte || "").slice(0, 300),
+      esCorrect: !!r.esCorrect || !!r.correct || !!r.estCorrect,
+    }));
+    if (!reponses.some((r) => r.esCorrect) && reponses.length) reponses[0].esCorrect = true;
+    if (type === "vrai_faux") {
+      reponses = [
+        { libelle: "Vrai", esCorrect: reponses.find((r) => /vrai/i.test(r.libelle))?.esCorrect || false },
+        { libelle: "Faux", esCorrect: reponses.find((r) => /faux/i.test(r.libelle))?.esCorrect || false },
+      ];
+      if (!reponses.some((r) => r.esCorrect)) reponses[0].esCorrect = true;
+    }
+    while (type === "choix_multiple" && reponses.length < 4) reponses.push({ libelle: `Option ${reponses.length + 1}`, esCorrect: false });
+    if (type === "choix_multiple") reponses = reponses.slice(0, 4);
+    return {
+      typeQuestion: type,
+      enonce: String(q.enonce || q.question || `Question ${i + 1}`).slice(0, 500),
+      points: Number(q.points) || 1,
+      explication: String(q.explication || q.explanation || "Bonne réponse à retenir.").slice(0, 500),
+      reponses,
+    };
+  }).filter((q) => q.enonce && q.reponses.length >= 2);
+}
 
-Crée UNE formation complète en FRANÇAIS, originale et pédagogique.
-Réponds UNIQUEMENT avec un objet JSON, sans texte autour, sans markdown.
+// ========== SPÉCIALISTE 1 : FORMATION ==========
+async function specialisteFormation(message, sujet, nbModules) {
+  const prompt = `Tu es Learning Pro AI, spécialiste en création de formations professionnelles.
+Le formateur demande : "${message}".
+Sujet : "${sujet}".
+Nombre de modules EXACT à créer : ${nbModules}.
+
+Crée UNE formation complète en FRANÇAIS, originale, pédagogique.
+Réponds UNIQUEMENT avec un objet JSON, sans texte avant ou après, sans markdown, sans \`\`\`.
 
 Format exact :
 {
-  "titre": "Titre accrocheur de la formation",
-  "description": "Description claire en 2-3 phrases, ce que l'apprenant va apprendre",
-  "dateDebut": "",
-  "dateFin": "",
-  "objectifs": ["Objectif 1", "Objectif 2", "Objectif 3"],
+  "titre": "Titre accrocheur et clair",
+  "description": "Description en 2-3 phrases : ce que l'apprenant va apprendre, pour qui, et ce qu'il saura faire à la fin",
+  "objectifs": ["Objectif concret 1", "Objectif concret 2", "Objectif concret 3", "Objectif concret 4"],
   "modules": [
-    { "titre": "Module 1 : ...", "description": "Ce qu'on apprend dans ce module en 1 phrase" },
-    { "titre": "Module 2 : ...", "description": "..." },
-    { "titre": "Module 3 : ...", "description": "..." }
+    { "titre": "Module 1 : ...", "description": "Ce qu'on apprend dans ce module, en 1 phrase claire", "contenus": [{ "type": "pdf", "titre": "...", "description": "..." }, { "type": "video", "titre": "...", "description": "..." }, { "type": "link", "titre": "...", "description": "..." }] }
   ],
   "duree": "Ex : 4 semaines",
-  "niveau": "Débutant / Intermédiaire / Avancé"
-}`;
+  "niveau": "Débutant"
+}
+Règles : ${nbModules} modules exactement, numérotés Module 1 à Module ${nbModules}, progression logique. Chaque module a 3 contenus : 1 PDF + 1 VIDEO + 1 LINK.`;
   const texte = await appelerIA(prompt);
-  return extraireJSON(texte);
+  const formation = extraireJSON(texte);
+  if (!formation.titre) formation.titre = `Formation ${sujet}`;
+  if (!formation.description) formation.description = `Apprendre ${sujet} pas à pas.`;
+  if (!Array.isArray(formation.modules)) formation.modules = [];
+  if (!Array.isArray(formation.objectifs)) formation.objectifs = [`Comprendre ${sujet}`, `Pratiquer ${sujet}`];
+  // Garantit que chaque module a ses 3 contenus PDF / VIDEO / LINK
+  formation.modules = formation.modules.map((m) => {
+    if (!Array.isArray(m.contenus) || m.contenus.length < 3) {
+      m.contenus = [
+        { type: "pdf", titre: `Cours PDF - ${m.titre || sujet}`, description: `Cours complet à télécharger sur ${m.titre || sujet}` },
+        { type: "video", titre: `Vidéo - ${m.titre || sujet}`, description: `Démonstration en vidéo sur ${m.titre || sujet}` },
+        { type: "link", titre: `Lien utile - ${m.titre || sujet}`, description: `Documentation / ressource externe sur ${m.titre || sujet}` },
+      ];
+    }
+    return m;
+  });
+  return formation;
 }
 
-// ========== SPÉCIALISTE 2 : CRÉER MODULE DANS FORMATION ==========
+// ========== SPÉCIALISTE 2 : MODULE - PDF / VIDEO / LINK - CONFORME AU PROJET ==========
 async function specialisteModule(message, sujet) {
-  const prompt = `Tu es Learning Pro AI, spécialiste en création de modules de formation.
-Le formateur dit : "${message}". Sujet du module : "${sujet}".
+  const prompt = `Tu es Learning Pro AI, spécialiste en création de modules pour Learning Pro.
+Le formateur demande : "${message}".
+Sujet du module : "${sujet}".
 
-Crée UN module complet en FRANÇAIS, avec ses leçons.
-Réponds UNIQUEMENT avec un objet JSON, sans texte autour, sans markdown.
+ATTENTION - Dans ce projet, un module ne contient PAS de leçons en texte.
+Un module contient 3 types de contenu :
+- PDF : un document à télécharger
+- VIDEO : une vidéo à regarder
+- LINK : un lien externe utile
+
+Crée UN module complet en FRANÇAIS.
+Réponds UNIQUEMENT avec un objet JSON, sans texte avant ou après, sans markdown, sans \`\`\`.
 
 Format exact :
 {
-  "titre": "Titre du module",
-  "description": "Description du module en 2 phrases",
+  "titre": "Titre clair du module",
+  "description": "Description du module en 2 phrases : ce qu'on apprend et pourquoi c'est important",
   "ordre": 1,
-  "lecons": [
-    { "titre": "Leçon 1 : ...", "contenu": "Contenu pédagogique de la leçon en 3-4 phrases, avec un exemple concret" },
-    { "titre": "Leçon 2 : ...", "contenu": "..." },
-    { "titre": "Leçon 3 : ...", "contenu": "..." }
-  ],
   "duree": "Ex : 2 heures",
-  "objectifs": ["Objectif 1", "Objectif 2"]
-}`;
+  "objectifs": ["Objectif 1", "Objectif 2"],
+  "contenus": [
+    { "type": "pdf", "titre": "Titre du PDF à uploader", "description": "Ce que ce PDF doit contenir en 1 phrase" },
+    { "type": "video", "titre": "Titre de la vidéo à ajouter", "description": "Ce que la vidéo doit montrer en 1 phrase" },
+    { "type": "link", "titre": "Titre du lien utile", "description": "Ce que l'apprenant va trouver sur ce lien", "lienSuggere": "Ex : https://..." }
+  ]
+}
+Règles : contenus = exactement 1 PDF + 1 VIDEO + 1 LINK, titres concrets et différents.`;
   const texte = await appelerIA(prompt);
-  return extraireJSON(texte);
+  const module = extraireJSON(texte);
+  if (!module.titre) module.titre = `Module ${sujet}`;
+  if (!module.description) module.description = `Apprendre ${sujet}.`;
+  if (!Array.isArray(module.contenus)) module.contenus = [];
+  // Force les 3 types si l'IA en a oublié un
+  const types = module.contenus.map((c) => (c.type || "").toLowerCase());
+  if (!types.includes("pdf")) module.contenus.push({ type: "pdf", titre: `Cours PDF - ${sujet}`, description: `Cours complet à télécharger sur ${sujet}` });
+  if (!types.includes("video") && !types.includes("vidéo")) module.contenus.push({ type: "video", titre: `Vidéo - ${sujet}`, description: `Démonstration en vidéo sur ${sujet}` });
+  if (!types.includes("link") && !types.includes("lien")) module.contenus.push({ type: "link", titre: `Lien utile - ${sujet}`, description: `Ressource externe sur ${sujet}` });
+  return module;
 }
 
-// ========== SPÉCIALISTE 3 : GÉNÉRER QUIZ ==========
+// ========== SPÉCIALISTE 3 : QUIZ ==========
 async function specialisteQuiz(sujet, count, difficulty) {
   const prompt = `Tu es Learning Pro AI, spécialiste en création de quiz.
 Crée ${count} questions de quiz en FRANÇAIS sur : "${sujet}".
 Difficulté : ${difficulty}.
-
 Règles STRICTES :
-- Questions originales, intelligentes, pas génériques, pas de "Que signifie X ?" répété.
-- choix_multiple : 4 réponses, 1 seule correcte, les mauvaises réponses doivent être plausibles.
+- Questions originales, intelligentes, concrètes, pas génériques.
+- Ne répète pas "Que signifie..." à chaque question.
+- choix_multiple : 4 réponses, 1 seule correcte, les mauvaises doivent être plausibles.
 - vrai_faux : Vrai / Faux, 1 seule correcte.
 - Chaque question a une explication pédagogique courte.
-- Mélange les types si possible.
-- Réponds UNIQUEMENT avec un tableau JSON, sans texte autour, sans markdown.
+- Mélange les types.
+- Réponds UNIQUEMENT avec un tableau JSON, sans texte avant ou après, sans markdown, sans \`\`\`.
 
 Format exact :
 [
@@ -178,17 +292,19 @@ Format exact :
   { "typeQuestion": "vrai_faux", "enonce": "...", "points": 1, "explication": "...", "reponses": [{ "libelle": "Vrai", "esCorrect": true }, { "libelle": "Faux", "esCorrect": false }] }
 ]`;
   const texte = await appelerIA(prompt);
-  return extraireJSON(texte);
+  const brut = extraireJSON(texte);
+  const questions = normaliserQuestions(brut);
+  if (!questions.length) throw new Error("L'IA n'a pas généré de questions valides. Réessaie.");
+  return questions;
 }
 
 // ========== EXPORTS ==========
-
 exports.generateQuiz = async (req, res) => {
   try {
-    const { topic, contexte = "", count = 5, difficulty = "moyen" } = req.body || {};
+    const { topic, count = 5, difficulty = "moyen" } = req.body || {};
     if (!topic) return res.status(400).json({ message: "Topic requis" });
     const questions = await specialisteQuiz(topic, count, difficulty);
-    return res.json({ questions, source: "Learning Pro AI v4 - Spécialiste Quiz" });
+    return res.json({ questions, source: "Learning Pro AI v5.1 - Spécialiste Quiz" });
   } catch (e) {
     console.error("❌ generateQuiz:", e.message);
     return res.status(500).json({ message: "Erreur chat IA : " + e.message });
@@ -197,10 +313,10 @@ exports.generateQuiz = async (req, res) => {
 
 exports.generateFormation = async (req, res) => {
   try {
-    const { topic, message = "" } = req.body || {};
+    const { topic, message = "", nbModules = 3 } = req.body || {};
     const sujet = topic || extraireSujet(message) || "sujet général";
-    const formation = await specialisteFormation(message || `Crée une formation sur ${sujet}`, sujet);
-    return res.json({ formation, action: "creer_formation", source: "Learning Pro AI v4 - Spécialiste Formation" });
+    const formation = await specialisteFormation(message || `Crée une formation sur ${sujet}`, sujet, nbModules);
+    return res.json({ formation, action: "creer_formation", source: "Learning Pro AI v5.1 - Spécialiste Formation" });
   } catch (e) {
     console.error("❌ generateFormation:", e.message);
     return res.status(500).json({ message: "Erreur IA Formation : " + e.message });
@@ -211,8 +327,8 @@ exports.generateModule = async (req, res) => {
   try {
     const { topic, message = "", formation = "" } = req.body || {};
     const sujet = topic || extraireSujet(message) || "module général";
-    const module = await specialisteModule(message || `Crée un module sur ${sujet} pour la formation ${formation}`, sujet);
-    return res.json({ module, action: "creer_module", source: "Learning Pro AI v4 - Spécialiste Module" });
+    const module = await specialisteModule(message || `Crée un module sur ${sujet}`, sujet);
+    return res.json({ module, action: "creer_module", source: "Learning Pro AI v5.1 - Spécialiste Module PDF/VIDEO/LINK" });
   } catch (e) {
     console.error("❌ generateModule:", e.message);
     return res.status(500).json({ message: "Erreur IA Module : " + e.message });
@@ -226,11 +342,10 @@ exports.chatIA = async (req, res) => {
     if (!message) return res.status(400).json({ message: "Message requis" });
 
     const intention = detecterIntention(message);
-    console.log("🧠 [AI] Intention:", intention, "| Message:", message);
+    console.log("🧠 [AI v5.1] Intention:", intention, "| Message:", message);
 
-    // --- QUIZ ---
     if (intention === "generer_quiz") {
-      const count = extraireNombre(message, 5);
+      const count = extraireNombreQuestions(message, 5);
       const sujet = extraireSujet(message) || topic || contexte || "sujet général";
       const difficulty = message.toLowerCase().includes("difficile") ? "difficile" : message.toLowerCase().includes("facile") ? "facile" : "moyen";
       const questions = await specialisteQuiz(sujet, count, difficulty);
@@ -239,53 +354,66 @@ exports.chatIA = async (req, res) => {
         action: "generer_quiz",
         topic: sujet,
         questions,
-        source: "Learning Pro AI v4",
+        source: "Learning Pro AI v5.1",
       });
     }
 
-    // --- FORMATION ---
     if (intention === "creer_formation") {
+      const nbModules = extraireNombreModules(message, 3);
       const sujet = extraireSujet(message) || topic || "sujet général";
-      const formation = await specialisteFormation(message, sujet);
-      const modulesTexte = formation.modules?.map((m, i) => `• ${m.titre} : ${m.description}`).join("\n") || "";
+      const formation = await specialisteFormation(message, sujet, nbModules);
+      const modulesTexte = formation.modules?.map((m) => {
+        const contenus = m.contenus?.map((c) => {
+          const emoji = c.type === "pdf" ? "📄 PDF" : c.type === "video" ? "🎥 VIDÉO" : "🔗 LINK";
+          return `    ${emoji} : ${c.titre}`;
+        }).join("\n") || "";
+        return `• ${m.titre} : ${m.description}\n${contenus}`;
+      }).join("\n") || "";
       return res.json({
-        reponse: `Voici ta formation sur "${formation.titre}" :\n\n${formation.description}\n\nObjectifs :\n${formation.objectifs?.map((o) => `• ${o}`).join("\n") || ""}\n\nModules proposés :\n${modulesTexte}\n\nNiveau : ${formation.niveau || ""} | Durée : ${formation.duree || ""}\n\nClique sur "Utiliser cette formation" pour la créer.`,
+        reponse: `Voici ta formation sur "${formation.titre}" :\n\n${formation.description}\n\nObjectifs :\n${formation.objectifs?.map((o) => `• ${o}`).join("\n") || ""}\n\nModules proposés (${formation.modules?.length || 0}) :\n${modulesTexte}\n\nNiveau : ${formation.niveau || ""} | Durée : ${formation.duree || ""}\n\nClique sur "Utiliser cette formation" pour la créer.`,
         action: "creer_formation",
         topic: sujet,
         formation,
-        source: "Learning Pro AI v4",
+        source: "Learning Pro AI v5.1",
       });
     }
 
-    // --- MODULE ---
     if (intention === "creer_module") {
       const sujet = extraireSujet(message) || topic || "module général";
       const module = await specialisteModule(message, sujet);
-      const leconsTexte = module.lecons?.map((l, i) => `• ${l.titre}`).join("\n") || "";
+      const contenusTexte = module.contenus?.map((c) => {
+        const emoji = c.type === "pdf" ? "📄 PDF" : c.type === "video" ? "🎥 VIDÉO" : "🔗 LINK";
+        return `• ${emoji} : ${c.titre} - ${c.description}`;
+      }).join("\n") || "";
       return res.json({
-        reponse: `Voici ton module "${module.titre}" :\n\n${module.description}\n\nLeçons :\n${leconsTexte}\n\nDurée : ${module.duree || ""}\n\nClique sur "Utiliser ce module" pour l'ajouter à ta formation.`,
+        reponse: `Voici ton module "${module.titre}" :\n\n${module.description}\n\nContenus à ajouter (comme dans ton projet) :\n${contenusTexte}\n\nDurée : ${module.duree || ""}\n\n⚠️ L'IA ne peut pas uploader le PDF / la vidéo à ta place. Elle te dit quoi préparer, c'est toi qui upload le vrai fichier / colle le vrai lien après.\n\nClique sur "Utiliser ce module" pour l'ajouter à ta formation.`,
         action: "creer_module",
         topic: sujet,
         module,
-        source: "Learning Pro AI v4",
+        source: "Learning Pro AI v5.1",
       });
     }
 
-    // --- AMÉLIORER ---
     if (intention === "ameliorer") {
-      const texte = await appelerIA(`Améliore ce texte de formateur en français, plus clair et professionnel, 2-3 phrases, sans changer le sens : "${message}". Réponds uniquement avec le texte amélioré.`);
-      return res.json({ reponse: `Voici une version améliorée :\n\n${texte}`, action: "ameliorer", source: "Learning Pro AI v4" });
+      const texteAAmeliorer = extraireTexteAAmeliorer(message);
+      const texte = await appelerIA(`Tu es un expert en pédagogie. Améliore ce texte de formateur en français, plus clair, plus professionnel, plus attractif pour les apprenants, 2-3 phrases, sans changer le sens. Texte à améliorer : "${texteAAmeliorer}". Réponds uniquement avec le texte amélioré, sans introduction.`);
+      return res.json({ reponse: `Voici une version améliorée :\n\n${texte}`, action: "ameliorer", suggestion: texte, source: "Learning Pro AI v5.1" });
     }
 
-    // --- IDÉE ---
     if (intention === "idee") {
-      const texte = await appelerIA(`Tu es Learning Pro AI. Le formateur dit : "${message}". Propose 3 idées concrètes en français : titre, description 1 phrase, et 3 modules. Réponds en français avec des puces.`);
-      return res.json({ reponse: texte, action: "idee", source: "Learning Pro AI v4" });
+      const sujet = extraireSujet(message) || topic || "sujet général";
+      const texte = await appelerIA(`Tu es Learning Pro AI, expert en formation. Le formateur demande : "${message}". Sujet : "${sujet}". Propose 3 idées de formation CONCRÈTES et ORIGINALES en français. Pour chaque idée : titre accrocheur, description en 1 phrase, public cible, et 3 modules avec pour chacun 1 PDF + 1 VIDEO + 1 LINK. Réponds en français avec des puces, clair et motivant.`);
+      return res.json({ reponse: texte, action: "idee", source: "Learning Pro AI v5.1" });
     }
 
-    // --- DISCUSSION LIBRE ---
-    const texte = await appelerIA(`Tu es Learning Pro AI, assistant expert d'un formateur sur Learning Pro. Tu sais créer des formations, des modules dans une formation, et des quiz. Réponds en français, court, utile, pédagogique. Si le formateur ne sait pas quoi demander, propose-lui : "Crée une formation sur...", "Crée un module sur...", "Crée un quiz de 5 questions sur...". Message : "${message}". Sujet actuel : "${topic}".`);
-    return res.json({ reponse: texte, action: "discuter", source: "Learning Pro AI v4" });
+    if (intention === "expliquer") {
+      const sujet = extraireSujet(message) || message;
+      const texte = await appelerIA(`Tu es Learning Pro AI, professeur pédagogue. Explique "${sujet}" en français, simplement, comme à un débutant mais sans être enfantin. Structure : 1) C'est quoi en 2 phrases, 2) Un exemple concret, 3) Pourquoi c'est utile. Termine par : "Tu veux que je te prépare une formation, un module ou un quiz sur ${sujet} ?". Réponds en français, court et clair.`);
+      return res.json({ reponse: texte, action: "expliquer", source: "Learning Pro AI v5.1" });
+    }
+
+    const texte = await appelerIA(`Tu es Learning Pro AI, assistant expert d'un formateur sur Learning Pro. Tu sais créer des formations complètes avec modules (chaque module = 1 PDF + 1 VIDEO + 1 LINK), des modules, et des quiz. Tu sais aussi expliquer un concept, donner des idées, et améliorer une description. Réponds en français, court, utile, pédagogique, comme un vrai assistant. Si le formateur ne sait pas quoi demander, propose-lui : "Crée une formation sur...", "Crée un module sur...", "Crée un quiz de 5 questions sur...". Message du formateur : "${message}". Sujet actuel : "${topic}".`);
+    return res.json({ reponse: texte, action: "discuter", source: "Learning Pro AI v5.1" });
   } catch (e) {
     console.error("❌ chatIA:", e.message);
     return res.status(500).json({ message: "Erreur chat IA : " + e.message });
@@ -296,13 +424,13 @@ exports.ameliorerQuestion = async (req, res) => {
   try {
     const { enonce } = req.body || {};
     if (!enonce) return res.status(400).json({ message: "Énoncé requis" });
-    const texte = await appelerIA(`Améliore cette description de quiz en français, 2 phrases claires et professionnelles, sans changer le sens : "${enonce}". Réponds uniquement avec la description.`);
-    return res.json({ suggestion: texte.trim().slice(0, 255), conseil: "Améliorée par Learning Pro AI." });
+    const texte = await appelerIA(`Améliore cette description en français, 2 phrases claires et professionnelles, sans changer le sens : "${enonce}". Réponds uniquement avec la description.`);
+    return res.json({ suggestion: texte.trim().slice(0, 500), conseil: "Améliorée par Learning Pro AI." });
   } catch (e) {
     return res.status(500).json({ message: "Erreur IA : " + e.message });
   }
 };
 
 exports.debugIA = async (req, res) => {
-  return res.json({ version: "v4 - Spécialiste Formation / Module / Quiz", ia: "Pollinations (sans clé) + Gemini fallback", geminiKeyPresente: !!process.env.GEMINI_API_KEY });
+  return res.json({ version: "v5.1 - Spécialiste Formation / Module PDF-VIDEO-LINK / Quiz / Expliquer / Améliorer", ia: "Pollinations (sans clé) + Gemini fallback", geminiKeyPresente: !!process.env.GEMINI_API_KEY });
 };
