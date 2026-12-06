@@ -187,6 +187,9 @@ function formaterBadgeNotifications(nombre) {
   if (nombre > 15) return "15+";
   return String(nombre);
 }
+function lireNotificationsVues() {
+  try { return JSON.parse(localStorage.getItem("notificationsVuesFormateur") || "[]"); } catch { return []; }
+}
 
 export default function FormateurDashboard() {
   const router = useRouter();
@@ -206,7 +209,7 @@ export default function FormateurDashboard() {
   const [showNotifications, setShowNotifications] = useState(false);
   const [notificationsVues, setNotificationsVues] = useState(() => {
     if (typeof window === "undefined") return [];
-    try { return JSON.parse(localStorage.getItem("notificationsVuesFormateur") || "[]"); } catch { return []; }
+    return lireNotificationsVues();
   });
   const [photoProfil, setPhotoProfil] = useState(() => (typeof window === "undefined" ? "" : localStorage.getItem("photoProfilFormateur") || ""));
   const fileRef = useRef(null);
@@ -270,7 +273,6 @@ export default function FormateurDashboard() {
     return () => { clearInterval(intervalle); controller.abort(); };
   }, []);
 
-  // Fermer le panneau notif quand on clique ailleurs, comme Facebook
   useEffect(() => {
     if (!showNotifications) return;
     const fermer = (e) => { if (notifRef.current && !notifRef.current.contains(e.target)) setShowNotifications(false); };
@@ -314,9 +316,11 @@ export default function FormateurDashboard() {
         lienTexte: "Voir mes formations →",
       });
     });
-    inscriptions.forEach((ins, i) => {
+    inscriptions.forEach((ins) => {
+      // ID STABLE : sans index, sinon la notif réapparaît à chaque retour
+      const idStable = ins.idInscription ?? ins.id ?? `${ins.numFormation ?? ins.formation?.numFormation}-${ins.idApprenant ?? ins.idUtilisateur ?? ins.apprenant?.idUtilisateur}`;
       liste.push({
-        id: `inscription-${ins.idInscription ?? ins.id ?? ins.numFormation}-${ins.idApprenant ?? i}`,
+        id: `inscription-${idStable}`,
         type: "inscription",
         titre: `${obtenirNomApprenantInscription(ins)} a suivi votre formation`,
         texte: `Nouvel apprenant inscrit à "${obtenirTitreFormationInscription(ins, formations)}".`,
@@ -340,15 +344,19 @@ export default function FormateurDashboard() {
   const notificationsNonVues = notifications.filter((n) => !notificationsVues.includes(n.id));
   const badgeNotifications = formaterBadgeNotifications(notificationsNonVues.length);
 
+  // FIX : on FUSIONNE avec les anciennes vues, on n'écrase JAMAIS avec []
+  // Si notifications est vide (données pas encore chargées), on ne touche à rien
   const marquerNotificationsVues = () => {
-    const ids = notifications.map((n) => n.id);
-    setNotificationsVues(ids);
-    localStorage.setItem("notificationsVuesFormateur", JSON.stringify(ids));
+    if (notifications.length === 0) return;
+    setNotificationsVues((prev) => {
+      const fusion = Array.from(new Set([...prev, ...notifications.map((n) => n.id)]));
+      try { localStorage.setItem("notificationsVuesFormateur", JSON.stringify(fusion)); } catch {}
+      return fusion;
+    });
   };
 
   const basculerNotifications = () => {
     if (!showNotifications) {
-      // Comme Facebook : dès qu'on ouvre, c'est vu -> le badge disparaît
       setShowNotifications(true);
       marquerNotificationsVues();
     } else {
@@ -392,7 +400,103 @@ export default function FormateurDashboard() {
 
   return (
     <div className={styles.dashboard}>
-      {/* SIDEBAR PC - SANS RÉSULTATS */}
+      {/* CLOCHE 【entity-FACEBOOK¦canonical_name=FACEBOOK】 - FIXE, TOUJOURS VISIBLE, PANNEAU JAMAIS COUPÉ */}
+      <div ref={notifRef} style={{ position: "fixed", top: "12px", right: "12px", zIndex: 9999 }}>
+        <button
+          type="button"
+          onClick={basculerNotifications}
+          aria-label="Notifications"
+          title="Notifications"
+          style={{
+            position: "relative",
+            width: "44px",
+            height: "44px",
+            borderRadius: "50%",
+            border: "2px solid #fff",
+            cursor: "pointer",
+            background: showNotifications ? "#1877f2" : "#e4e6eb",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            boxShadow: "0 2px 10px rgba(0,0,0,0.25)",
+          }}
+        >
+          <Bell size={22} color={showNotifications ? "#fff" : "#111"} strokeWidth={2.2} />
+          {badgeNotifications && (
+            <span style={{
+              position: "absolute",
+              top: "-6px",
+              right: "-6px",
+              background: "#e11d48",
+              color: "#fff",
+              borderRadius: "999px",
+              minWidth: "22px",
+              height: "22px",
+              padding: "0 5px",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              fontSize: "12px",
+              fontWeight: "800",
+              border: "2px solid #fff",
+            }}>
+              {badgeNotifications}
+            </span>
+          )}
+        </button>
+        {showNotifications && (
+          <div style={{
+            position: "fixed",
+            top: "64px",
+            right: "12px",
+            width: "360px",
+            maxWidth: "calc(100vw - 24px)",
+            maxHeight: "480px",
+            overflowY: "auto",
+            background: "#fff",
+            borderRadius: "12px",
+            boxShadow: "0 8px 30px rgba(0,0,0,0.25)",
+            zIndex: 9999,
+            padding: "12px",
+          }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "10px" }}>
+              <strong style={{ fontSize: "18px", color: "#111" }}>Notifications</strong>
+              <button type="button" onClick={() => setShowNotifications(false)} style={{ border: "none", background: "transparent", cursor: "pointer" }}><X size={18} color="#111" /></button>
+            </div>
+            {notifications.length === 0 ? (
+              <p style={{ color: "#65676b", fontSize: "14px" }}>Aucune notification pour le moment.</p>
+            ) : (
+              notifications.map((n) => (
+                <Link
+                  key={n.id}
+                  href={n.lien}
+                  onClick={() => setShowNotifications(false)}
+                  style={{ display: "flex", gap: "10px", textDecoration: "none", color: "#111", padding: "10px 8px", borderRadius: "8px", background: notificationsVues.includes(n.id) ? "#fff" : "#f0f2f5" }}
+                >
+                  <span style={{
+                    width: "36px",
+                    height: "36px",
+                    minWidth: "36px",
+                    borderRadius: "50%",
+                    background: n.type === "desactivee" ? "#fee2e2" : n.type === "inscription" ? "#dbeafe" : "#fef3c7",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}>
+                    {n.type === "desactivee" ? <ShieldAlert size={18} color="#dc2626" /> : n.type === "inscription" ? <Users size={18} color="#1877f2" /> : <Award size={18} color="#d97706" />}
+                  </span>
+                  <span>
+                    <span style={{ display: "block", fontWeight: "600", fontSize: "14px" }}>{n.titre}</span>
+                    <span style={{ display: "block", fontSize: "13px", color: "#65676b" }}>{n.texte}</span>
+                    <span style={{ display: "block", fontSize: "13px", color: "#1877f2", marginTop: "4px" }}>{n.lienTexte}</span>
+                  </span>
+                </Link>
+              ))
+            )}
+          </div>
+        )}
+      </div>
+
       <aside className={styles.sidebar}>
         <Link href="/dashboard/formateur" className={styles.logo}><span className={styles.logoIcon}>L</span><span>LEARNING <strong>PRO</strong></span></Link>
         <div className={styles.sidebarLabel}>MENU PRINCIPAL</div>
@@ -420,104 +524,6 @@ export default function FormateurDashboard() {
         <header className={styles.topbar}>
           <div><span className={styles.topbarSubtitle}>VOTRE ESPACE DE TRAVAIL</span><h1>Tableau de bord</h1></div>
           <div style={{ display: "flex", gap: "10px", alignItems: "center" }}>
-            {/* CLOCHE FACEBOOK - SEULEMENT L'ICONE + BADGE */}
-            <div ref={notifRef} style={{ position: "relative" }}>
-              <button
-                type="button"
-                onClick={basculerNotifications}
-                aria-label="Notifications"
-                title="Notifications"
-                style={{
-                  position: "relative",
-                  width: "40px",
-                  height: "40px",
-                  borderRadius: "50%",
-                  border: "none",
-                  cursor: "pointer",
-                  background: showNotifications ? "#dbeafe" : "#e4e6eb",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
-              >
-                <Bell size={20} color="#111" />
-                {badgeNotifications && (
-                  <span style={{
-                    position: "absolute",
-                    top: "-4px",
-                    right: "-4px",
-                    background: "#e11d48",
-                    color: "#fff",
-                    borderRadius: "999px",
-                    minWidth: "20px",
-                    height: "20px",
-                    padding: "0 4px",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    fontSize: "11px",
-                    fontWeight: "700",
-                    border: "2px solid #fff",
-                  }}>
-                    {badgeNotifications}
-                  </span>
-                )}
-              </button>
-
-              {/* PANNEAU NOTIFICATIONS - COMME FACEBOOK */}
-              {showNotifications && (
-                <div style={{
-                  position: "absolute",
-                  top: "48px",
-                  right: "0",
-                  width: "360px",
-                  maxWidth: "calc(100vw - 20px)",
-                  maxHeight: "480px",
-                  overflowY: "auto",
-                  background: "#fff",
-                  borderRadius: "12px",
-                  boxShadow: "0 8px 30px rgba(0,0,0,0.18)",
-                  zIndex: 100,
-                  padding: "12px",
-                }}>
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "10px" }}>
-                    <strong style={{ fontSize: "18px" }}>Notifications</strong>
-                    <button type="button" onClick={() => setShowNotifications(false)} style={{ border: "none", background: "transparent", cursor: "pointer" }}><X size={18} /></button>
-                  </div>
-                  {notifications.length === 0 ? (
-                    <p style={{ color: "#65676b", fontSize: "14px" }}>Aucune notification pour le moment.</p>
-                  ) : (
-                    notifications.map((n) => (
-                      <Link
-                        key={n.id}
-                        href={n.lien}
-                        onClick={() => setShowNotifications(false)}
-                        style={{ display: "flex", gap: "10px", textDecoration: "none", color: "#111", padding: "10px 8px", borderRadius: "8px", background: notificationsVues.includes(n.id) ? "#fff" : "#f0f2f5" }}
-                      >
-                        <span style={{
-                          width: "36px",
-                          height: "36px",
-                          minWidth: "36px",
-                          borderRadius: "50%",
-                          background: n.type === "desactivee" ? "#fee2e2" : n.type === "inscription" ? "#dbeafe" : "#fef3c7",
-                          display: "flex",
-                          alignItems: "center",
-                          justifyContent: "center",
-                        }}>
-                          {n.type === "desactivee" ? <ShieldAlert size={18} color="#dc2626" /> : n.type === "inscription" ? <Users size={18} color="#1877f2" /> : <Award size={18} color="#d97706" />}
-                        </span>
-                        <span>
-                          <span style={{ display: "block", fontWeight: "600", fontSize: "14px" }}>{n.titre}</span>
-                          <span style={{ display: "block", fontSize: "13px", color: "#65676b" }}>{n.texte}</span>
-                          <span style={{ display: "block", fontSize: "13px", color: "#1877f2", marginTop: "4px" }}>{n.lienTexte}</span>
-                        </span>
-                      </Link>
-                    ))
-                  )}
-                </div>
-              )}
-            </div>
-
             <button type="button" className={styles.topProfileButton} onClick={() => setShowProfil(true)}>
               <div className={styles.topbarUser}>
                 {photoAffichee ? <img src={photoAffichee} alt="Profil" className={styles.avatarImg} /> : <div className={styles.avatarSmall}>{initiale}</div>}
@@ -544,7 +550,6 @@ export default function FormateurDashboard() {
           {erreur && <div className={styles.errorMessage}><span>!</span>{erreur}<button type="button" onClick={() => setErreur("")}>×</button></div>}
           {succes && <div className={styles.successMessage}><span>✓</span>{succes}<button type="button" onClick={() => setSucces("")}>×</button></div>}
 
-          {/* STATS */}
           <section className={styles.statsGrid}>
             <article className={styles.statCard}><div className={`${styles.statIcon} ${styles.blueIcon}`}><BookOpen size={22} /></div><div><span>Mes formations</span><strong>{chargement ? "—" : formations.length}</strong><small>Formations créées</small></div></article>
             <article className={styles.statCard}><div className={`${styles.statIcon} ${styles.blueIcon}`}><Layers size={22} /></div><div><span>Mes modules</span><strong>{chargement ? "—" : nombreModules}</strong><small>Modules créés</small></div></article>
@@ -572,7 +577,6 @@ export default function FormateurDashboard() {
             </form>
           )}
 
-          {/* ACCÈS RAPIDE - SANS RÉSULTATS */}
           <section className={styles.quickSection}>
             <div className={styles.sectionHeading}><div><span className={styles.sectionEyebrow}>ACCÈS RAPIDE</span><h2>Gérer mes activités</h2></div></div>
             <div className={styles.quickGrid}>

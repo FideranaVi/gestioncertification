@@ -26,6 +26,8 @@ import {
   Bell,
   UserCheck,
   Sparkles,
+  Clock,
+  Trash2,
 } from "lucide-react";
 import styles from "./admin.module.css";
 import { obtenirApiAdmin } from "@/lib/api";
@@ -118,6 +120,19 @@ function formatDate(date) {
   return valeur.toLocaleDateString("fr-FR", { day: "2-digit", month: "short", year: "numeric" });
 }
 
+function formatDateHeure(date) {
+  if (!date) return "";
+  const v = new Date(date);
+  if (Number.isNaN(v.getTime())) return "";
+  const auj = new Date();
+  const memeJour = v.toDateString() === auj.toDateString();
+  const hier = new Date(auj);
+  hier.setDate(auj.getDate() - 1);
+  if (memeJour) return `Aujourd'hui, ${v.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}`;
+  if (v.toDateString() === hier.toDateString()) return `Hier, ${v.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}`;
+  return v.toLocaleDateString("fr-FR", { day: "2-digit", month: "short", year: "numeric" }) + " à " + v.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+}
+
 function estActif(item) {
   return item.actif !== false && item.statut !== "inactif" && item.etat !== "desactive";
 }
@@ -173,6 +188,8 @@ function lireListeLocale(cle) {
   }
 }
 
+const CLE_HISTORIQUE = "adminNotificationsHistorique";
+
 export default function AdminDashboard() {
   const router = useRouter();
   const [utilisateurs, setUtilisateurs] = useState([]);
@@ -188,7 +205,12 @@ export default function AdminDashboard() {
   const [afficherTout, setAfficherTout] = useState(false);
   const [utilisateurVoir, setUtilisateurVoir] = useState(null);
   const [showNotifications, setShowNotifications] = useState(false);
-  const [notifications, setNotifications] = useState([]);
+  const [filtreNotif, setFiltreNotif] = useState("toutes");
+  // HISTORIQUE : chargé depuis localStorage, donc il survit au retour sur le dashboard
+  const [notifications, setNotifications] = useState(() => {
+    if (typeof window === "undefined") return [];
+    return lireListeLocale(CLE_HISTORIQUE);
+  });
   const [notificationsVues, setNotificationsVues] = useState(() => {
     if (typeof window === "undefined") return [];
     return lireListeLocale("notificationsVuesAdmin");
@@ -232,6 +254,7 @@ export default function AdminDashboard() {
       localStorage.setItem("adminConnusUtilisateurs", JSON.stringify(idsUtilisateurs));
       return;
     }
+    const maintenant = new Date().toISOString();
     const nouvelles = [];
     nouvellesFormations.forEach((f) => {
       if (!connusFormations.includes(String(idFormation(f)))) {
@@ -242,6 +265,7 @@ export default function AdminDashboard() {
           texte: `"${titreFormation(f)}" — nouvelle formation à superviser.`,
           lien: "/dashboard/admin/formations",
           lienTexte: "Voir les formations →",
+          date: maintenant,
         });
       }
     });
@@ -260,6 +284,7 @@ export default function AdminDashboard() {
           texte: role === "formateur" ? "Un formateur vient de s'inscrire / a été créé." : "Nouvelle inscription sur la plateforme.",
           lien: "/dashboard/admin/utilisateurs",
           lienTexte: "Voir les utilisateurs →",
+          date: maintenant,
         });
       }
     });
@@ -267,7 +292,9 @@ export default function AdminDashboard() {
       setNotifications((prev) => {
         const existants = new Set(prev.map((n) => n.id));
         const aAjouter = nouvelles.filter((n) => !existants.has(n.id));
-        return [...aAjouter, ...prev];
+        const fusion = [...aAjouter, ...prev].slice(0, 100);
+        try { localStorage.setItem(CLE_HISTORIQUE, JSON.stringify(fusion)); } catch {}
+        return fusion;
       });
     }
     connusRef.current = { formations: idsFormations, utilisateurs: idsUtilisateurs };
@@ -322,33 +349,36 @@ export default function AdminDashboard() {
 
   const notificationsNonVues = notifications.filter((n) => !notificationsVues.includes(n.id));
   const badgeNotifications = formaterBadgeNotifications(notificationsNonVues.length);
+  const notificationsAffichees = filtreNotif === "nonLues" ? notificationsNonVues : notifications;
 
+  // FIX : fusion, jamais écrasé avec [] — si aucune notif chargée, on ne touche à rien
   function marquerNotificationsVues() {
-    const ids = notifications.map((n) => n.id);
-    setNotificationsVues(ids);
-    localStorage.setItem("notificationsVuesAdmin", JSON.stringify(ids));
+    if (notifications.length === 0) return;
+    setNotificationsVues((prev) => {
+      const fusion = Array.from(new Set([...prev, ...notifications.map((n) => n.id)]));
+      try { localStorage.setItem("notificationsVuesAdmin", JSON.stringify(fusion)); } catch {}
+      return fusion;
+    });
   }
 
   function basculerNotifications() {
     if (!showNotifications) {
       setShowNotifications(true);
+      setFiltreNotif("toutes");
       marquerNotificationsVues();
     } else {
       setShowNotifications(false);
     }
   }
 
-  function testerNotification() {
-    const test = {
-      id: `test-${Date.now()}`,
-      type: "formation",
-      titre: "Test — Un formateur a créé une formation",
-      texte: `"Formation test" — si tu vois ça, la cloche marche.`,
-      lien: "/dashboard/admin/formations",
-      lienTexte: "Voir les formations →",
-    };
-    setNotifications((prev) => [test, ...prev]);
-    setShowNotifications(true);
+  function effacerHistorique() {
+    if (!confirm("Effacer tout l'historique des notifications ?")) return;
+    setNotifications([]);
+    setNotificationsVues([]);
+    try {
+      localStorage.removeItem(CLE_HISTORIQUE);
+      localStorage.removeItem("notificationsVuesAdmin");
+    } catch {}
   }
 
   async function basculerUtilisateur(u) {
@@ -461,9 +491,9 @@ export default function AdminDashboard() {
               position: "fixed",
               top: "64px",
               right: "12px",
-              width: "360px",
+              width: "380px",
               maxWidth: "calc(100vw - 24px)",
-              maxHeight: "480px",
+              maxHeight: "520px",
               overflowY: "auto",
               background: "#fff",
               borderRadius: "12px",
@@ -472,25 +502,50 @@ export default function AdminDashboard() {
               padding: "12px",
             }}
           >
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "10px" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "8px" }}>
               <strong style={{ fontSize: "18px", color: "#111" }}>Notifications</strong>
-              <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
-                <button
-                  type="button"
-                  onClick={testerNotification}
-                  style={{ border: "none", background: "#f0f2f5", borderRadius: "999px", padding: "4px 10px", fontSize: "12px", cursor: "pointer" }}
-                >
-                  Tester
-                </button>
+              <div style={{ display: "flex", gap: "6px", alignItems: "center" }}>
+                {notifications.length > 0 && (
+                  <button type="button" onClick={effacerHistorique} title="Effacer l'historique" style={{ border: "none", background: "transparent", cursor: "pointer", display: "flex", alignItems: "center" }}>
+                    <Trash2 size={16} color="#65676b" />
+                  </button>
+                )}
                 <button type="button" onClick={() => setShowNotifications(false)} style={{ border: "none", background: "transparent", cursor: "pointer" }}>
                   <X size={18} color="#111" />
                 </button>
               </div>
             </div>
-            {notifications.length === 0 ? (
-              <p style={{ color: "#65676b", fontSize: "14px" }}>Aucune notification pour le moment.</p>
+
+            {/* ONGLETS HISTORIQUE - comme Facebook */}
+            <div style={{ display: "flex", gap: "6px", marginBottom: "10px" }}>
+              <button
+                type="button"
+                onClick={() => setFiltreNotif("toutes")}
+                style={{
+                  border: "none", cursor: "pointer", borderRadius: "999px", padding: "6px 12px", fontSize: "13px", fontWeight: "600",
+                  background: filtreNotif === "toutes" ? "#e7f3ff" : "#f0f2f5", color: filtreNotif === "toutes" ? "#1877f2" : "#111",
+                }}
+              >
+                Toutes ({notifications.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setFiltreNotif("nonLues")}
+                style={{
+                  border: "none", cursor: "pointer", borderRadius: "999px", padding: "6px 12px", fontSize: "13px", fontWeight: "600",
+                  background: filtreNotif === "nonLues" ? "#e7f3ff" : "#f0f2f5", color: filtreNotif === "nonLues" ? "#1877f2" : "#111",
+                }}
+              >
+                Non lues ({notificationsNonVues.length})
+              </button>
+            </div>
+
+            {notificationsAffichees.length === 0 ? (
+              <p style={{ color: "#65676b", fontSize: "14px" }}>
+                {filtreNotif === "nonLues" ? "Aucune notification non lue. Tout est lu." : "Aucune notification pour le moment. L'historique s'affichera ici."}
+              </p>
             ) : (
-              notifications.map((n) => (
+              notificationsAffichees.map((n) => (
                 <Link
                   key={n.id}
                   href={n.lien}
@@ -527,11 +582,19 @@ export default function AdminDashboard() {
                       <Sparkles size={18} color="#16a34a" />
                     )}
                   </span>
-                  <span>
+                  <span style={{ flex: 1, minWidth: 0 }}>
                     <span style={{ display: "block", fontWeight: "600", fontSize: "14px" }}>{n.titre}</span>
                     <span style={{ display: "block", fontSize: "13px", color: "#65676b" }}>{n.texte}</span>
+                    {n.date && (
+                      <span style={{ display: "flex", alignItems: "center", gap: "4px", fontSize: "12px", color: "#8a8d91", marginTop: "4px" }}>
+                        <Clock size={12} /> {formatDateHeure(n.date)}
+                      </span>
+                    )}
                     <span style={{ display: "block", fontSize: "13px", color: "#1877f2", marginTop: "4px" }}>{n.lienTexte}</span>
                   </span>
+                  {!notificationsVues.includes(n.id) && (
+                    <span style={{ width: "8px", height: "8px", minWidth: "8px", borderRadius: "50%", background: "#1877f2", marginTop: "6px" }} />
+                  )}
                 </Link>
               ))
             )}
