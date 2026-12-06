@@ -201,18 +201,35 @@ function lireNotificationsVues() {
   try { return JSON.parse(localStorage.getItem("notificationsVuesFormateur") || "[]"); } catch { return []; }
 }
 
-// ===== IA : normalise les modules quel que soit le nom renvoyé par l'IA =====
+// ===== IA v6.4 : normalise les modules alignés sur le modèle Module BDD =====
+// Modèle BDD : titreModule / descriptionModule / ordre / numFormation / contenu (TEXT = JSON string des contenus)
+// L'IA renvoie aussi les alias titre / description pour compatibilité.
+// Ici on lit LES DEUX, et on garde les deux pour l'envoi.
 function normaliserModulesIA(formationIA) {
   const brut = formationIA?.modules || formationIA?.Modules || formationIA?.chapitres || formationIA?.lessons || [];
   if (!Array.isArray(brut)) return [];
   return brut.map((m, i) => {
-    const contenusBruts = m.contenus || m.contenu || m.resources || m.ressources || m.liens || [];
+    // contenus : soit m.contenus (tableau), soit m.contenu (JSON string ou tableau)
+    let contenusBruts = m.contenus || m.resources || m.ressources || m.liens || [];
+    if (typeof m.contenu === "string" && m.contenu.trim().startsWith("[")) {
+      try { contenusBruts = JSON.parse(m.contenu); } catch { contenusBruts = []; }
+    } else if (Array.isArray(m.contenu)) {
+      contenusBruts = m.contenu;
+    }
+    const titreModule = String(m.titreModule || m.titre || m.nomModule || m.nom || `Module ${i + 1}`).slice(0, 150);
+    const descriptionModule = String(m.descriptionModule || m.description || m.resume || "").slice(0, 250);
     return {
-      titre: String(m.titre || m.nom || `Module ${i + 1}`).slice(0, 100),
-      description: String(m.description || m.resume || "").slice(0, 250),
-      ordre: Number(m.ordre || i + 1),
+      // Vrais noms BDD
+      titreModule,
+      descriptionModule,
+      ordre: Number(m.ordre ?? m.ordreModule ?? i + 1) || i + 1,
+      contenu: typeof m.contenu === "string" ? m.contenu : JSON.stringify(Array.isArray(contenusBruts) ? contenusBruts : []),
+      // Alias pour compatibilité affichage / ancien code
+      titre: titreModule.slice(0, 100),
+      description: descriptionModule,
+      ordreModule: Number(m.ordre ?? m.ordreModule ?? i + 1) || i + 1,
       contenus: Array.isArray(contenusBruts) ? contenusBruts.map((c) => ({
-        type: c.type || c.categorie || "lien",
+        type: c.type || c.categorie || "link",
         titre: String(c.titre || c.nom || "").slice(0, 100),
         description: String(c.description || "").slice(0, 250),
         lienSuggere: c.lienSuggere || c.lien || c.url || "",
@@ -290,38 +307,30 @@ export default function FormateurDashboard() {
     }
   }
 
-  // ===== FIX : UTILISER CETTE FORMATION = FORMATION + MODULES =====
-  // On crée d'abord la formation, on récupère son numFormation,
-  // puis on crée CHAQUE module un par un avec ce numFormation.
-  // Plus de .catch(() => {}) silencieux : chaque échec est affiché.
+  // ===== FIX FINAL v6.4 : UTILISER CETTE FORMATION = FORMATION + MODULES BDD =====
+  // Payload EXACT du modèle Module : titreModule / descriptionModule / ordre / numFormation / contenu (TEXT)
+  // Un seul appel, pas de 4 essais qui cachent la vraie erreur.
   async function creerUnModuleIA(moduleIA, numFormation) {
-    // Essai 1 : format exact de ton projet (le plus courant)
-    const base = {
-      titre: moduleIA.titre,
-      description: moduleIA.description,
+    const titreModule = String(moduleIA.titreModule || moduleIA.titre || "").slice(0, 150);
+    const descriptionModule = String(moduleIA.descriptionModule || moduleIA.description || "").slice(0, 250);
+    const ordre = Number(moduleIA.ordre || moduleIA.ordreModule || 1) || 1;
+    const contenu = typeof moduleIA.contenu === "string" && moduleIA.contenu
+      ? moduleIA.contenu
+      : JSON.stringify(moduleIA.contenus || []);
+    const payload = {
+      titreModule,
+      descriptionModule,
+      ordre,
       numFormation,
-      ordre: moduleIA.ordre,
+      contenu,
+      // Alias au cas où ton controller lit encore les anciens noms
+      titre: titreModule.slice(0, 100),
+      description: descriptionModule,
+      ordreModule: ordre,
+      contenus: moduleIA.contenus || [],
     };
-    try {
-      return await apiRequest("/modules", { method: "POST", body: JSON.stringify(base) });
-    } catch (e1) {
-      // Essai 2 : avec contenus (si ton backend les accepte)
-      try {
-        return await apiRequest("/modules", { method: "POST", body: JSON.stringify({ ...base, contenus: moduleIA.contenus }) });
-      } catch (e2) {
-        // Essai 3 : autre nom de champ pour la formation
-        try {
-          return await apiRequest("/modules", { method: "POST", body: JSON.stringify({ titre: base.titre, description: base.description, idFormation: numFormation, formationId: numFormation, ordre: base.ordre }) });
-        } catch (e3) {
-          // Essai 4 : route imbriquée
-          try {
-            return await apiRequest(`/formations/${numFormation}/modules`, { method: "POST", body: JSON.stringify({ titre: base.titre, description: base.description, ordre: base.ordre }) });
-          } catch (e4) {
-            throw new Error(e1.message || e2.message || e3.message || e4.message || "Création module refusée");
-          }
-        }
-      }
-    }
+    console.log("Envoi module BDD:", payload);
+    return await apiRequest("/modules", { method: "POST", body: JSON.stringify(payload) });
   }
 
   async function utiliserFormationIA() {
@@ -352,12 +361,12 @@ export default function FormateurDashboard() {
       let crees = 0;
       const echecs = [];
       for (let i = 0; i < modulesIA.length; i++) {
-        setProgressionIA(`Création du module ${i + 1}/${modulesIA.length} : ${modulesIA[i].titre}...`);
+        setProgressionIA(`Création du module ${i + 1}/${modulesIA.length} : ${modulesIA[i].titreModule}...`);
         try {
           await creerUnModuleIA(modulesIA[i], numFormation);
           crees++;
         } catch (err) {
-          echecs.push(`${modulesIA[i].titre} → ${err.message}`);
+          echecs.push(`${modulesIA[i].titreModule} → ${err.message}`);
         }
       }
 
@@ -381,7 +390,9 @@ export default function FormateurDashboard() {
 
   function utiliserModuleIA() {
     if (!dernierModuleIA) return;
-    localStorage.setItem("moduleIA", JSON.stringify(dernierModuleIA));
+    // On stocke le module normalisé BDD pour que la page creer le lise avec titreModule / descriptionModule / contenu
+    const normalise = normaliserModulesIA({ modules: [dernierModuleIA] })[0] || dernierModuleIA;
+    localStorage.setItem("moduleIA", JSON.stringify(normalise));
     router.push("/dashboard/formateur/modules/creer?ia=1");
   }
 
@@ -880,7 +891,7 @@ export default function FormateurDashboard() {
           )}
           {dernierModuleIA && (
             <div className={styles.chatAction}>
-              <p>Module prêt : <strong>{dernierModuleIA.titre}</strong></p>
+              <p>Module prêt : <strong>{dernierModuleIA.titreModule || dernierModuleIA.titre}</strong></p>
               <button type="button" onClick={utiliserModuleIA} className={styles.primaryButton}>Utiliser ce module</button>
             </div>
           )}
