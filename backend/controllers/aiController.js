@@ -1,5 +1,6 @@
 // Learning Pro AI - Assistant créé pour Learning Pro
 // Pas d'API externe, pas de clé, fonctionne offline
+require("../middlewares/roleMiddlewares")
 
 const PATTERNS = {
   definition: [
