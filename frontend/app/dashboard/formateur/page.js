@@ -25,6 +25,9 @@ import {
   Bell,
   ShieldAlert,
   Users,
+  Sparkles,
+  Send,
+  Bot,
 } from "lucide-react";
 import styles from "./formateur.module.css";
 
@@ -35,6 +38,16 @@ function obtenirBaseApi() {
   return `${nettoye}/api/formateur`;
 }
 const API = obtenirBaseApi();
+
+// --- BASE IA : /api/ai (pas /api/formateur) ---
+function obtenirBaseApiIA() {
+  const base = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api";
+  const nettoye = String(base).replace(/\/$/, "");
+  if (nettoye.endsWith("/api")) return `${nettoye}/ai`;
+  return `${nettoye}/api/ai`;
+}
+const API_IA = obtenirBaseApiIA();
+
 const INTERVALLE_TENTATIVES = 5000;
 const DELAI_HORS_LIGNE = 30000;
 
@@ -215,6 +228,59 @@ export default function FormateurDashboard() {
   const fileRef = useRef(null);
   const notifRef = useRef(null);
 
+  // ===== LEARNING PRO AI CHATBOT =====
+  const [chatOuvert, setChatOuvert] = useState(false);
+  const [chatMessage, setChatMessage] = useState("");
+  const [chatLoading, setChatLoading] = useState(false);
+  const [chatMessages, setChatMessages] = useState([
+    { role: "ia", texte: "Salut ! Je suis Learning Pro AI, ta vraie IA assistant.\n\nDemande-moi par exemple :\n• Crée un quiz de 5 questions sur JavaScript\n• Donne-moi une idée de formation sur Python\n• Améliore ma description de formation" },
+  ]);
+  const [dernierQuizIA, setDernierQuizIA] = useState(null);
+  const chatScrollRef = useRef(null);
+
+  useEffect(() => {
+    if (chatScrollRef.current) chatScrollRef.current.scrollTop = chatScrollRef.current.scrollHeight;
+  }, [chatMessages, chatOuvert]);
+
+  const envoyerMessageIA = async (e) => {
+    e?.preventDefault();
+    const msg = chatMessage.trim();
+    if (!msg || chatLoading) return;
+    setChatMessages((p) => [...p, { role: "formateur", texte: msg }]);
+    setChatMessage("");
+    setChatLoading(true);
+    try {
+      const token = obtenirToken();
+      const res = await fetch(`${API_IA}/chat`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ message: msg }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.message || "Erreur IA");
+      setChatMessages((p) => [...p, { role: "ia", texte: data.reponse || "Je n'ai pas pu répondre." }]);
+      if (data.action === "generer_quiz" && data.questions?.length) {
+        setDernierQuizIA({ topic: data.topic || "Quiz", questions: data.questions });
+      }
+    } catch (err) {
+      setChatMessages((p) => [...p, { role: "ia", texte: "Erreur : " + err.message + ". Vérifie que GEMINI_API_KEY est bien dans Render > backend > Environment et que le backend est Live." }]);
+    } finally {
+      setChatLoading(false);
+    }
+  };
+
+  const utiliserQuizIA = () => {
+    if (!dernierQuizIA) return;
+    try { localStorage.setItem("learningProAIQuiz", JSON.stringify(dernierQuizIA)); } catch {}
+    router.push("/dashboard/formateur/quiz/creer");
+  };
+
+  const exemplesIA = [
+    "Crée un quiz de 5 questions sur JavaScript",
+    "Donne-moi une idée de formation sur Python",
+    "Améliore ma description de formation",
+  ];
+
   const changerPhoto = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -317,7 +383,6 @@ export default function FormateurDashboard() {
       });
     });
     inscriptions.forEach((ins) => {
-      // ID STABLE : sans index, sinon la notif réapparaît à chaque retour
       const idStable = ins.idInscription ?? ins.id ?? `${ins.numFormation ?? ins.formation?.numFormation}-${ins.idApprenant ?? ins.idUtilisateur ?? ins.apprenant?.idUtilisateur}`;
       liste.push({
         id: `inscription-${idStable}`,
@@ -344,8 +409,6 @@ export default function FormateurDashboard() {
   const notificationsNonVues = notifications.filter((n) => !notificationsVues.includes(n.id));
   const badgeNotifications = formaterBadgeNotifications(notificationsNonVues.length);
 
-  // FIX : on FUSIONNE avec les anciennes vues, on n'écrase JAMAIS avec []
-  // Si notifications est vide (données pas encore chargées), on ne touche à rien
   const marquerNotificationsVues = () => {
     if (notifications.length === 0) return;
     setNotificationsVues((prev) => {
@@ -400,7 +463,7 @@ export default function FormateurDashboard() {
 
   return (
     <div className={styles.dashboard}>
-      {/* CLOCHE 【entity-FACEBOOK¦canonical_name=FACEBOOK】 - FIXE, TOUJOURS VISIBLE, PANNEAU JAMAIS COUPÉ */}
+      {/* CLOCHE - FIXE, TOUJOURS VISIBLE */}
       <div ref={notifRef} style={{ position: "fixed", top: "12px", right: "12px", zIndex: 9999 }}>
         <button
           type="button"
@@ -539,7 +602,10 @@ export default function FormateurDashboard() {
               <span className={styles.welcomeTag}>ESPACE FORMATEUR</span>
               <h2>Bonjour, {nomComplet} !</h2>
               <p>Créez vos formations, organisez vos modules, suivez les évaluations et validez les certificats de vos apprenants.</p>
-              <button type="button" className={styles.welcomeButton} onClick={ouvrirFormulaireFormation}><Plus size={18} /> Créer une formation</button>
+              <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+                <button type="button" className={styles.welcomeButton} onClick={ouvrirFormulaireFormation}><Plus size={18} /> Créer une formation</button>
+                <button type="button" onClick={() => setChatOuvert(true)} style={{ background: "#fff", color: "#1877f2", border: "1px solid #fff", borderRadius: 10, padding: "10px 16px", fontWeight: 700, cursor: "pointer", display: "flex", alignItems: "center", gap: 6 }}><Sparkles size={18} /> Demander à Learning Pro AI</button>
+              </div>
             </div>
             <div className={styles.welcomeDecoration}>
               <div className={styles.decorationCircle}><GraduationCap size={48} /></div>
@@ -549,6 +615,23 @@ export default function FormateurDashboard() {
 
           {erreur && <div className={styles.errorMessage}><span>!</span>{erreur}<button type="button" onClick={() => setErreur("")}>×</button></div>}
           {succes && <div className={styles.successMessage}><span>✓</span>{succes}<button type="button" onClick={() => setSucces("")}>×</button></div>}
+
+          {/* ===== CARTE IA SUR LE DASHBOARD ===== */}
+          <section style={{ background: "#fff", borderRadius: 14, padding: 16, marginBottom: 16, border: "1px solid #e4e6eb", display: "flex", gap: 12, alignItems: "flex-start" }}>
+            <div style={{ width: 44, height: 44, minWidth: 44, borderRadius: "50%", background: "#e7f3ff", display: "flex", alignItems: "center", justifyContent: "center" }}>
+              <Sparkles size={22} color="#1877f2" />
+            </div>
+            <div style={{ flex: 1 }}>
+              <strong style={{ fontSize: 16 }}>✨ Learning Pro AI — ton assistant formateur</strong>
+              <p style={{ color: "#65676b", fontSize: 14, margin: "4px 0 10px" }}>Discute directement avec l&apos;IA, demande un quiz, une idée de formation, ou une amélioration. C&apos;est une vraie IA (Gemini), pas des templates.</p>
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                {exemplesIA.map((ex) => (
+                  <button key={ex} type="button" onClick={() => { setChatOuvert(true); setChatMessage(ex); }} style={{ background: "#f0f2f5", border: "1px solid #e4e6eb", borderRadius: 20, padding: "6px 12px", fontSize: 13, cursor: "pointer" }}>{ex}</button>
+                ))}
+              </div>
+            </div>
+            <button type="button" onClick={() => setChatOuvert(true)} style={{ background: "#1877f2", color: "#fff", border: "none", borderRadius: 10, padding: "10px 16px", fontWeight: 700, cursor: "pointer", whiteSpace: "nowrap" }}>Ouvrir le chat →</button>
+          </section>
 
           <section className={styles.statsGrid}>
             <article className={styles.statCard}><div className={`${styles.statIcon} ${styles.blueIcon}`}><BookOpen size={22} /></div><div><span>Mes formations</span><strong>{chargement ? "—" : formations.length}</strong><small>Formations créées</small></div></article>
@@ -652,6 +735,45 @@ export default function FormateurDashboard() {
         <Link href="/dashboard/formateur/quiz" className={styles.bottomNavLink}><FileText size={20} /><span>Quiz</span></Link>
         <Link href="/dashboard/formateur/certificats" className={styles.bottomNavLink}><Trophy size={20} /><span>Certificats</span></Link>
       </nav>
+
+      {/* ===== CHATBOT LEARNING PRO AI - FLOTTANT ===== */}
+      {!chatOuvert ? (
+        <button type="button" onClick={() => setChatOuvert(true)} style={{ position: "fixed", bottom: 88, right: 16, zIndex: 9998, background: "#1877f2", color: "#fff", border: "none", borderRadius: "50px", padding: "14px 20px", fontSize: 15, fontWeight: 700, cursor: "pointer", boxShadow: "0 4px 20px rgba(0,0,0,0.3)", display: "flex", alignItems: "center", gap: 8 }}>
+          <Sparkles size={18} /> Learning Pro AI
+        </button>
+      ) : (
+        <div style={{ position: "fixed", bottom: 88, right: 16, zIndex: 9998, width: 390, maxWidth: "calc(100vw - 32px)", background: "#fff", borderRadius: 16, boxShadow: "0 8px 30px rgba(0,0,0,0.3)", display: "flex", flexDirection: "column", overflow: "hidden" }}>
+          <div style={{ background: "#1877f2", color: "#fff", padding: "12px 14px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 8 }}><Bot size={20} /><div><strong style={{ display: "block", fontSize: 15 }}>Learning Pro AI</strong><small style={{ opacity: 0.85 }}>Vraie IA • Gemini • En ligne</small></div></div>
+            <button type="button" onClick={() => setChatOuvert(false)} style={{ background: "rgba(255,255,255,0.2)", border: "none", color: "#fff", borderRadius: "50%", width: 30, height: 30, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}><X size={16} /></button>
+          </div>
+
+          <div ref={chatScrollRef} style={{ height: 340, overflowY: "auto", padding: 12, display: "flex", flexDirection: "column", gap: 8, background: "#f0f2f5" }}>
+            {chatMessages.map((m, i) => (
+              <div key={i} style={{ alignSelf: m.role === "ia" ? "flex-start" : "flex-end", background: m.role === "ia" ? "#fff" : "#1877f2", color: m.role === "ia" ? "#111" : "#fff", padding: "9px 12px", borderRadius: 12, maxWidth: "88%", fontSize: 14, whiteSpace: "pre-line", lineHeight: 1.4, boxShadow: "0 1px 3px rgba(0,0,0,0.08)" }}>{m.texte}</div>
+            ))}
+            {chatLoading && <small style={{ color: "#65676b" }}>L&apos;IA écrit...</small>}
+            {dernierQuizIA && (
+              <div style={{ background: "#e7f3ff", border: "1px solid #b3d4fc", padding: 10, borderRadius: 10, fontSize: 13 }}>
+                <strong>✅ Quiz généré : {dernierQuizIA.topic} ({dernierQuizIA.questions.length} questions)</strong>
+                <p style={{ margin: "4px 0 8px", color: "#444" }}>Vérifie les questions dans la page de création avant de sauvegarder. Tu restes le validateur final.</p>
+                <button type="button" onClick={utiliserQuizIA} style={{ width: "100%", background: "#1877f2", color: "#fff", border: "none", borderRadius: 8, padding: "9px", cursor: "pointer", fontWeight: 700 }}>→ Utiliser dans un quiz</button>
+              </div>
+            )}
+          </div>
+
+          <div style={{ display: "flex", gap: 6, padding: "8px 10px 0", flexWrap: "wrap" }}>
+            {exemplesIA.map((ex) => (
+              <button key={ex} type="button" onClick={() => setChatMessage(ex)} style={{ background: "#f0f2f5", border: "1px solid #e4e6eb", borderRadius: 16, padding: "5px 10px", fontSize: 12, cursor: "pointer" }}>{ex}</button>
+            ))}
+          </div>
+
+          <form onSubmit={envoyerMessageIA} style={{ display: "flex", gap: 8, padding: 10, borderTop: "1px solid #e4e6eb" }}>
+            <input value={chatMessage} onChange={(e) => setChatMessage(e.target.value)} placeholder="Ex : Crée un quiz sur JavaScript..." style={{ flex: 1, border: "1px solid #ddd", borderRadius: 20, padding: "9px 12px", fontSize: 14 }} />
+            <button type="submit" disabled={chatLoading} style={{ background: "#1877f2", color: "#fff", border: "none", borderRadius: "50%", width: 40, height: 40, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}><Send size={18} /></button>
+          </form>
+        </div>
+      )}
 
       {showProfil && (
         <div className={styles.profilOverlay} onClick={() => setShowProfil(false)}>

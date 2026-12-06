@@ -1,128 +1,144 @@
-// Learning Pro AI - Assistant créé pour Learning Pro
-// Pas d'API externe, pas de clé, fonctionne offline
-// AUCUN require de middleware ici - sinon Render crash avec MODULE_NOT_FOUND
+// Learning Pro AI v2 - VRAIE IA avec Gemini (gratuit)
+// Chatbot intelligent pour dashboard formateur
+// AUCUN require de middleware ici
 
-const PATTERNS = {
-  definition: [
-    (kw) => `Que signifie ${kw} ?`,
-    (kw) => `Quelle est la définition correcte de ${kw} ?`,
-    (kw) => `À quoi sert ${kw} ?`,
-  ],
-  usage: [
-    (kw) => `Dans quel cas utilise-t-on ${kw} ?`,
-    (kw) => `Quel est le principal usage de ${kw} ?`,
-    (kw) => `Pourquoi utilise-t-on ${kw} ?`,
-  ],
-  vrai_faux: [
-    (kw) => `${kw} est utilisé uniquement pour le design.`,
-    (kw) => `${kw} permet de structurer et d'organiser le contenu.`,
-    (kw) => `On peut utiliser ${kw} sans aucune règle.`,
-  ],
-  choix: [
-    (kw) => `Quelle proposition décrit le mieux ${kw} ?`,
-  ],
-};
+const GEMINI_KEY = process.env.GEMINI_API_KEY;
+const GEMINI_URL = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${GEMINI_KEY}`;
 
-function extraireMotsCles(texte) {
-  if (!texte) return [];
-  const stop = ["le","la","les","de","des","du","un","une","et","ou","pour","avec","dans","sur","les","aux","en","à","est","sont","que","qui"];
-  return [...new Set(
-    texte.toLowerCase()
-      .replace(/[^a-zà-ÿ0-9\s]/gi, " ")
-      .split(/\s+/)
-      .filter(w => w.length > 3 && !stop.includes(w))
-  )].slice(0, 8);
+async function appelerGemini(prompt) {
+  const res = await fetch(GEMINI_URL, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      contents: [{ parts: [{ text: prompt }] }],
+      generationConfig: { temperature: 0.7, maxOutputTokens: 4000 },
+    }),
+  });
+  const data = await res.json();
+  const texte = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
+  if (!texte) throw new Error("Gemini n'a rien renvoyé. Vérifie ta clé GEMINI_API_KEY sur Render.");
+  return texte;
 }
 
-function genererDistracteurs(motCle, topic) {
-  return [
-    `Une fonctionnalité sans rapport avec ${motCle}`,
-    `Un ancien concept remplacé par ${topic}`,
-    `Une erreur fréquente liée à ${motCle}`,
-  ];
+function extraireJSON(texte) {
+  const match = texte.match(/\[[\s\S]*\]/);
+  if (!match) throw new Error("Gemini n'a pas renvoyé de JSON");
+  return JSON.parse(match[0]);
 }
 
-function genererQuestions({ topic, contexte = "", count = 5, difficulty = "moyen", type = "mixte" }) {
-  const motsCles = extraireMotsCles(`${topic} ${contexte}`);
-  const base = motsCles.length ? motsCles : [topic];
-  const questions = [];
-
-  for (let i = 0; i < Number(count); i++) {
-    const kw = base[i % base.length];
-    const isVraiFaux = type === "vrai_faux" || (type === "mixte" && i % 3 === 2);
-
-    if (isVraiFaux) {
-      const enonce = PATTERNS.vrai_faux[i % PATTERNS.vrai_faux.length](kw);
-      const correctIsVrai = i % 2 === 0;
-      questions.push({
-        typeQuestion: "vrai_faux",
-        enonce,
-        points: difficulty === "difficile" ? 2 : 1,
-        explication: correctIsVrai
-          ? `${kw} : affirmation correcte dans le contexte de ${topic}.`
-          : `${kw} : affirmation fausse, à vérifier dans le cours sur ${topic}.`,
-        reponses: [
-          { libelle: "Vrai", esCorrect: correctIsVrai },
-          { libelle: "Faux", esCorrect: !correctIsVrai },
-        ],
-      });
-    } else {
-      const pattern = i % 2 === 0 ? PATTERNS.definition : PATTERNS.usage;
-      const enonce = pattern[i % pattern.length](kw);
-      const bonne = `La bonne définition / le bon usage de ${kw} dans ${topic}`;
-      const distracteurs = genererDistracteurs(kw, topic);
-      // Mélange pour que la bonne réponse ne soit pas toujours en 1ère position
-      const options = [bonne, ...distracteurs];
-      const correctIndex = i % 4;
-      // rotation simple
-      const rotated = [...options.slice(correctIndex), ...options.slice(0, correctIndex)];
-      // On remet la bonne à la bonne place après rotation - plus simple: on reconstruit
-      const reponsesShuffled = rotated.map((libelle) => ({
-        libelle,
-        esCorrect: libelle === bonne,
-      }));
-
-      questions.push({
-        typeQuestion: "choix_multiple",
-        enonce,
-        points: difficulty === "difficile" ? 2 : 1,
-        explication: `${kw} est un concept clé de ${topic}. Relis la leçon sur ${kw} pour valider.`,
-        reponses: reponsesShuffled,
-      });
-    }
-  }
-  return questions;
-}
-
-// Chat de l'assistant - il répond comme un assistant pédagogique
-function reponseChat(message, contexte) {
+// Détecte ce que le formateur veut vraiment
+function detecterIntention(message) {
   const m = message.toLowerCase();
-  if (m.includes("exemple")) return `Voici un exemple pour "${contexte.topic || "ton sujet"}" : imagine une situation réelle où tu dois appliquer le concept, puis pose une question dessus. Veux-tu que je génère une question avec cet exemple ?`;
-  if (m.includes("difficile") || m.includes("facile")) return `Je te conseille de mélanger : 40% facile, 40% moyen, 20% difficile. Comme ça le quiz teste la mémorisation ET la compréhension. Je peux régénérer avec ce mélange si tu veux.`;
-  if (m.includes("idée") || m.includes("idée") || m.includes("sujet")) return `Pour "${contexte.topic || "ce quiz"}", voici 3 angles : 1) Définitions, 2) Cas pratique, 3) Erreurs à éviter. Dis-moi "génère cas pratique" et je le fais.`;
-  if (m.includes("amélior") || m.includes("améliorer")) return `Pour améliorer ton quiz : vérifie que chaque question a une seule bonne réponse claire, évite les "toutes les réponses", et ajoute une explication. Je peux vérifier tes questions actuelles si tu me dis "vérifie".`;
-  return `J'ai compris : "${message}". Pour "${contexte.topic || "ton quiz"}", je peux : 1) Générer des questions, 2) Proposer des idées, 3) Vérifier la qualité, 4) Rendre une question plus difficile. Dis-moi ce que tu veux, par exemple "génère 5 questions difficiles".`;
+  if (m.includes("quiz") || m.includes("question") || m.includes("qcm") || m.includes("évaluation") || m.includes("evaluation")) return "generer_quiz";
+  if (m.includes("formation") || m.includes("cours") || m.includes("module") || m.includes("leçon") || m.includes("lecon")) return "idee_formation";
+  if (m.includes("amélior") || m.includes("amelior") || m.includes("corrige") || m.includes("reformule")) return "ameliorer";
+  if (m.includes("idée") || m.includes("idee") || m.includes("suggère") || m.includes("suggere") || m.includes("propose")) return "idee";
+  return "discuter";
 }
 
+function extraireNombre(message, defaut = 5) {
+  const match = message.match(/(\d+)\s*(question|qcm)/i) || message.match(/(\d+)/);
+  if (match) return Math.min(Math.max(parseInt(match[1], 10), 1), 10);
+  return defaut;
+}
+
+function extraireSujet(message) {
+  // "Crée un quiz sur JavaScript" -> "JavaScript"
+  const match = message.match(/sur\s+(.+)/i) || message.match(/de\s+(.+)/i) || message.match(/pour\s+(.+)/i);
+  if (match) return match[1].replace(/['".?]/g, "").trim().slice(0, 100);
+  return "";
+}
+
+// --- Générer un quiz avec vraie IA ---
 exports.generateQuiz = async (req, res) => {
   try {
-    const { topic, contexte, count = 5, difficulty = "moyen", type = "mixte" } = req.body || {};
+    const { topic, contexte = "", count = 5, difficulty = "moyen", type = "mixte" } = req.body || {};
     if (!topic) return res.status(400).json({ message: "Topic requis" });
-    const questions = genererQuestions({ topic, contexte, count, difficulty, type });
-    return res.json({ questions, source: "Learning Pro AI v1" });
+    if (!GEMINI_KEY) return res.status(500).json({ message: "Clé GEMINI_API_KEY manquante sur Render. Ajoute-la dans Environment." });
+
+    const prompt = `
+Tu es Learning Pro AI, assistant pédagogique expert.
+Crée ${count} questions de quiz en FRANÇAIS sur : "${topic}".
+Contexte : "${contexte}".
+Difficulté : ${difficulty}. Type : ${type}.
+
+Règles :
+- Questions originales, intelligentes, pas génériques.
+- choix_multiple : 4 réponses, 1 seule correcte.
+- vrai_faux : Vrai / Faux, 1 seule correcte.
+- Explication courte pour chaque question.
+- Réponds UNIQUEMENT avec un tableau JSON, sans texte autour.
+
+Format :
+[
+  { "typeQuestion": "choix_multiple", "enonce": "...", "points": 1, "explication": "...", "reponses": [{ "libelle": "...", "esCorrect": true }, { "libelle": "...", "esCorrect": false }] }
+]
+`;
+    const texte = await appelerGemini(prompt);
+    const questions = extraireJSON(texte);
+    return res.json({ questions, source: "Learning Pro AI v2 - Gemini" });
   } catch (e) {
     console.error(e);
-    return res.status(500).json({ message: "Erreur IA Learning Pro" });
+    return res.status(500).json({ message: "Erreur IA Gemini : " + e.message });
   }
 };
 
+// --- CHATBOT PRINCIPAL pour dashboard formateur ---
+// C'est celui que ton chatbot du dashboard va appeler
 exports.chatIA = async (req, res) => {
   try {
-    const { message, topic, contexte } = req.body || {};
+    const { message, topic = "", contexte = "" } = req.body || {};
     if (!message) return res.status(400).json({ message: "Message requis" });
-    return res.json({ reponse: reponseChat(message, { topic, contexte }), source: "Learning Pro AI v1" });
+    if (!GEMINI_KEY) return res.status(500).json({ message: "Clé GEMINI_API_KEY manquante sur Render." });
+
+    const intention = detecterIntention(message);
+
+    // CAS 1 : Le formateur demande un quiz -> on génère VRAIMENT le quiz
+    if (intention === "generer_quiz") {
+      const count = extraireNombre(message, 5);
+      const sujet = extraireSujet(message) || topic || contexte || "sujet général";
+      const difficulty = message.toLowerCase().includes("difficile") ? "difficile" : message.toLowerCase().includes("facile") ? "facile" : "moyen";
+
+      const promptQuiz = `
+Tu es Learning Pro AI. Crée ${count} questions de quiz en FRANÇAIS sur : "${sujet}".
+Difficulté : ${difficulty}.
+Règles : questions originales, choix_multiple = 4 réponses 1 correcte, vrai_faux = Vrai/Faux 1 correcte, explication courte.
+Réponds UNIQUEMENT avec un tableau JSON.
+Format : [{ "typeQuestion": "choix_multiple", "enonce": "...", "points": 1, "explication": "...", "reponses": [{ "libelle": "...", "esCorrect": true }] }]
+`;
+      const texteQuiz = await appelerGemini(promptQuiz);
+      const questions = extraireJSON(texteQuiz);
+
+      return res.json({
+        reponse: `J'ai créé ${questions.length} questions sur "${sujet}" (${difficulty}). Tu peux les voir ci-dessous et cliquer sur "Utiliser dans un quiz" pour les ajouter à ton quiz.`,
+        action: "generer_quiz",
+        topic: sujet,
+        questions,
+        source: "Learning Pro AI v2 - Gemini",
+      });
+    }
+
+    // CAS 2 : Le formateur demande une idée de formation
+    if (intention === "idee_formation" || intention === "idee") {
+      const promptIdee = `Tu es Learning Pro AI. Le formateur dit : "${message}". Sujet : "${topic || extraireSujet(message) || "général"}". Propose 3 idées de formation concrètes en français : titre, description en 1 phrase, et 3 modules. Réponds en français, clair, avec des puces.`;
+      const texte = await appelerGemini(promptIdee);
+      return res.json({ reponse: texte, action: "idee_formation", source: "Learning Pro AI v2" });
+    }
+
+    // CAS 3 : Améliorer un texte
+    if (intention === "ameliorer") {
+      const promptAmeliorer = `Tu es Learning Pro AI. Améliore ce texte de formateur en français, en gardant le sens, plus clair et professionnel, en 2-3 phrases : "${message}". Réponds uniquement avec le texte amélioré.`;
+      const texte = await appelerGemini(promptAmeliorer);
+      return res.json({ reponse: `Voici une version améliorée :\n\n${texte}`, action: "ameliorer", source: "Learning Pro AI v2" });
+    }
+
+    // CAS 4 : Discussion libre
+    const promptChat = `Tu es Learning Pro AI, assistant d'un formateur sur Learning Pro. Tu aides à créer formations, modules, quiz. Réponds en français, court, utile, pédagogique. Si le formateur veut un quiz, dis-lui de dire "Crée un quiz sur [sujet]". Message : "${message}". Sujet actuel : "${topic}".`;
+    const texte = await appelerGemini(promptChat);
+    return res.json({ reponse: texte, action: "discuter", source: "Learning Pro AI v2" });
   } catch (e) {
-    return res.status(500).json({ message: "Erreur chat IA" });
+    console.error(e);
+    return res.status(500).json({ message: "Erreur chat IA : " + e.message });
   }
 };
 
@@ -130,11 +146,9 @@ exports.ameliorerQuestion = async (req, res) => {
   try {
     const { enonce } = req.body || {};
     if (!enonce) return res.status(400).json({ message: "Énoncé requis" });
-    const ameliore = enonce.trim().endsWith("?") ? enonce.trim() : `${enonce.trim()} ?`;
-    return res.json({
-      suggestion: ameliore,
-      conseil: "Énoncé clarifié. Ajoute un contexte concret et une seule bonne réponse évidente pour un apprenant qui a suivi le cours.",
-    });
+    if (!GEMINI_KEY) return res.status(500).json({ message: "Clé GEMINI_API_KEY manquante" });
+    const texte = await appelerGemini(`Améliore cette description de quiz en français, 2 phrases claires et professionnelles, sans changer le sens : "${enonce}". Réponds uniquement avec la description.`);
+    return res.json({ suggestion: texte.trim().slice(0, 255), conseil: "Description améliorée par Learning Pro AI (Gemini)." });
   } catch (e) {
     return res.status(500).json({ message: "Erreur IA" });
   }
