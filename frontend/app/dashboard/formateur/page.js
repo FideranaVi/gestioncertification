@@ -201,6 +201,26 @@ function lireNotificationsVues() {
   try { return JSON.parse(localStorage.getItem("notificationsVuesFormateur") || "[]"); } catch { return []; }
 }
 
+// ===== IA : normalise les modules quel que soit le nom renvoyé par l'IA =====
+function normaliserModulesIA(formationIA) {
+  const brut = formationIA?.modules || formationIA?.Modules || formationIA?.chapitres || formationIA?.lessons || [];
+  if (!Array.isArray(brut)) return [];
+  return brut.map((m, i) => {
+    const contenusBruts = m.contenus || m.contenu || m.resources || m.ressources || m.liens || [];
+    return {
+      titre: String(m.titre || m.nom || `Module ${i + 1}`).slice(0, 100),
+      description: String(m.description || m.resume || "").slice(0, 250),
+      ordre: Number(m.ordre || i + 1),
+      contenus: Array.isArray(contenusBruts) ? contenusBruts.map((c) => ({
+        type: c.type || c.categorie || "lien",
+        titre: String(c.titre || c.nom || "").slice(0, 100),
+        description: String(c.description || "").slice(0, 250),
+        lienSuggere: c.lienSuggere || c.lien || c.url || "",
+      })) : [],
+    };
+  });
+}
+
 export default function FormateurDashboard() {
   const router = useRouter();
   const [formations, setFormations] = useState([]);
@@ -235,6 +255,8 @@ export default function FormateurDashboard() {
   const [derniereFormationIA, setDerniereFormationIA] = useState(null);
   const [dernierModuleIA, setDernierModuleIA] = useState(null);
   const [dernierQuizIA, setDernierQuizIA] = useState(null);
+  const [creationIA, setCreationIA] = useState(false);
+  const [progressionIA, setProgressionIA] = useState("");
   const chatFinRef = useRef(null);
 
   useEffect(() => {
@@ -268,10 +290,45 @@ export default function FormateurDashboard() {
     }
   }
 
-  async function utiliserFormationIA() {
-    if (!derniereFormationIA) return;
+  // ===== FIX : UTILISER CETTE FORMATION = FORMATION + MODULES =====
+  // On crée d'abord la formation, on récupère son numFormation,
+  // puis on crée CHAQUE module un par un avec ce numFormation.
+  // Plus de .catch(() => {}) silencieux : chaque échec est affiché.
+  async function creerUnModuleIA(moduleIA, numFormation) {
+    // Essai 1 : format exact de ton projet (le plus courant)
+    const base = {
+      titre: moduleIA.titre,
+      description: moduleIA.description,
+      numFormation,
+      ordre: moduleIA.ordre,
+    };
     try {
-      // Tes champs d'origine : titre, description, dateDebut, dateFin
+      return await apiRequest("/modules", { method: "POST", body: JSON.stringify(base) });
+    } catch (e1) {
+      // Essai 2 : avec contenus (si ton backend les accepte)
+      try {
+        return await apiRequest("/modules", { method: "POST", body: JSON.stringify({ ...base, contenus: moduleIA.contenus }) });
+      } catch (e2) {
+        // Essai 3 : autre nom de champ pour la formation
+        try {
+          return await apiRequest("/modules", { method: "POST", body: JSON.stringify({ titre: base.titre, description: base.description, idFormation: numFormation, formationId: numFormation, ordre: base.ordre }) });
+        } catch (e3) {
+          // Essai 4 : route imbriquée
+          try {
+            return await apiRequest(`/formations/${numFormation}/modules`, { method: "POST", body: JSON.stringify({ titre: base.titre, description: base.description, ordre: base.ordre }) });
+          } catch (e4) {
+            throw new Error(e1.message || e2.message || e3.message || e4.message || "Création module refusée");
+          }
+        }
+      }
+    }
+  }
+
+  async function utiliserFormationIA() {
+    if (!derniereFormationIA || creationIA) return;
+    setCreationIA(true);
+    setProgressionIA("Création de la formation...");
+    try {
       const dateDebut = derniereFormationIA.dateDebut || new Date().toISOString().slice(0, 10);
       const res = await apiRequest("/formations", {
         method: "POST",
@@ -283,30 +340,42 @@ export default function FormateurDashboard() {
         }),
       });
       const created = res.formation || res.data || res;
-      const numFormation = created.numFormation || created.idFormation || created.id;
-      // Créer les modules proposés par l'IA, avec la même route que toi
-      for (const m of derniereFormationIA.modules || []) {
-        await apiRequest("/modules", {
-          method: "POST",
-          body: JSON.stringify({
-            titre: String(m.titre || "").slice(0, 100),
-            description: String(m.description || "").slice(0, 250),
-            numFormation,
-            contenus: (m.contenus || []).map((c) => ({
-              type: c.type,
-              titre: String(c.titre || "").slice(0, 100),
-              description: String(c.description || "").slice(0, 250),
-              lienSuggere: c.lienSuggere || "",
-            })),
-          }),
-        }).catch(() => {});
+      const numFormation = created?.numFormation ?? created?.idFormation ?? created?.id ?? created?.num_formation;
+      if (!numFormation) throw new Error("Formation créée mais numFormation introuvable dans la réponse du backend.");
+
+      const modulesIA = normaliserModulesIA(derniereFormationIA);
+      if (modulesIA.length === 0) {
+        afficherMessage("Formation créée, mais l'IA n'a proposé aucun module.", "erreur");
+        setCreationIA(false); setProgressionIA(""); return;
       }
-      afficherMessage("Formation créée avec ses modules.");
+
+      let crees = 0;
+      const echecs = [];
+      for (let i = 0; i < modulesIA.length; i++) {
+        setProgressionIA(`Création du module ${i + 1}/${modulesIA.length} : ${modulesIA[i].titre}...`);
+        try {
+          await creerUnModuleIA(modulesIA[i], numFormation);
+          crees++;
+        } catch (err) {
+          echecs.push(`${modulesIA[i].titre} → ${err.message}`);
+        }
+      }
+
+      await chargerDashboard();
       setDerniereFormationIA(null);
       setChatOuvert(false);
-      chargerDashboard();
+      setProgressionIA("");
+
+      if (echecs.length > 0) {
+        afficherMessage(`Formation créée, mais ${echecs.length} module(s) non créé(s) : ${echecs.join(" | ")}`, "erreur");
+      } else {
+        afficherMessage(`Formation créée avec ${crees} module(s).`);
+      }
     } catch (err) {
       afficherMessage("Impossible de créer la formation de l'IA : " + err.message, "erreur");
+    } finally {
+      setCreationIA(false);
+      setProgressionIA("");
     }
   }
 
@@ -802,8 +871,11 @@ export default function FormateurDashboard() {
           </div>
           {derniereFormationIA && (
             <div className={styles.chatAction}>
-              <p>Formation prête : <strong>{derniereFormationIA.titre}</strong></p>
-              <button type="button" onClick={utiliserFormationIA} className={styles.primaryButton}>Utiliser cette formation</button>
+              <p>Formation prête : <strong>{derniereFormationIA.titre}</strong> — {normaliserModulesIA(derniereFormationIA).length} module(s)</p>
+              {creationIA && <p style={{ color: "#4a6b8a" }}>{progressionIA}</p>}
+              <button type="button" onClick={utiliserFormationIA} disabled={creationIA} className={styles.primaryButton}>
+                {creationIA ? "Création en cours..." : "Utiliser cette formation"}
+              </button>
             </div>
           )}
           {dernierModuleIA && (
