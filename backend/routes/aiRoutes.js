@@ -27,4 +27,6 @@ router.get("/test", (req, res) => {
   res.json({ ok: true, message: "Route /api/ai OK", gemini: !!process.env.GEMINI_API_KEY });
 });
 
+router.get("/debug", aiController.debugIA);
+
 module.exports = router;
