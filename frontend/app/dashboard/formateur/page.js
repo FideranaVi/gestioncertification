@@ -22,6 +22,9 @@ import {
   Eye,
   Award,
   Search,
+  Bell,
+  ShieldAlert,
+  Users,
 } from "lucide-react";
 import styles from "./formateur.module.css";
 
@@ -179,6 +182,11 @@ function tentativeReussie(t) {
   if (score != null && seuil != null) return Number(score) >= Number(seuil);
   return false;
 }
+function formaterBadgeNotifications(nombre) {
+  if (nombre <= 0) return "";
+  if (nombre > 15) return "15+";
+  return String(nombre);
+}
 
 export default function FormateurDashboard() {
   const router = useRouter();
@@ -202,6 +210,7 @@ export default function FormateurDashboard() {
   });
   const [photoProfil, setPhotoProfil] = useState(() => (typeof window === "undefined" ? "" : localStorage.getItem("photoProfilFormateur") || ""));
   const fileRef = useRef(null);
+  const notifRef = useRef(null);
 
   const changerPhoto = (e) => {
     const file = e.target.files?.[0];
@@ -261,6 +270,14 @@ export default function FormateurDashboard() {
     return () => { clearInterval(intervalle); controller.abort(); };
   }, []);
 
+  // Fermer le panneau notif quand on clique ailleurs, comme Facebook
+  useEffect(() => {
+    if (!showNotifications) return;
+    const fermer = (e) => { if (notifRef.current && !notifRef.current.contains(e.target)) setShowNotifications(false); };
+    document.addEventListener("mousedown", fermer);
+    return () => document.removeEventListener("mousedown", fermer);
+  }, [showNotifications]);
+
   const formationsFiltrees = useMemo(() => {
     const terme = recherche.trim().toLowerCase();
     if (!terme) return formations;
@@ -291,7 +308,6 @@ export default function FormateurDashboard() {
       liste.push({
         id: `desactivee-${f.numFormation}`,
         type: "desactivee",
-        icone: "🚫",
         titre: `Votre formation "${f.titre}" a été désactivée`,
         texte: "Désactivée par l'administrateur. Vous ne pouvez plus la modifier, la supprimer ou gérer son quiz final.",
         lien: "/dashboard/formateur/formations",
@@ -302,7 +318,6 @@ export default function FormateurDashboard() {
       liste.push({
         id: `inscription-${ins.idInscription ?? ins.id ?? ins.numFormation}-${ins.idApprenant ?? i}`,
         type: "inscription",
-        icone: "🌿",
         titre: `${obtenirNomApprenantInscription(ins)} a suivi votre formation`,
         texte: `Nouvel apprenant inscrit à "${obtenirTitreFormationInscription(ins, formations)}".`,
         lien: "/dashboard/formateur/tentatives",
@@ -313,7 +328,6 @@ export default function FormateurDashboard() {
       liste.push({
         id: `certificat-${t.idTentative}`,
         type: "certificat",
-        icone: "🏅",
         titre: `${obtenirNomApprenant(t)} a réussi son quiz`,
         texte: "En attente de votre validation pour son certificat.",
         lien: "/dashboard/formateur/certificats",
@@ -324,12 +338,22 @@ export default function FormateurDashboard() {
   }, [formations, inscriptions, certificatsEnAttente]);
 
   const notificationsNonVues = notifications.filter((n) => !notificationsVues.includes(n.id));
+  const badgeNotifications = formaterBadgeNotifications(notificationsNonVues.length);
 
   const marquerNotificationsVues = () => {
     const ids = notifications.map((n) => n.id);
     setNotificationsVues(ids);
     localStorage.setItem("notificationsVuesFormateur", JSON.stringify(ids));
-    setShowNotifications(false);
+  };
+
+  const basculerNotifications = () => {
+    if (!showNotifications) {
+      // Comme Facebook : dès qu'on ouvre, c'est vu -> le badge disparaît
+      setShowNotifications(true);
+      marquerNotificationsVues();
+    } else {
+      setShowNotifications(false);
+    }
   };
 
   const afficherMessage = (message, type = "succes") => {
@@ -396,13 +420,104 @@ export default function FormateurDashboard() {
         <header className={styles.topbar}>
           <div><span className={styles.topbarSubtitle}>VOTRE ESPACE DE TRAVAIL</span><h1>Tableau de bord</h1></div>
           <div style={{ display: "flex", gap: "10px", alignItems: "center" }}>
-            <button type="button" className={styles.topProfileButton} onClick={() => { setShowNotifications((v) => !v); if (!showNotifications) marquerNotificationsVues(); }} aria-label="Notifications">
-              <div className={styles.topbarUser}>
-                <span style={{ fontSize: "20px" }}>🔔</span>
-                <div><strong>Notifications</strong><span>{notificationsNonVues.length > 0 ? `${notificationsNonVues.length} nouvelle(s)` : "Aucune nouvelle"}</span></div>
-                {notificationsNonVues.length > 0 && <span style={{ background: "#e11d48", color: "#fff", borderRadius: "50%", minWidth: "22px", height: "22px", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "12px", fontWeight: "700" }}>{notificationsNonVues.length}</span>}
-              </div>
-            </button>
+            {/* CLOCHE FACEBOOK - SEULEMENT L'ICONE + BADGE */}
+            <div ref={notifRef} style={{ position: "relative" }}>
+              <button
+                type="button"
+                onClick={basculerNotifications}
+                aria-label="Notifications"
+                title="Notifications"
+                style={{
+                  position: "relative",
+                  width: "40px",
+                  height: "40px",
+                  borderRadius: "50%",
+                  border: "none",
+                  cursor: "pointer",
+                  background: showNotifications ? "#dbeafe" : "#e4e6eb",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
+                <Bell size={20} color="#111" />
+                {badgeNotifications && (
+                  <span style={{
+                    position: "absolute",
+                    top: "-4px",
+                    right: "-4px",
+                    background: "#e11d48",
+                    color: "#fff",
+                    borderRadius: "999px",
+                    minWidth: "20px",
+                    height: "20px",
+                    padding: "0 4px",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    fontSize: "11px",
+                    fontWeight: "700",
+                    border: "2px solid #fff",
+                  }}>
+                    {badgeNotifications}
+                  </span>
+                )}
+              </button>
+
+              {/* PANNEAU NOTIFICATIONS - COMME FACEBOOK */}
+              {showNotifications && (
+                <div style={{
+                  position: "absolute",
+                  top: "48px",
+                  right: "0",
+                  width: "360px",
+                  maxWidth: "calc(100vw - 20px)",
+                  maxHeight: "480px",
+                  overflowY: "auto",
+                  background: "#fff",
+                  borderRadius: "12px",
+                  boxShadow: "0 8px 30px rgba(0,0,0,0.18)",
+                  zIndex: 100,
+                  padding: "12px",
+                }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "10px" }}>
+                    <strong style={{ fontSize: "18px" }}>Notifications</strong>
+                    <button type="button" onClick={() => setShowNotifications(false)} style={{ border: "none", background: "transparent", cursor: "pointer" }}><X size={18} /></button>
+                  </div>
+                  {notifications.length === 0 ? (
+                    <p style={{ color: "#65676b", fontSize: "14px" }}>Aucune notification pour le moment.</p>
+                  ) : (
+                    notifications.map((n) => (
+                      <Link
+                        key={n.id}
+                        href={n.lien}
+                        onClick={() => setShowNotifications(false)}
+                        style={{ display: "flex", gap: "10px", textDecoration: "none", color: "#111", padding: "10px 8px", borderRadius: "8px", background: notificationsVues.includes(n.id) ? "#fff" : "#f0f2f5" }}
+                      >
+                        <span style={{
+                          width: "36px",
+                          height: "36px",
+                          minWidth: "36px",
+                          borderRadius: "50%",
+                          background: n.type === "desactivee" ? "#fee2e2" : n.type === "inscription" ? "#dbeafe" : "#fef3c7",
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                        }}>
+                          {n.type === "desactivee" ? <ShieldAlert size={18} color="#dc2626" /> : n.type === "inscription" ? <Users size={18} color="#1877f2" /> : <Award size={18} color="#d97706" />}
+                        </span>
+                        <span>
+                          <span style={{ display: "block", fontWeight: "600", fontSize: "14px" }}>{n.titre}</span>
+                          <span style={{ display: "block", fontSize: "13px", color: "#65676b" }}>{n.texte}</span>
+                          <span style={{ display: "block", fontSize: "13px", color: "#1877f2", marginTop: "4px" }}>{n.lienTexte}</span>
+                        </span>
+                      </Link>
+                    ))
+                  )}
+                </div>
+              )}
+            </div>
+
             <button type="button" className={styles.topProfileButton} onClick={() => setShowProfil(true)}>
               <div className={styles.topbarUser}>
                 {photoAffichee ? <img src={photoAffichee} alt="Profil" className={styles.avatarImg} /> : <div className={styles.avatarSmall}>{initiale}</div>}
@@ -413,30 +528,6 @@ export default function FormateurDashboard() {
         </header>
 
         <div className={styles.content}>
-          {notifications.length > 0 && (
-            <section className={styles.errorMessage} style={{ display: "block" }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "10px" }}>
-                <strong>🔔 Notifications ({notifications.length})</strong>
-                <button type="button" onClick={() => setShowNotifications((v) => !v)}>{showNotifications ? "Masquer ▲" : "Voir ▼"}</button>
-              </div>
-              {showNotifications && (
-                <div style={{ marginTop: "10px", display: "flex", flexDirection: "column", gap: "8px" }}>
-                  {notifications.map((n) => (
-                    <div key={n.id} style={{ background: "#fff", borderRadius: "10px", padding: "10px 12px", color: "#111" }}>
-                      <div><strong>{n.icone} {n.titre}</strong></div>
-                      <div>{n.texte}</div>
-                      <Link href={n.lien}>{n.lienTexte}</Link>
-                    </div>
-                  ))}
-                  <button type="button" onClick={marquerNotificationsVues}>Tout marquer comme lu</button>
-                </div>
-              )}
-              {!showNotifications && (
-                <div style={{ marginTop: "8px" }}>{notifications[0].icone} {notifications[0].titre} — {notifications[0].texte}</div>
-              )}
-            </section>
-          )}
-
           <section className={styles.welcome}>
             <div className={styles.welcomeText}>
               <span className={styles.welcomeTag}>ESPACE FORMATEUR</span>
