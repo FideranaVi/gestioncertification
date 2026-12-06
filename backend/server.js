@@ -33,6 +33,8 @@ const routes = [
   ["certificatRoutesFormateur", "./routes/certificatRoutes", "/api/formateur/certificats"],
   ["certificatRoutes", "./routes/certificatRoutes", "/api/certificats"],
   ["certificatRoutesApprenant", "./routes/certificatRoutes", "/api/apprenant/certificats"],
+  // ✅ Learning Pro AI - ICI, AVANT le 404, sinon ça ne marchera jamais
+  ["aiRoutes", "./routes/aiRoutes", "/api/ai"],
 ];
 
 for (const [name, routePath, url] of routes) {
@@ -67,14 +69,10 @@ const PORT = process.env.PORT || 5000;
 const attendre = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const demarrerServeur = async () => {
-  // Le serveur écoute TOUT DE SUITE, même si la base n'est pas encore prête
-  // Comme ça Render voit que c'est Live, et on retry la base en fond
   app.listen(PORT, () => {
     console.log(`Serveur démarré sur http://localhost:${PORT}`);
   });
 
-  // Retry MySQL : 15 fois, toutes les 5 secondes = 75 secondes
-  // Clever Cloud a le temps de se réveiller
   for (let tentative = 1; tentative <= 15; tentative++) {
     try {
       await sequelize.authenticate();
@@ -84,7 +82,6 @@ const demarrerServeur = async () => {
       console.error(`Tentative MySQL ${tentative}/15 échouée : ${error.message}`);
       if (tentative === 15) {
         console.error("MySQL toujours injoignable après 15 tentatives. Le serveur reste en ligne, il réessaiera à la prochaine requête.");
-        // On NE FAIT PAS process.exit(1) -> Render reste Live
         return;
       }
       await attendre(5000);
@@ -93,7 +90,5 @@ const demarrerServeur = async () => {
 };
 
 demarrerServeur();
-const aiRoutes = require("./routes/aiRoutes");
-app.use("/api/ai", aiRoutes);
 
 module.exports = app;

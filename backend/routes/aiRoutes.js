@@ -1,23 +1,30 @@
+// backend/routes/aiRoutes.js - Learning Pro AI
 const express = require("express");
 const router = express.Router();
-const ai = require("../controllers/aiController");
+const aiController = require("../controllers/aiController");
 
-// authMiddleware peut être exporté de 2 façons selon ton projet :
-// module.exports = fonction  OU  module.exports = { authMiddleware }
-// On gère les 2 pour ne plus crasher
-const authImport = require("../middlewares/authMiddleware");
-const authMiddleware =
-  typeof authImport === "function"
-    ? authImport
-    : authImport.authMiddleware ||
-      authImport.default ||
-      authImport.verifyToken ||
-      ((req, res, next) => next()); // fallback : laisse passer si aucun middleware trouvé
+// --- Auth : gère les 2 cas (module.exports = fn OU { authMiddleware }) ---
+let authMiddleware;
+try {
+  const authMod = require("../middlewares/authMiddleware");
+  authMiddleware = typeof authMod === "function" ? authMod : authMod.authMiddleware || authMod.default || authMod.verifyToken;
+} catch (e) {
+  console.log("⚠️ authMiddleware introuvable, routes AI sans auth pour test :", e.message);
+  authMiddleware = (req, res, next) => next();
+}
 
-// Learning Pro AI - protégé par token
-// Pas de roleMiddlewares, sinon MODULE_NOT_FOUND
-router.post("/generate-quiz", authMiddleware, ai.generateQuiz);
-router.post("/chat", authMiddleware, ai.chatIA);
-router.post("/ameliorer-question", authMiddleware, ai.ameliorerQuestion);
+if (typeof authMiddleware !== "function") {
+  console.log("⚠️ authMiddleware n'est pas une fonction, fallback sans auth");
+  authMiddleware = (req, res, next) => next();
+}
+
+router.post("/chat", authMiddleware, aiController.chatIA);
+router.post("/generate-quiz", authMiddleware, aiController.generateQuiz);
+router.post("/ameliorer", authMiddleware, aiController.ameliorerQuestion);
+
+// Route de test : pour vérifier que /api/ai existe
+router.get("/test", (req, res) => {
+  res.json({ ok: true, message: "Route /api/ai OK", gemini: !!process.env.GEMINI_API_KEY });
+});
 
 module.exports = router;
