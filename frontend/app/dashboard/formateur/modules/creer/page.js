@@ -30,6 +30,9 @@ function categorieDe(f) {
 }
 const CATEGORIES = ["Toutes", "Programmation", "Bureautique", "Langues", "Design", "Autre"];
 
+// Types EXACTS acceptés par le backend : ne pas changer ces strings
+const TYPES_BLOC = ["texte", "code", "exercice", "resume"];
+
 const NOUVEAU_BLOC = (type = "texte") => ({
   type, titre: "", texte: "", code: "", langage: "",
   consigne: "", codeAvant: "", codeApres: "",
@@ -121,7 +124,10 @@ function FormulaireCreation() {
 
   // --- Blocs ---
   const modifierBloc = (i, field, value) => setBlocs((p) => p.map((b, j) => (j === i ? { ...b, [field]: value } : b)));
-  const ajouterBloc = (type = "texte") => setBlocs((p) => [...p, NOUVEAU_BLOC(type)]);
+  const ajouterBloc = (type = "texte") => {
+    if (!TYPES_BLOC.includes(type)) type = "texte";
+    setBlocs((p) => [...p, NOUVEAU_BLOC(type)]);
+  };
   const supprimerBloc = (i) => { if (blocs.length > 1) setBlocs((p) => p.filter((_, j) => j !== i)); };
   const deplacerBloc = (i, sens) => setBlocs((p) => {
     const c = [...p]; const t = i + sens;
@@ -162,25 +168,76 @@ function FormulaireCreation() {
 
     let contenu;
     if (isTexte) {
-      const valides = blocs.filter((b) => b.texte?.trim() || b.code?.trim() || b.consigne?.trim() || b.titre?.trim() || (b.points || []).some((p) => p?.trim()) || b.prochaineLecon?.trim() || b.codeApres?.trim() || (b.options || []).some((o) => o?.trim()));
-      if (!valides.length) return setErreur("Ajoute au moins une leçon.");
-      for (const b of valides) {
-        if (b.type === "texte" && !b.texte.trim()) return setErreur("Chaque leçon Texte doit avoir du texte.");
-        if (b.type === "code" && !b.code.trim()) return setErreur("Chaque leçon Code doit avoir du code.");
-        if (b.type === "exercice" && !b.consigne.trim()) return setErreur("Chaque exercice doit avoir une consigne.");
-        if (b.type === "exercice" && !(b.options || []).filter((o) => o?.trim()).length) return setErreur("Chaque exercice doit avoir des options.");
-        if (b.type === "exercice" && !b.bonneReponse?.trim()) return setErreur("Choisis la bonne réponse de chaque exercice.");
-        if (b.type === "resume" && !(b.points || []).some((p) => p?.trim())) return setErreur("Le résumé doit avoir au moins 1 point.");
+      // 1. Nettoyage des blocs : type en minuscule, champs trimés
+      // On ne garde que les blocs qui ont VRAIMENT du contenu (pas juste un titre)
+      const nettoyes = blocs
+        .map((b) => ({
+          type: String(b.type || "texte").toLowerCase().trim(),
+          titre: String(b.titre || "").trim(),
+          texte: String(b.texte || ""),
+          code: String(b.code || ""),
+          langage: String(b.langage || "").trim(),
+          consigne: String(b.consigne || ""),
+          codeAvant: String(b.codeAvant || ""),
+          codeApres: String(b.codeApres || ""),
+          options: (b.options || []).map((o) => String(o || "").trim()).filter(Boolean),
+          bonneReponse: String(b.bonneReponse || "").trim(),
+          points: (b.points || []).map((p) => String(p || "").trim()).filter(Boolean),
+          prochaineLecon: String(b.prochaineLecon || ""),
+        }))
+        .filter((b) => {
+          if (b.type === "texte") return !!b.texte.trim();
+          if (b.type === "code") return !!b.code.trim() || !!b.texte.trim();
+          if (b.type === "exercice") return !!b.consigne.trim() || !!b.texte.trim();
+          if (b.type === "resume") return b.points.length > 0 || !!b.prochaineLecon.trim();
+          return false;
+        });
+
+      if (!nettoyes.length) return setErreur("Ajoute au moins une leçon.");
+
+      // 2. Validation bloc par bloc, avec le numéro de leçon
+      for (let idx = 0; idx < nettoyes.length; idx++) {
+        const b = nettoyes[idx];
+        const n = idx + 1;
+        if (!TYPES_BLOC.includes(b.type)) return setErreur(`Leçon ${n} : Type de bloc invalide.`);
+        if (b.type === "texte" && !b.texte.trim()) return setErreur(`Leçon ${n} (Texte) : le texte est obligatoire.`);
+        if (b.type === "code" && !b.code.trim() && !b.texte.trim()) return setErreur(`Leçon ${n} (Code) : le code est obligatoire.`);
+        if (b.type === "exercice" && !b.consigne.trim() && !b.texte.trim()) return setErreur(`Leçon ${n} (Exercice) : la consigne est obligatoire.`);
+        if (b.type === "exercice" && b.options.length < 2) return setErreur(`Leçon ${n} (Exercice) : ajoute au moins 2 options.`);
+        if (b.type === "exercice" && !b.bonneReponse) return setErreur(`Leçon ${n} (Exercice) : choisis la bonne réponse.`);
+        if (b.type === "resume" && !b.points.length) return setErreur(`Leçon ${n} (Résumé) : ajoute au moins 1 point à retenir.`);
       }
-      const quizValide = quizFin.filter((q) => q.question.trim() && q.options.every((o) => o.trim()));
+
+      // 3. Quiz de fin : normalisé EXACTEMENT comme le backend l'attend
+      // - question trimée
+      // - 4 options trimées
+      // - bonneReponse en NOMBRE 0-3
+      // - on ignore les questions totalement vides
+      const quizValide = quizFin
+        .map((q) => ({
+          question: String(q.question || "").trim(),
+          options: (q.options || []).map((o) => String(o || "").trim()),
+          bonneReponse: Number(q.bonneReponse) || 0,
+        }))
+        .filter((q) => q.question);
+
       if (!quizValide.length) return setErreur("Ajoute au moins une question complète pour le quiz de fin.");
-      const nettoyes = valides.map((b) => ({
-        ...b,
-        langage: String(b.langage || "").trim(),
-        options: (b.options || []).map((o) => String(o).trim()).filter(Boolean),
-        points: (b.points || []).map((p) => String(p).trim()).filter(Boolean),
-      }));
-      contenu = { type: "texte", texte: nettoyes.map((b) => b.texte || b.consigne || b.code || (b.points || []).join(" ")).join("\n\n"), blocs: nettoyes, quizFin: quizValide };
+      for (let idx = 0; idx < quizValide.length; idx++) {
+        const q = quizValide[idx];
+        if (q.options.length !== 4 || q.options.some((o) => !o)) {
+          return setErreur(`Question ${idx + 1} du quiz : remplis les 4 options.`);
+        }
+        if (!Number.isInteger(q.bonneReponse) || q.bonneReponse < 0 || q.bonneReponse > 3) {
+          return setErreur(`Question ${idx + 1} du quiz : choisis la bonne réponse.`);
+        }
+      }
+
+      contenu = {
+        type: "texte",
+        texte: nettoyes.map((b) => b.texte || b.consigne || b.code || b.points.join(" ")).join("\n\n"),
+        blocs: nettoyes,
+        quizFin: quizValide,
+      };
     } else {
       if (!form.urlContenu.trim()) return setErreur("Ajoute le lien du contenu.");
       contenu = { type: form.typeContenu, url: form.urlContenu.trim() };
@@ -474,6 +531,9 @@ function FormulaireCreation() {
                       </label>
                     ))}
                   </div>
+                  {q.question.trim() && q.options.some((o) => !String(o || "").trim()) && (
+                    <small style={{ color: "#d93025" }}>⚠️ Remplis les 4 options pour que cette question soit acceptée.</small>
+                  )}
                 </div>
               ))}
               <button type="button" className={styles.addBtn} onClick={ajouterQuestion}>+ Ajouter une question</button>
