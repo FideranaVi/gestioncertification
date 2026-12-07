@@ -1,555 +1,319 @@
-"use client";
+// backend/controllers/moduleController.js
+const { Op } = require("sequelize");
+const Module = require("../models/Module");
+const Formation = require("../models/Formation");
 
-import { Suspense, useEffect, useMemo, useState } from "react";
-import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
-import {
-  ArrowLeft, LayoutDashboard, Search, Video, FileText, Link2, Type,
-  Code2, PenLine, Sparkles, Plus, Trash2, ChevronUp, ChevronDown,
-  Check, AlertTriangle, BookOpen, Layers, Trophy,
-} from "lucide-react";
-import styles from "./creer.module.css";
-import { obtenirApiFormateur } from "@/lib/api";
-const API = obtenirApiFormateur();
+const TYPES_BLOC_VALIDES = ["texte", "code", "exercice", "resume"];
+const TYPES_CONTENU_VALIDES = ["texte", "video", "pdf", "url"];
 
-function getToken() {
-  if (typeof window === "undefined") return "";
-  return localStorage.getItem("token") || sessionStorage.getItem("token") || "";
+/* ================= HELPERS ================= */
+
+function parseContenu(contenu) {
+  if (!contenu) return null;
+  if (typeof contenu === "string") {
+    try { return JSON.parse(contenu); } catch { return null; }
+  }
+  if (typeof contenu === "object") return contenu;
+  return null;
 }
 
-function categorieDe(f) {
-  const c = String(f.categorie || f.category || f.typeFormation || "").toLowerCase();
-  const t = String(f.titre || "").toLowerCase();
-  const txt = `${c} ${t}`;
-  if (/(word|excel|powerpoint|bureautique|office|comptab|gestion)/.test(txt)) return "Bureautique";
-  if (/(anglais|français|francais|espagnol|allemand|langue)/.test(txt)) return "Langues";
-  if (/(design|photoshop|figma|canva|graphisme)/.test(txt)) return "Design";
-  if (/(c\+\+|c#|python|java|javascript|html|css|php|sql|\bc\b|programmation|développement|dev|algo|merise)/.test(txt)) return "Programmation";
-  if (c) return c.charAt(0).toUpperCase() + c.slice(1);
-  return "Autre";
+function parseQuizFin(quizFin) {
+  if (!quizFin) return [];
+  let liste = quizFin;
+  if (typeof quizFin === "string") {
+    try { liste = JSON.parse(quizFin); } catch { return []; }
+  }
+  if (!Array.isArray(liste)) return [];
+  return liste
+    .map((q) => ({
+      question: String(q?.question || "").trim(),
+      options: Array.isArray(q?.options) ? q.options.map((o) => String(o ?? "").trim()) : [],
+      bonneReponse: Number(q?.bonneReponse) || 0,
+    }))
+    .filter((q) => q.question);
 }
-const CATEGORIES = ["Toutes", "Programmation", "Bureautique", "Langues", "Design", "Autre"];
 
-// Exactement ce que ton backend accepte
-const TYPES_BLOC = ["texte", "code", "exercice", "resume"];
-
-const NOUVEAU_BLOC = (type = "texte") => ({
-  type, titre: "", texte: "", code: "", langage: "",
-  consigne: "", codeAvant: "", codeApres: "",
-  options: ["", ""], bonneReponse: "",
-  points: [""], prochaineLecon: "",
-});
-const NOUVELLE_QUESTION = () => ({ question: "", options: ["", "", "", ""], bonneReponse: 0 });
-
-function FormulaireCreation() {
-  const router = useRouter();
-  const searchParams = useSearchParams();
-  const parametreFormation = searchParams.get("numFormation");
-
-  const [formations, setFormations] = useState([]);
-  const [modulesExistants, setModulesExistants] = useState([]);
-  const [chargement, setChargement] = useState(true);
-  const [chargementModules, setChargementModules] = useState(false);
-  const [envoi, setEnvoi] = useState(false);
-  const [erreur, setErreur] = useState("");
-  const [succes, setSucces] = useState("");
-  const [recherche, setRecherche] = useState("");
-  const [categorie, setCategorie] = useState("Toutes");
-
-  const [form, setForm] = useState({ titreModule: "", descriptionModule: "", ordre: "1", numFormation: "", typeContenu: "texte", urlContenu: "" });
-  const [blocs, setBlocs] = useState([NOUVEAU_BLOC("texte")]);
-  const [quizFin, setQuizFin] = useState([NOUVELLE_QUESTION()]);
-  const isTexte = form.typeContenu === "texte";
-
-  const formationSelectionnee = formations.find((f) => String(f.numFormation) === String(form.numFormation));
-
-  const formationsFiltrees = useMemo(() => {
-    return formations.filter((f) => {
-      if (categorie !== "Toutes" && categorieDe(f) !== categorie) return false;
-      if (recherche.trim() && !String(f.titre || "").toLowerCase().includes(recherche.trim().toLowerCase())) return false;
-      return true;
+function nettoyerBlocs(blocs) {
+  if (!Array.isArray(blocs)) return [];
+  return blocs
+    .map((b) => ({
+      type: String(b?.type || "texte").toLowerCase().trim(),
+      titre: String(b?.titre || "").trim(),
+      texte: String(b?.texte ?? ""),
+      code: String(b?.code ?? ""),
+      langage: String(b?.langage || "").trim(),
+      consigne: String(b?.consigne || ""),
+      codeAvant: String(b?.codeAvant || ""),
+      codeApres: String(b?.codeApres || ""),
+      options: Array.isArray(b?.options) ? b.options.map((o) => String(o ?? "").trim()).filter(Boolean) : [],
+      bonneReponse: String(b?.bonneReponse ?? "").trim(),
+      points: Array.isArray(b?.points) ? b.points.map((p) => String(p ?? "").trim()).filter(Boolean) : [],
+      prochaineLecon: String(b?.prochaineLecon || ""),
+    }))
+    .filter((b) => {
+      if (b.type === "texte") return !!b.texte.trim();
+      if (b.type === "code") return !!b.code.trim() || !!b.texte.trim();
+      if (b.type === "exercice") return !!b.consigne.trim() || !!b.texte.trim();
+      if (b.type === "resume") return b.points.length > 0 || !!b.prochaineLecon.trim();
+      return false;
     });
-  }, [formations, categorie, recherche]);
+}
 
-  useEffect(() => {
-    let actif = true;
-    async function chargerFormations() {
-      try {
-        const token = getToken();
-        if (!token) throw new Error("Session expirée. Veuillez vous reconnecter.");
-        const response = await fetch(`${API}/formations`, { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" });
-        const data = await response.json().catch(() => ({}));
-        if (!response.ok) throw new Error(data.message || "Impossible de charger les formations.");
-        const liste = Array.isArray(data) ? data : Array.isArray(data.formations) ? data.formations : [];
-        if (!actif) return;
-        setFormations(liste);
-        if (parametreFormation && liste.some((f) => String(f.numFormation) === String(parametreFormation))) {
-          setForm((a) => ({ ...a, numFormation: String(parametreFormation) }));
-        }
-      } catch (e) { if (actif) setErreur(e.message); }
-      finally { if (actif) setChargement(false); }
+function validerContenu(contenu) {
+  if (!contenu || typeof contenu !== "object") {
+    return { ok: false, message: "Le contenu est obligatoire." };
+  }
+  const type = String(contenu.type || "").toLowerCase().trim();
+  if (!TYPES_CONTENU_VALIDES.includes(type)) {
+    return { ok: false, message: "Type de contenu invalide." };
+  }
+
+  // --- Texte SoloLearn ---
+  if (type === "texte") {
+    const blocs = nettoyerBlocs(contenu.blocs);
+    if (!blocs.length) {
+      return { ok: false, message: "Ajoute au moins une leçon." };
     }
-    chargerFormations();
-    return () => { actif = false; };
-  }, [parametreFormation]);
-
-  useEffect(() => {
-    let actif = true;
-    async function chargerModules() {
-      if (!form.numFormation) { setModulesExistants([]); setChargementModules(false); return; }
-      setChargementModules(true);
-      try {
-        const res = await fetch(`${API}/modules?numFormation=${encodeURIComponent(form.numFormation)}`, { headers: { Authorization: `Bearer ${getToken()}` }, cache: "no-store" });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(data.message || "Impossible de charger les modules.");
-        const liste = Array.isArray(data) ? data : Array.isArray(data.modules) ? data.modules : [];
-        const modules = liste.filter((m) => String(m.numFormation) === String(form.numFormation)).sort((a, b) => Number(a.ordre) - Number(b.ordre));
-        if (!actif) return;
-        setModulesExistants(modules);
-        const prochain = modules.reduce((max, m) => Math.max(max, Number(m.ordre) || 0), 0) + 1;
-        setForm((a) => ({ ...a, ordre: String(prochain) }));
-      } catch (e) { if (actif) { setModulesExistants([]); setErreur(e.message); } }
-      finally { if (actif) setChargementModules(false); }
+    for (let i = 0; i < blocs.length; i++) {
+      const b = blocs[i];
+      const n = i + 1;
+      if (!TYPES_BLOC_VALIDES.includes(b.type)) {
+        return { ok: false, message: `Leçon ${n} : Type de bloc invalide.` };
+      }
+      if (b.type === "texte" && !b.texte.trim()) {
+        return { ok: false, message: `Leçon ${n} (Texte) : le texte est obligatoire.` };
+      }
+      if (b.type === "code" && !b.code.trim() && !b.texte.trim()) {
+        return { ok: false, message: `Leçon ${n} (Code) : le code est obligatoire.` };
+      }
+      if (b.type === "exercice" && !b.consigne.trim() && !b.texte.trim()) {
+        return { ok: false, message: `Leçon ${n} (Exercice) : la consigne est obligatoire.` };
+      }
+      if (b.type === "exercice" && b.options.length < 2) {
+        return { ok: false, message: `Leçon ${n} (Exercice) : ajoute au moins 2 options.` };
+      }
+      if (b.type === "exercice" && !b.bonneReponse) {
+        return { ok: false, message: `Leçon ${n} (Exercice) : choisis la bonne réponse.` };
+      }
+      if (b.type === "resume" && !b.points.length) {
+        return { ok: false, message: `Leçon ${n} (Résumé) : ajoute au moins 1 point à retenir.` };
+      }
     }
-    chargerModules();
-    return () => { actif = false; };
-  }, [form.numFormation]);
 
-  const modifierForm = (e) => {
-    const { name, value } = e.target;
-    if (name === "numFormation") setModulesExistants([]);
-    setForm((a) => ({ ...a, [name]: value, ...(name === "numFormation" ? { ordre: "1" } : {}) }));
-    setErreur(""); setSucces("");
-  };
-
-  // --- Blocs ---
-  const modifierBloc = (i, field, value) => setBlocs((p) => p.map((b, j) => (j === i ? { ...b, [field]: value } : b)));
-  const ajouterBloc = (type = "texte") => {
-    if (!TYPES_BLOC.includes(type)) type = "texte";
-    setBlocs((p) => [...p, NOUVEAU_BLOC(type)]);
-  };
-  const supprimerBloc = (i) => { if (blocs.length > 1) setBlocs((p) => p.filter((_, j) => j !== i)); };
-  const deplacerBloc = (i, sens) => setBlocs((p) => {
-    const c = [...p]; const t = i + sens;
-    if (t < 0 || t >= c.length) return p;
-    [c[i], c[t]] = [c[t], c[i]]; return c;
-  });
-  const modifierListe = (i, champ, idx, value) => setBlocs((p) => p.map((b, j) => {
-    if (j !== i) return b;
-    const liste = [...(b[champ] || [])]; liste[idx] = value;
-    return { ...b, [champ]: liste };
-  }));
-  const ajouterListe = (i, champ) => setBlocs((p) => p.map((b, j) => (j === i ? { ...b, [champ]: [...(b[champ] || []), ""] } : b)));
-  const supprimerListe = (i, champ, idx) => setBlocs((p) => p.map((b, j) => {
-    if (j !== i) return b;
-    if ((b[champ] || []).length <= 1) return b;
-    return { ...b, [champ]: b[champ].filter((_, k) => k !== idx) };
-  }));
-
-  // --- Quiz ---
-  const modifierQuiz = (i, field, value) => setQuizFin((p) => p.map((q, j) => (j === i ? { ...q, [field]: value } : q)));
-  const modifierOption = (qi, oi, value) => setQuizFin((p) => p.map((q, j) => {
-    if (j !== qi) return q;
-    const options = [...q.options]; options[oi] = value;
-    return { ...q, options };
-  }));
-  const ajouterQuestion = () => setQuizFin((p) => [...p, NOUVELLE_QUESTION()]);
-  const supprimerQuestion = (i) => { if (quizFin.length > 1) setQuizFin((p) => p.filter((_, j) => j !== i)); };
-
-  const enregistrer = async (e) => {
-    e.preventDefault();
-    setErreur(""); setSucces("");
-    if (!getToken()) return setErreur("Session expirée. Veuillez vous reconnecter.");
-    if (!form.numFormation) return setErreur("Choisis d'abord une formation.");
-    if (!form.titreModule.trim()) return setErreur("Le titre du module est obligatoire.");
-    const ordre = Number(form.ordre);
-    if (!Number.isInteger(ordre) || ordre < 1) return setErreur("L'ordre doit être un entier positif.");
-    if (modulesExistants.some((m) => Number(m.ordre) === ordre)) return setErreur("Cet ordre existe déjà dans cette formation.");
-
-    let contenu;
-    if (isTexte) {
-      // 1. Nettoyage blocs : type minuscule, trim, on ne garde que les blocs avec du vrai contenu
-      const nettoyes = blocs
-        .map((b) => ({
-          type: String(b.type || "texte").toLowerCase().trim(),
-          titre: String(b.titre || "").trim(),
-          texte: String(b.texte || ""),
-          code: String(b.code || ""),
-          langage: String(b.langage || "").trim(),
-          consigne: String(b.consigne || ""),
-          codeAvant: String(b.codeAvant || ""),
-          codeApres: String(b.codeApres || ""),
-          options: (b.options || []).map((o) => String(o || "").trim()).filter(Boolean),
-          bonneReponse: String(b.bonneReponse || "").trim(),
-          points: (b.points || []).map((p) => String(p || "").trim()).filter(Boolean),
-          prochaineLecon: String(b.prochaineLecon || ""),
-        }))
-        .filter((b) => {
-          if (b.type === "texte") return !!b.texte.trim();
-          if (b.type === "code") return !!b.code.trim() || !!b.texte.trim();
-          if (b.type === "exercice") return !!b.consigne.trim() || !!b.texte.trim();
-          if (b.type === "resume") return b.points.length > 0 || !!b.prochaineLecon.trim();
-          return false;
-        });
-
-      if (!nettoyes.length) return setErreur("Ajoute au moins une leçon.");
-
-      for (let idx = 0; idx < nettoyes.length; idx++) {
-        const b = nettoyes[idx];
-        const n = idx + 1;
-        if (!TYPES_BLOC.includes(b.type)) return setErreur(`Leçon ${n} : Type de bloc invalide.`);
-        if (b.type === "texte" && !b.texte.trim()) return setErreur(`Leçon ${n} (Texte) : le texte est obligatoire.`);
-        if (b.type === "code" && !b.code.trim() && !b.texte.trim()) return setErreur(`Leçon ${n} (Code) : le code est obligatoire.`);
-        if (b.type === "exercice" && !b.consigne.trim() && !b.texte.trim()) return setErreur(`Leçon ${n} (Exercice) : la consigne est obligatoire.`);
-        if (b.type === "exercice" && b.options.length < 2) return setErreur(`Leçon ${n} (Exercice) : ajoute au moins 2 options.`);
-        if (b.type === "exercice" && !b.bonneReponse) return setErreur(`Leçon ${n} (Exercice) : choisis la bonne réponse.`);
-        if (b.type === "resume" && !b.points.length) return setErreur(`Leçon ${n} (Résumé) : ajoute au moins 1 point à retenir.`);
+    const quizFin = parseQuizFin(contenu.quizFin);
+    if (!quizFin.length) {
+      return { ok: false, message: "Ajoute au moins une question complète pour le quiz de fin." };
+    }
+    for (let i = 0; i < quizFin.length; i++) {
+      const q = quizFin[i];
+      if (q.options.length !== 4 || q.options.some((o) => !o)) {
+        return { ok: false, message: `Question ${i + 1} du quiz : remplis les 4 options.` };
       }
-
-      // 2. Quiz de fin : exactement comme ton backend l'attend
-      // question trimée, 4 options trimées, bonneReponse en NOMBRE 0-3
-      // questions totalement vides ignorées
-      const quizValide = quizFin
-        .map((q) => ({
-          question: String(q.question || "").trim(),
-          options: (q.options || []).map((o) => String(o || "").trim()),
-          bonneReponse: Number(q.bonneReponse) || 0,
-        }))
-        .filter((q) => q.question);
-
-      if (!quizValide.length) return setErreur("Ajoute au moins une question complète pour le quiz de fin.");
-      for (let idx = 0; idx < quizValide.length; idx++) {
-        const q = quizValide[idx];
-        if (q.options.length !== 4 || q.options.some((o) => !o)) {
-          return setErreur(`Question ${idx + 1} du quiz : remplis les 4 options.`);
-        }
-        if (!Number.isInteger(q.bonneReponse) || q.bonneReponse < 0 || q.bonneReponse > 3) {
-          return setErreur(`Question ${idx + 1} du quiz : choisis la bonne réponse.`);
-        }
+      if (!Number.isInteger(q.bonneReponse) || q.bonneReponse < 0 || q.bonneReponse > 3) {
+        return { ok: false, message: `Question ${i + 1} du quiz : choisis la bonne réponse.` };
       }
+    }
 
-      contenu = {
+    return {
+      ok: true,
+      contenu: {
         type: "texte",
-        texte: nettoyes.map((b) => b.texte || b.consigne || b.code || b.points.join(" ")).join("\n\n"),
-        blocs: nettoyes,
-        quizFin: quizValide,
-      };
-    } else {
-      if (!form.urlContenu.trim()) return setErreur("Ajoute le lien du contenu.");
-      contenu = { type: form.typeContenu, url: form.urlContenu.trim() };
+        texte: blocs.map((b) => b.texte || b.consigne || b.code || b.points.join(" ")).join("\n\n"),
+        blocs,
+        quizFin,
+      },
+    };
+  }
+
+  // --- Video / PDF / URL (ancien fonctionnement, gardé tel quel) ---
+  if (!String(contenu.url || "").trim()) {
+    return { ok: false, message: "Le lien du contenu est obligatoire." };
+  }
+  return { ok: true, contenu: { type, url: String(contenu.url).trim() } };
+}
+
+function formaterModule(m) {
+  const obj = m.toJSON ? m.toJSON() : { ...m };
+  const contenu = parseContenu(obj.contenu);
+  return { ...obj, contenu, blocs: contenu?.blocs || [], quizFin: contenu?.quizFin || [] };
+}
+
+async function verifierFormationFormateur(numFormation, idUtilisateur) {
+  const formation = await Formation.findOne({ where: { numFormation } });
+  if (!formation) return { erreur: "Formation introuvable.", statut: 404 };
+  if (formation.idFormateur && String(formation.idFormateur) !== String(idUtilisateur)) {
+    return { erreur: "Vous n'avez pas accès à cette formation.", statut: 403 };
+  }
+  return { formation };
+}
+
+/* ================= CONTROLLERS ================= */
+
+// GET /api/.../modules/formations — formations du formateur pour le select
+exports.obtenirFormationsModules = async (req, res) => {
+  try {
+    const idUtilisateur = req.utilisateur?.idUtilisateur || req.user?.idUtilisateur || req.utilisateur?.id;
+    const formations = await Formation.findAll({
+      where: idUtilisateur ? { idFormateur: idUtilisateur } : {},
+      order: [["numFormation", "DESC"]],
+    });
+    return res.json(formations);
+  } catch (e) {
+    console.error("obtenirFormationsModules:", e);
+    return res.status(500).json({ message: "Erreur serveur." });
+  }
+};
+
+// GET /api/.../modules/statistiques
+exports.obtenirStatistiquesModules = async (req, res) => {
+  try {
+    const idUtilisateur = req.utilisateur?.idUtilisateur || req.user?.idUtilisateur || req.utilisateur?.id;
+    const whereFormation = idUtilisateur ? { idFormateur: idUtilisateur } : {};
+    const formations = await Formation.findAll({ where: whereFormation, attributes: ["numFormation"] });
+    const ids = formations.map((f) => f.numFormation);
+    const total = ids.length ? await Module.count({ where: { numFormation: { [Op.in]: ids } } }) : 0;
+    return res.json({ total, totalModules: total, totalFormations: ids.length });
+  } catch (e) {
+    console.error("obtenirStatistiquesModules:", e);
+    return res.status(500).json({ message: "Erreur serveur." });
+  }
+};
+
+// GET /api/.../modules?numFormation=...
+exports.obtenirModules = async (req, res) => {
+  try {
+    const { numFormation } = req.query;
+    const where = {};
+    if (numFormation) where.numFormation = numFormation;
+    const modules = await Module.findAll({ where, order: [["ordre", "ASC"]] });
+    return res.json(modules.map(formaterModule));
+  } catch (e) {
+    console.error("obtenirModules:", e);
+    return res.status(500).json({ message: "Erreur serveur." });
+  }
+};
+
+// GET /api/.../modules/:id
+exports.obtenirModule = async (req, res) => {
+  try {
+    const module = await Module.findByPk(req.params.id);
+    if (!module) return res.status(404).json({ message: "Module introuvable." });
+    return res.json(formaterModule(module));
+  } catch (e) {
+    console.error("obtenirModule:", e);
+    return res.status(500).json({ message: "Erreur serveur." });
+  }
+};
+
+// POST /api/.../modules
+exports.ajouterModule = async (req, res) => {
+  try {
+    const idUtilisateur = req.utilisateur?.idUtilisateur || req.user?.idUtilisateur || req.utilisateur?.id;
+    const { titreModule, descriptionModule, ordre, numFormation, contenu } = req.body;
+
+    if (!titreModule?.trim()) return res.status(400).json({ message: "Le titre du module est obligatoire." });
+    if (!numFormation) return res.status(400).json({ message: "La formation est obligatoire." });
+
+    const check = await verifierFormationFormateur(numFormation, idUtilisateur);
+    if (check.erreur) return res.status(check.statut).json({ message: check.erreur });
+
+    const ordreNum = Number(ordre);
+    if (!Number.isInteger(ordreNum) || ordreNum < 1) {
+      return res.status(400).json({ message: "L'ordre doit être un entier positif." });
+    }
+    const existe = await Module.findOne({ where: { numFormation, ordre: ordreNum } });
+    if (existe) return res.status(400).json({ message: "Cet ordre existe déjà dans cette formation." });
+
+    const contenuParse = parseContenu(contenu);
+    const validation = validerContenu(contenuParse);
+    if (!validation.ok) return res.status(400).json({ message: validation.message });
+
+    const nouveau = await Module.create({
+      titreModule: titreModule.trim(),
+      descriptionModule: String(descriptionModule || "").trim(),
+      ordre: ordreNum,
+      numFormation,
+      contenu: JSON.stringify(validation.contenu),
+    });
+    return res.status(201).json(formaterModule(nouveau));
+  } catch (e) {
+    console.error("ajouterModule:", e);
+    return res.status(500).json({ message: "Erreur serveur." });
+  }
+};
+
+// PUT /api/.../modules/:id
+exports.modifierModule = async (req, res) => {
+  try {
+    const idUtilisateur = req.utilisateur?.idUtilisateur || req.user?.idUtilisateur || req.utilisateur?.id;
+    const module = await Module.findByPk(req.params.id);
+    if (!module) return res.status(404).json({ message: "Module introuvable." });
+
+    const check = await verifierFormationFormateur(module.numFormation, idUtilisateur);
+    if (check.erreur) return res.status(check.statut).json({ message: check.erreur });
+
+    const { titreModule, descriptionModule, ordre, numFormation, contenu } = req.body;
+
+    if (numFormation && String(numFormation) !== String(module.numFormation)) {
+      const check2 = await verifierFormationFormateur(numFormation, idUtilisateur);
+      if (check2.erreur) return res.status(check2.statut).json({ message: check2.erreur });
     }
 
-    setEnvoi(true);
-    try {
-      const res = await fetch(`${API}/modules`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${getToken()}` },
-        body: JSON.stringify({ titreModule: form.titreModule.trim(), descriptionModule: form.descriptionModule.trim(), ordre, numFormation: Number(form.numFormation), contenu }),
+    let contenuFinal = parseContenu(module.contenu);
+    if (contenu !== undefined) {
+      const contenuParse = parseContenu(contenu);
+      const validation = validerContenu(contenuParse);
+      if (!validation.ok) return res.status(400).json({ message: validation.message });
+      contenuFinal = validation.contenu;
+    }
+
+    if (ordre !== undefined) {
+      const ordreNum = Number(ordre);
+      if (!Number.isInteger(ordreNum) || ordreNum < 1) {
+        return res.status(400).json({ message: "L'ordre doit être un entier positif." });
+      }
+      const existe = await Module.findOne({
+        where: {
+          numFormation: numFormation || module.numFormation,
+          ordre: ordreNum,
+          [Op.not]: { numModule: module.numModule, codeModule: module.codeModule, id: module.id },
+        },
       });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.message || "Erreur pendant la création du module.");
-      setSucces("Module créé avec succès !");
-      router.push(`/dashboard/formateur/modules?formation=${form.numFormation}`);
-      router.refresh();
-    } catch (err) { setErreur(err.message); }
-    finally { setEnvoi(false); }
-  };
+      // Fallback simple si numModule/codeModule/id ne correspondent pas au modèle
+      const existeSimple = existe || (await Module.findOne({
+        where: { numFormation: numFormation || module.numFormation, ordre: ordreNum },
+      }).then((m) => (m && String(m.numModule || m.codeModule || m.id) !== String(module.numModule || module.codeModule || module.id) ? m : null)));
+      if (existeSimple) return res.status(400).json({ message: "Cet ordre existe déjà dans cette formation." });
+      module.ordre = ordreNum;
+    }
 
-  if (chargement) return (<main className={styles.page}><div className={styles.container}><div className={styles.emptyLessons}>Chargement des formations...</div></div></main>);
+    if (titreModule !== undefined) module.titreModule = String(titreModule).trim();
+    if (descriptionModule !== undefined) module.descriptionModule = String(descriptionModule).trim();
+    if (numFormation !== undefined) module.numFormation = numFormation;
+    module.contenu = JSON.stringify(contenuFinal);
 
-  const TYPE_CONTENU = [
-    { v: "texte", Icon: Type, t: "Texte SoloLearn", d: "Texte + Code + Exercice + Quiz" },
-    { v: "video", Icon: Video, t: "Vidéo", d: "YouTube / lien vidéo" },
-    { v: "pdf", Icon: FileText, t: "PDF", d: "Document PDF" },
-    { v: "url", Icon: Link2, t: "Lien externe", d: "Site / ressource" },
-  ];
-  const TYPE_BLOC = [
-    { v: "texte", Icon: Type, t: "Texte" },
-    { v: "code", Icon: Code2, t: "Code" },
-    { v: "exercice", Icon: PenLine, t: "Exercice" },
-    { v: "resume", Icon: Sparkles, t: "Résumé" },
-  ];
+    await module.save();
+    return res.json(formaterModule(module));
+  } catch (e) {
+    console.error("modifierModule:", e);
+    return res.status(500).json({ message: "Erreur serveur." });
+  }
+};
 
-  return (
-    <main className={styles.page}>
-      <div className={styles.container}>
-        <header className={styles.header}>
-          <div>
-            <Link href="/dashboard/formateur/modules" className={styles.back}><ArrowLeft size={16} /> Retour aux modules</Link>
-            <span className={styles.eyebrow}>ESPACE FORMATEUR</span>
-            <h1>Créer un module</h1>
-            <p>Choisis une formation, écris tes leçons, ajoute le quiz.</p>
-          </div>
-          <Link href="/dashboard/formateur" className={styles.dashboardButton}><LayoutDashboard size={16} /> Tableau de bord</Link>
-        </header>
+// DELETE /api/.../modules/:id
+exports.supprimerModule = async (req, res) => {
+  try {
+    const idUtilisateur = req.utilisateur?.idUtilisateur || req.user?.idUtilisateur || req.utilisateur?.id;
+    const module = await Module.findByPk(req.params.id);
+    if (!module) return res.status(404).json({ message: "Module introuvable." });
 
-        <div className={styles.steps}>
-          <div className={`${styles.step} ${styles.active}`}><span>1</span><div><strong>Module</strong><small>Infos</small></div></div>
-          <div className={styles.stepLine} />
-          <div className={`${styles.step} ${styles.active}`}><span>2</span><div><strong>Contenu</strong><small>{isTexte ? `${blocs.length} leçon(s)` : "Vidéo / PDF / Lien"}</small></div></div>
-          <div className={styles.stepLine} />
-          <div className={`${styles.step} ${isTexte ? styles.active : ""}`}><span>3</span><div><strong>Quiz</strong><small>{isTexte ? `${quizFin.length} question(s)` : "Pas pour ce type"}</small></div></div>
-        </div>
+    const check = await verifierFormationFormateur(module.numFormation, idUtilisateur);
+    if (check.erreur) return res.status(check.statut).json({ message: check.erreur });
 
-        {erreur && <div className={styles.alertError}><AlertTriangle size={16} /> {erreur}</div>}
-        {succes && <div className={styles.alertSuccess}><Check size={16} /> {succes}</div>}
-
-        <form onSubmit={enregistrer}>
-          <section className={styles.section}>
-            <div className={styles.sectionHeading}>
-              <div className={styles.sectionNumber}>01</div>
-              <div><h2>Dans quelle formation ?</h2><p>Recherche ta formation, puis écris ton module.</p></div>
-            </div>
-
-            <div className={styles.searchRow}>
-              <span className={styles.searchIcon}><Search size={18} /></span>
-              <input type="text" placeholder="Rechercher une formation..." value={recherche} onChange={(e) => setRecherche(e.target.value)} />
-            </div>
-            <div className={styles.catRow}>
-              {CATEGORIES.map((c) => (
-                <button key={c} type="button" className={categorie === c ? styles.catActive : styles.cat} onClick={() => setCategorie(c)}>{c}</button>
-              ))}
-            </div>
-
-            <div className={styles.formGrid}>
-              <label className={`${styles.field} ${styles.fullWidth}`}>
-                <span>Formation <b>*</b></span>
-                <select name="numFormation" value={form.numFormation} onChange={modifierForm} disabled={envoi} required>
-                  <option value="">Sélectionner une formation</option>
-                  {formationsFiltrees.map((f) => (
-                    <option key={f.numFormation} value={f.numFormation}>{f.titre} — {categorieDe(f)}</option>
-                  ))}
-                </select>
-                {formations.length > 0 && formationsFiltrees.length === 0 && <small>Aucune formation dans cette catégorie / recherche.</small>}
-              </label>
-
-              {formationSelectionnee && (
-                <div className={`${styles.formationInfo} ${styles.fullWidth}`}>
-                  <div className={styles.formationIcon}><BookOpen size={20} /></div>
-                  <div><span>FORMATION SÉLECTIONNÉE • {categorieDe(formationSelectionnee).toUpperCase()}</span><strong>{formationSelectionnee.titre}</strong><small>{modulesExistants.length} module(s) existant(s)</small></div>
-                </div>
-              )}
-              <label className={styles.field}>
-                <span>Ordre du module <b>*</b></span>
-                <input type="number" name="ordre" min="1" value={form.ordre} onChange={modifierForm} disabled={!form.numFormation || envoi} required />
-                <small>Proposé automatiquement.</small>
-              </label>
-              <div className={styles.orderHelp}><Layers size={18} /><p>Les modules se suivent dans l&apos;ordre.</p></div>
-              <label className={`${styles.field} ${styles.fullWidth}`}>
-                <span>Titre du module <b>*</b></span>
-                <input type="text" name="titreModule" maxLength="150" placeholder="Écris le titre du module..." value={form.titreModule} onChange={modifierForm} required />
-                <small>{form.titreModule.length}/150</small>
-              </label>
-              <label className={`${styles.field} ${styles.fullWidth}`}>
-                <span>Description</span>
-                <textarea name="descriptionModule" maxLength="255" rows="2" placeholder="En 1 phrase, ce que l'apprenant va apprendre..." value={form.descriptionModule} onChange={modifierForm} />
-              </label>
-            </div>
-          </section>
-
-          {form.numFormation && (
-            <section className={styles.section}>
-              <div className={styles.sectionHeading}>
-                <div className={styles.sectionNumber}>02</div>
-                <div><h2>Modules déjà dans cette formation</h2><p>Pour ne pas créer 2 fois le même.</p></div>
-              </div>
-              {chargementModules ? <div className={styles.loadingModules}><div className={styles.spinner}></div>Chargement...</div>
-                : modulesExistants.length > 0 ? (
-                  <div className={styles.lessonList}>
-                    {modulesExistants.map((m) => (
-                      <div className={styles.lessonItem} key={m.codeModule || m.numModule || m.ordre}>
-                        <div className={styles.lessonNumber}>{String(m.ordre).padStart(2, "0")}</div>
-                        <div className={styles.lessonDetails}><strong>{m.titreModule}</strong><span>Module {m.ordre}</span></div>
-                        <span className={styles.lessonStatus}>Déjà créé</span>
-                      </div>
-                    ))}
-                    <div className={styles.newLesson}><Plus size={18} /><div><strong>Nouveau module</strong><small>Ordre proposé : {form.ordre || "1"}</small></div></div>
-                  </div>
-                ) : <div className={styles.emptyLessons}><BookOpen size={28} /><strong>Aucun module pour le moment</strong><p>Ce sera le premier module de cette formation.</p></div>}
-            </section>
-          )}
-
-          <section className={styles.section}>
-            <div className={styles.sectionHeading}>
-              <div className={styles.sectionNumber}>03</div>
-              <div><h2>Contenu</h2><p>Choisis un type, puis écris les leçons.</p></div>
-            </div>
-
-            <div className={styles.typeGrid}>
-              {TYPE_CONTENU.map(({ v, Icon, t, d }) => (
-                <button key={v} type="button" className={`${styles.typeCard} ${form.typeContenu === v ? styles.typeActive : ""}`} onClick={() => setForm((a) => ({ ...a, typeContenu: v }))}>
-                  <span className={styles.typeEmoji}><Icon size={24} /></span>
-                  <strong>{t}</strong><small>{d}</small>
-                  {form.typeContenu === v && <span className={styles.typeCheck}><Check size={14} /></span>}
-                </button>
-              ))}
-            </div>
-
-            {!isTexte ? (
-              <label className={`${styles.field} ${styles.fullWidth}`}>
-                <span>{form.typeContenu === "video" ? "Lien de la vidéo" : form.typeContenu === "pdf" ? "Lien du PDF" : "Lien"} <b>*</b></span>
-                <input type="url" name="urlContenu" value={form.urlContenu} onChange={modifierForm}
-                  placeholder={form.typeContenu === "video" ? "https://www.youtube.com/watch?v=..." : form.typeContenu === "pdf" ? "https://.../document.pdf" : "https://..."} required />
-              </label>
-            ) : (
-              <div>
-                <div className={styles.blocHint}><strong>Leçons — {blocs.length}</strong><span>Chaque leçon = un écran pour l&apos;apprenant, dans l&apos;ordre que tu choisis : Texte → Code → Exercice → Résumé.</span></div>
-
-                {blocs.map((bloc, i) => (
-                  <div key={i} className={styles.blocCard}>
-                    <div className={styles.blocHead}>
-                      <span className={styles.blocNum}>Leçon {i + 1}</span>
-                      <div className={styles.blocTypes}>
-                        {TYPE_BLOC.map(({ v, Icon, t }) => (
-                          <button key={v} type="button" className={`${styles.miniType} ${bloc.type === v ? styles.miniActive : ""}`} onClick={() => modifierBloc(i, "type", v)}>
-                            <Icon size={14} /> {t}
-                          </button>
-                        ))}
-                      </div>
-                      <div className={styles.blocActions}>
-                        <button type="button" onClick={() => deplacerBloc(i, -1)} disabled={i === 0} title="Monter"><ChevronUp size={16} /></button>
-                        <button type="button" onClick={() => deplacerBloc(i, 1)} disabled={i === blocs.length - 1} title="Descendre"><ChevronDown size={16} /></button>
-                        {blocs.length > 1 && <button type="button" className={styles.deleteBtn} onClick={() => supprimerBloc(i)}><Trash2 size={16} /></button>}
-                      </div>
-                    </div>
-
-                    <label className={styles.field}>
-                      <span>Titre de la leçon</span>
-                      <input type="text" placeholder="Écris le titre de la leçon..." value={bloc.titre} onChange={(e) => modifierBloc(i, "titre", e.target.value)} />
-                    </label>
-
-                    {bloc.type === "texte" && (
-                      <label className={styles.field}><span>Texte du cours <b>*</b></span>
-                        <textarea rows="5" placeholder="Écris ton cours ici, en phrases simples..." value={bloc.texte} onChange={(e) => modifierBloc(i, "texte", e.target.value)} />
-                      </label>
-                    )}
-                    {bloc.type === "code" && (
-                      <>
-                        <label className={styles.field}><span>Explication (optionnel)</span>
-                          <textarea rows="2" placeholder="Explique ce que fait le code..." value={bloc.texte} onChange={(e) => modifierBloc(i, "texte", e.target.value)} />
-                        </label>
-                        <div className={styles.formGrid}>
-                          <label className={styles.field}><span>Langage / Logiciel</span>
-                            <input type="text" placeholder="Écris ce que tu veux : C, Rust, Go, Kotlin, Dart, Word, Excel..." value={bloc.langage || ""} onChange={(e) => modifierBloc(i, "langage", e.target.value)} />
-                            <small>Champ libre — tu écris ce que tu veux.</small>
-                          </label>
-                          <label className={`${styles.field} ${styles.fullWidth}`}><span>Code <b>*</b></span>
-                            <textarea className={styles.codeInput} rows="6" placeholder="Écris ton code / ta formule ici..." value={bloc.code} onChange={(e) => modifierBloc(i, "code", e.target.value)} />
-                          </label>
-                        </div>
-                      </>
-                    )}
-                    {bloc.type === "exercice" && (
-                      <>
-                        <label className={styles.field}><span>Consigne <b>*</b></span>
-                          <textarea rows="2" placeholder="Écris la consigne..." value={bloc.consigne} onChange={(e) => modifierBloc(i, "consigne", e.target.value)} />
-                        </label>
-                        <div className={styles.formGrid}>
-                          <label className={styles.field}><span>Code avant le trou</span>
-                            <input type="text" placeholder="Vide si le trou est au début" value={bloc.codeAvant || ""} onChange={(e) => modifierBloc(i, "codeAvant", e.target.value)} />
-                          </label>
-                          <label className={styles.field}><span>Code après le trou</span>
-                            <input type="text" placeholder='Ex : ("Bonjour");' value={bloc.codeApres || ""} onChange={(e) => modifierBloc(i, "codeApres", e.target.value)} />
-                            <small>L&apos;apprenant verra : ____ {bloc.codeApres || ""}</small>
-                          </label>
-                        </div>
-                        <label className={styles.field}><span>Options cliquables <b>*</b></span>
-                          {(bloc.options || []).map((opt, oi) => (
-                            <div key={oi} className={styles.optionRow} style={{ marginBottom: 6 }}>
-                              <input type="text" placeholder={`Option ${oi + 1}`} value={opt} onChange={(e) => modifierListe(i, "options", oi, e.target.value)} />
-                              <button type="button" className={styles.deleteBtn} onClick={() => supprimerListe(i, "options", oi)}>×</button>
-                            </div>
-                          ))}
-                          <button type="button" className={styles.addBtn} onClick={() => ajouterListe(i, "options")}>+ Ajouter une option</button>
-                        </label>
-                        <label className={styles.field}><span>Bonne réponse <b>*</b></span>
-                          <select value={bloc.bonneReponse || ""} onChange={(e) => modifierBloc(i, "bonneReponse", e.target.value)}>
-                            <option value="">-- Choisir --</option>
-                            {(bloc.options || []).filter((o) => o?.trim()).map((o, oi) => <option key={oi} value={o}>{o}</option>)}
-                          </select>
-                        </label>
-                        <div className={styles.blocHint}><span>Aperçu apprenant : <b>{bloc.codeAvant} ____ {bloc.codeApres}</b> + boutons [{(bloc.options || []).filter(Boolean).join(" / ")}]</span></div>
-                      </>
-                    )}
-                    {bloc.type === "resume" && (
-                      <>
-                        <label className={styles.field}><span>Points à retenir <b>*</b></span>
-                          {(bloc.points || []).map((pt, pi) => (
-                            <div key={pi} className={styles.optionRow} style={{ marginBottom: 6 }}>
-                              <Sparkles size={16} />
-                              <input type="text" placeholder="Écris un point à retenir..." value={pt} onChange={(e) => modifierListe(i, "points", pi, e.target.value)} />
-                              <button type="button" className={styles.deleteBtn} onClick={() => supprimerListe(i, "points", pi)}>×</button>
-                            </div>
-                          ))}
-                          <button type="button" className={styles.addBtn} onClick={() => ajouterListe(i, "points")}>+ Ajouter un point</button>
-                        </label>
-                        <label className={styles.field}><span>Dans la prochaine leçon...</span>
-                          <textarea rows="2" placeholder="Écris ce que l'apprenant verra après..." value={bloc.prochaineLecon || ""} onChange={(e) => modifierBloc(i, "prochaineLecon", e.target.value)} />
-                        </label>
-                      </>
-                    )}
-                  </div>
-                ))}
-
-                <div className={styles.addRow}>
-                  <button type="button" className={styles.addBtn} onClick={() => ajouterBloc("texte")}><Plus size={15} /> Texte</button>
-                  <button type="button" className={styles.addBtn} onClick={() => ajouterBloc("code")}><Plus size={15} /> Code</button>
-                  <button type="button" className={styles.addBtn} onClick={() => ajouterBloc("exercice")}><Plus size={15} /> Exercice</button>
-                  <button type="button" className={styles.addBtn} onClick={() => ajouterBloc("resume")}><Plus size={15} /> Résumé</button>
-                </div>
-              </div>
-            )}
-          </section>
-
-          {isTexte && (
-            <section className={styles.section}>
-              <div className={styles.sectionHeading}>
-                <div className={styles.sectionNumber}>04</div>
-                <div><h2>Quiz de fin de module</h2><p>Pour débloquer le module suivant. Pas de tentative, juste réussir pour passer.</p></div>
-              </div>
-              <div className={styles.quizInfo}><Trophy size={18} /><p><strong>Comment ça marche ?</strong> L&apos;apprenant lit les leçons, passe ce quiz, et si il réussit, le module suivant se débloque.</p></div>
-              {quizFin.map((q, qi) => (
-                <div key={qi} className={styles.quizCard}>
-                  <div className={styles.blocHead}>
-                    <span className={styles.blocNum}>Question {qi + 1}</span>
-                    {quizFin.length > 1 && <button type="button" className={styles.deleteBtn} onClick={() => supprimerQuestion(qi)}><Trash2 size={16} /></button>}
-                  </div>
-                  <label className={styles.field}><span>Question <b>*</b></span>
-                    <input type="text" placeholder="Écris ta question..." value={q.question} onChange={(e) => modifierQuiz(qi, "question", e.target.value)} />
-                  </label>
-                  <div className={styles.optionsGrid}>
-                    {q.options.map((opt, oi) => (
-                      <label key={oi} className={`${styles.optionRow} ${q.bonneReponse === oi ? styles.optionCorrect : ""}`}>
-                        <input type="radio" name={`bonne-${qi}`} checked={q.bonneReponse === oi} onChange={() => modifierQuiz(qi, "bonneReponse", oi)} />
-                        <span>{["A", "B", "C", "D"][oi]}</span>
-                        <input type="text" placeholder={`Option ${["A", "B", "C", "D"][oi]}`} value={opt} onChange={(e) => modifierOption(qi, oi, e.target.value)} />
-                        {q.bonneReponse === oi && <b className={styles.badgeCorrect}><Check size={13} /> Bonne réponse</b>}
-                      </label>
-                    ))}
-                  </div>
-                  {q.question.trim() && q.options.some((o) => !String(o || "").trim()) && (
-                    <small style={{ color: "#d93025" }}>⚠️ Remplis les 4 options pour que cette question soit acceptée.</small>
-                  )}
-                </div>
-              ))}
-              <button type="button" className={styles.addBtn} onClick={ajouterQuestion}>+ Ajouter une question</button>
-            </section>
-          )}
-
-          <footer className={styles.footer}>
-            <Link href="/dashboard/formateur/modules" className={styles.cancelButton}>Annuler</Link>
-            <button type="submit" className={styles.submitButton} disabled={envoi || chargement || chargementModules}>{envoi ? "Enregistrement..." : "Créer le module →"}</button>
-          </footer>
-        </form>
-      </div>
-    </main>
-  );
-}
-
-export default function CreerModulePage() {
-  return (
-    <Suspense fallback={<main className={styles.page}><p>Chargement de l&apos;éditeur...</p></main>}>
-      <FormulaireCreation />
-    </Suspense>
-  );
-}
+    await module.destroy();
+    return res.json({ message: "Module supprimé." });
+  } catch (e) {
+    console.error("supprimerModule:", e);
+    return res.status(500).json({ message: "Erreur serveur." });
+  }
+};
