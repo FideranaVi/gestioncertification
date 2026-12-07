@@ -8,7 +8,6 @@
 .headerActions { display: flex; gap: 10px; align-items: center; }
 .dashboardButton { background: #fff; border: 1px solid #ddd; padding: 9px 12px; border-radius: 999px; font-weight: 600; font-size: 13px; color: #1c1e21; text-decoration: none; white-space: nowrap; }
 .headerIcon { width: 38px; height: 38px; border-radius: 50%; background: #1877f2; color: #fff; display: grid; place-items: center; }
-
 .steps { display: flex; align-items: center; gap: 8px; background: #fff; border-radius: 16px; padding: 12px 16px; margin-bottom: 16px; box-shadow: 0 1px 2px rgba(0,0,0,.08); }
 .step { display: flex; gap: 8px; align-items: center; opacity: .45; }
 .step.active { opacity: 1; }
@@ -17,7 +16,6 @@
 .step strong { display: block; font-size: 13px; line-height: 1.1; }
 .step small { color: #65676b; font-size: 11px; }
 .stepLine { flex: 1; height: 2px; background: #e4e6eb; border-radius: 2px; }
-
 .section { background: #fff; border-radius: 16px; padding: 18px; margin-bottom: 16px; box-shadow: 0 1px 2px rgba(0,0,0,.08); }
 .sectionHeading { display: flex; gap: 12px; margin-bottom: 16px; }
 .sectionNumber { width: 36px; height: 36px; border-radius: 10px; background: #1877f2; color: #fff; display: grid; place-items: center; font-weight: 800; font-size: 13px; flex-shrink: 0; }
@@ -36,7 +34,6 @@
 .formationInfo small { color: #65676b; font-size: 12px; word-break: break-all; }
 .orderHelp { display: flex; gap: 8px; background: #fff8e1; border-radius: 10px; padding: 10px; font-size: 12px; color: #5a4a00; align-items: flex-start; }
 .orderHelp p { margin: 0; }
-
 .lessonList { display: flex; flex-direction: column; gap: 8px; }
 .lessonItem { display: flex; align-items: center; gap: 12px; padding: 11px 12px; border: 1px solid #e4e6eb; border-radius: 12px; }
 .lessonNumber { background: #f0f2f5; border-radius: 8px; padding: 6px 9px; font-weight: 800; font-size: 12px; }
@@ -55,7 +52,6 @@
 .loadingModules { display: flex; gap: 8px; align-items: center; color: #65676b; font-size: 13px; }
 .spinner { width: 18px; height: 18px; border: 2px solid #ddd; border-top-color: #1877f2; border-radius: 50%; animation: spin 0.8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
-
 .typeGrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 16px; }
 .typeCard { position: relative; text-align: left; background: #fff; border: 1.5px solid #e4e6eb; border-radius: 14px; padding: 14px 12px; cursor: pointer; }
 .typeCard:hover { border-color: #1877f2; }
@@ -64,20 +60,27 @@
 .typeCard strong { display: block; font-size: 13px; }
 .typeCard small { color: #65676b; font-size: 11px; line-height: 1.3; display: block; margin-top: 2px; }
 .typeCheck { position: absolute; top: 8px; right: 8px; width: 20px; height: 20px; border-radius: 50%; background: #1877f2; color: #fff; display: grid; place-items: center; font-size: 11px; }
-
 .blocHint { display: flex; flex-direction: column; gap: 2px; background: #e7f3ff; border-radius: 12px; padding: 12px; margin-bottom: 12px; font-size: 13px; }
 .blocHint span { color: #65676b; font-weight: 400; }
+.blocHint strong { font-size: 13px; }
 .blocCard { border: 1px solid #e4e6eb; border-radius: 14px; padding: 14px; margin-bottom: 12px; background: #fff; }
 .blocHead { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
-.blocNum { background: #1c1e21; color: #fff; font-size: 11px; font-weight: 800; padding: 5px 9px; border-radius: 999px; }
+.blocNum { background: #1c1e21; color: #fff; font-size: 11px; font-weight: 800; padding: 5px 9px; border-radius: 999px; white-space: nowrap; }
 .blocTypes { display: flex; gap: 6px; flex-wrap: wrap; flex: 1; }
 .miniType { border: 1px solid #ddd; background: #f0f2f5; padding: 6px 10px; border-radius: 999px; font-size: 12px; cursor: pointer; }
 .miniActive { background: #1877f2; color: #fff; border-color: #1877f2; }
-.deleteBtn { border: none; background: #fdecea; padding: 7px 10px; border-radius: 8px; cursor: pointer; }
+.deleteBtn { border: none; background: #fdecea; padding: 7px 10px; border-radius: 8px; cursor: pointer; flex-shrink: 0; }
 .codeInput { font-family: ui-monospace, monospace; background: #1c1e21 !important; color: #d4f8c8 !important; }
 .addRow { display: flex; gap: 8px; flex-wrap: wrap; }
 .addBtn { border: 1.5px dashed #1877f2; background: #e7f3ff; color: #1877f2; font-weight: 700; padding: 9px 14px; border-radius: 999px; cursor: pointer; font-size: 13px; }
-
+.blocActions { display: flex; gap: 6px; align-items: center; margin-left: auto; }
+.blocActions button { width: 32px; height: 32px; border: 1px solid #e4e6eb; border-radius: 8px; background: #fff; cursor: pointer; font-size: 14px; }
+.blocActions button:disabled { opacity: .35; cursor: not-allowed; }
+.trouPreview { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; background: #1c1e21; color: #fff; padding: 14px; border-radius: 10px; font-family: ui-monospace, monospace; font-size: 14px; margin-top: 6px; }
+.trouBlank { background: #fff; color: #1c1e21; padding: 3px 14px; border-radius: 6px; min-width: 70px; text-align: center; font-weight: 700; }
+.resumePreview { border: 1px solid #1877f2; border-radius: 12px; padding: 14px; margin-top: 6px; background: #f8fbff; }
+.resumePreview strong { display: block; margin-bottom: 6px; }
+.resumePreview ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 400; }
 .quizInfo { display: flex; gap: 10px; background: #fff8e1; padding: 12px; border-radius: 12px; font-size: 13px; margin-bottom: 12px; }
 .quizInfo p { margin: 0; line-height: 1.5; }
 .quizCard { border: 1px solid #e4e6eb; border-radius: 14px; padding: 14px; margin-bottom: 12px; }
@@ -87,17 +90,17 @@
 .optionCorrect { border-color: #42b72a; background: #eafbe6; }
 .badgeCorrect { font-size: 10px; color: #2f8f1f; white-space: nowrap; }
 .quizHelp { color: #65676b; font-size: 12px; display: block; margin-top: 8px; }
-
 .alertError { background: #fdecea; color: #b3261e; padding: 12px; border-radius: 12px; font-size: 13px; margin-bottom: 14px; font-weight: 600; }
 .alertSuccess { background: #eafbe6; color: #2f8f1f; padding: 12px; border-radius: 12px; font-size: 13px; margin-bottom: 14px; font-weight: 600; }
 .footer { display: flex; justify-content: space-between; gap: 12px; margin-top: 6px; }
 .cancelButton { padding: 12px 18px; border-radius: 999px; background: #fff; border: 1px solid #ddd; font-weight: 700; color: #1c1e21; text-decoration: none; }
 .submitButton { background: #1877f2; color: #fff; border: none; padding: 12px 20px; border-radius: 999px; font-weight: 800; cursor: pointer; font-size: 14px; }
 .submitButton:disabled { opacity: .6; }
-
 @media (max-width: 640px) {
   .header { flex-direction: column; }
   .formGrid, .typeGrid, .optionsGrid { grid-template-columns: 1fr; }
   .footer { flex-direction: column; }
   .cancelButton, .submitButton { text-align: center; }
+  .blocHead { flex-direction: column; align-items: flex-start; }
+  .blocActions { margin-left: 0; }
 }

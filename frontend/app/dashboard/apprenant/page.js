@@ -4,31 +4,27 @@ import { useEffect, useMemo, useState, useRef } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  LayoutDashboard,
   BookOpen,
-  Layers,
   FileText,
   CheckCircle2,
   Trophy,
-  BarChart3,
   GraduationCap,
-  ArrowRight,
   User,
   Mail,
   LogOut,
   Camera,
   X,
-  Lock,
+  ChevronDown,
 } from "lucide-react";
 import styles from "./apprenant.module.css";
 
 import { obtenirApiApprenant } from "@/lib/api";
 const API = obtenirApiApprenant();
 
-// --- Logique : on ne compte que ce qui est TERMINE / DEBLOQUE ---
+// --- Ta logique, inchangée ---
 function estTermine(statut) {
   const s = String(statut || "").toLowerCase();
-  return s === "termine" || s === "terminé" || s === "termine" || s === "completed" || s === "fini" || s === "valide";
+  return s === "termine" || s === "terminé" || s === "completed" || s === "fini" || s === "valide";
 }
 function estInscrit(f) {
   if (f.inscrit === true || f.estInscrit === true || f.suivi === true) return true;
@@ -47,12 +43,15 @@ export default function ApprenantDashboard() {
   const [dashboard, setDashboard] = useState(null);
   const [chargement, setChargement] = useState(true);
   const [erreur, setErreur] = useState("");
+  const [onglet, setOnglet] = useState("encours");
+  const [showMenu, setShowMenu] = useState(false);
   const [showProfil, setShowProfil] = useState(false);
   const [photoProfil, setPhotoProfil] = useState(() => {
     if (typeof window === "undefined") return "";
     return localStorage.getItem("photoProfil") || "";
   });
   const fileRef = useRef(null);
+  const menuRef = useRef(null);
 
   useEffect(() => {
     let annule = false;
@@ -76,6 +75,14 @@ export default function ApprenantDashboard() {
     };
     chargerDashboard();
     return () => { annule = true; };
+  }, []);
+
+  useEffect(() => {
+    const fermer = (e) => {
+      if (menuRef.current && !menuRef.current.contains(e.target)) setShowMenu(false);
+    };
+    document.addEventListener("mousedown", fermer);
+    return () => document.removeEventListener("mousedown", fermer);
   }, []);
 
   const changerPhoto = (e) => {
@@ -104,40 +111,33 @@ export default function ApprenantDashboard() {
     const formations = dashboard?.formations || [];
     const tentatives = dashboard?.tentatives || [];
     const stats = dashboard?.statistiques || {};
+    const certificatsListe = dashboard?.certificats || dashboard?.listeCertificats || [];
 
-    // Formations inscrites seulement, pas toutes les formations disponibles
     const formationsInscrites = formations.filter(estInscrit);
-    // Si le backend ne renvoie que les inscrites, on prend tout
     const baseFormations = formationsInscrites.length > 0 || formations.length === 0 ? formationsInscrites : formations;
 
     let modulesTermines = 0;
     let quizDebloques = 0;
-
     baseFormations.forEach((f) => {
       modulesDe(f).forEach((m) => {
         const termine = estTermine(m.statut) || estTermine(m.etat) || m.termine === true || m.progression === 100;
         if (termine) {
           modulesTermines += 1;
-          // Quiz débloqué UNIQUEMENT si son module est terminé
           quizDebloques += quizDeModule(m).length || 1;
         }
       });
     });
 
-    // Si backend donne déjà les bons chiffres, on les préfère
-    const modulesTerminesFinal = stats.modulesTermines ?? stats.nombreModulesTermines ?? stats.modulesTermine ?? modulesTermines;
-    const quizDisponiblesFinal = stats.quizDisponibles ?? stats.nombreQuizDisponibles ?? stats.quizDebloques ?? quizDebloques;
-    const quizTerminesFinal = stats.tentativesTerminees ?? stats.quizTermines ?? stats.nombreQuizTermines ?? tentatives.filter((t) => estTermine(t.statut)).length;
-
     return {
       formations: baseFormations,
       tentatives,
       stats,
+      certificatsListe: Array.isArray(certificatsListe) ? certificatsListe : [],
       formationsInscrites: stats.nombreFormationsInscrites ?? stats.nombreFormations ?? baseFormations.length,
-      modulesTermines: modulesTerminesFinal,
-      quizDisponibles: quizDisponiblesFinal,
-      quizTermines: quizTerminesFinal,
-      certificats: stats.nombreCertificats ?? 0,
+      modulesTermines: stats.modulesTermines ?? stats.nombreModulesTermines ?? stats.modulesTermine ?? modulesTermines,
+      quizDisponibles: stats.quizDisponibles ?? stats.nombreQuizDisponibles ?? stats.quizDebloques ?? quizDebloques,
+      quizTermines: stats.tentativesTerminees ?? stats.quizTermines ?? stats.nombreQuizTermines ?? tentatives.filter((t) => estTermine(t.statut)).length,
+      certificats: stats.nombreCertificats ?? (Array.isArray(certificatsListe) ? certificatsListe.length : 0),
     };
   }, [dashboard]);
 
@@ -164,160 +164,147 @@ export default function ApprenantDashboard() {
 
   const utilisateur = dashboard?.utilisateur || {};
   const formations = calculs.formations;
-  const tentatives = calculs.tentatives;
   const nomComplet = `${utilisateur.nom || ""} ${utilisateur.prenom || ""}`.trim();
-  const initiale = utilisateur.nom?.charAt(0)?.toUpperCase() || "A";
+  const initiale = utilisateur.nom?.charAt(0)?.toUpperCase() || utilisateur.prenom?.charAt(0)?.toUpperCase() || "A";
   const photoAffichee = utilisateur.photo || utilisateur.picture || photoProfil;
 
-  // Cartes : JAMAIS de total modules / total quiz
-  const cartes = [
-    { titre: "Formations inscrites", valeur: calculs.formationsInscrites, icone: <BookOpen size={22} />, lien: "/dashboard/apprenant/formations", sous: "Formations que tu suis" },
-    { titre: "Modules terminés", valeur: calculs.modulesTermines, icone: <Layers size={22} />, lien: "/dashboard/apprenant/formations", sous: "Seuls les modules terminés comptent" },
-    { titre: "Quiz débloqués", valeur: calculs.quizDisponibles, icone: <FileText size={22} />, lien: "/dashboard/apprenant/quiz", sous: "Débloqué après module terminé" },
-    { titre: "Quiz terminés", valeur: calculs.quizTermines, icone: <CheckCircle2 size={22} />, lien: "/dashboard/apprenant/resultats", sous: "Tentatives terminées" },
-    { titre: "Certificats", valeur: calculs.certificats, icone: <Trophy size={22} />, lien: "/dashboard/apprenant/certificats", sous: "Validés par le formateur" },
-  ];
+  const avecProgression = formations.map((f, index) => {
+    const mods = modulesDe(f);
+    const termines = mods.filter((m) => estTermine(m.statut) || estTermine(m.etat) || m.termine === true || m.progression === 100).length;
+    const total = mods.length || Number(f.nombreModules) || Number(f.totalModules) || 0;
+    const pct = total > 0 ? Math.round((termines / total) * 100) : (Number(f.progression) || 0);
+    const estTerminee = total > 0 ? termines >= total : pct >= 100;
+    return { ...f, _key: f.numFormation ?? index, _termines: termines, _total: total, _pct: pct, _estTerminee: estTerminee };
+  });
 
-  const activitesRecentes = [...tentatives]
-    .sort((a, b) => new Date(b.dateTentative || 0) - new Date(a.dateTentative || 0))
-    .slice(0, 5);
+  const enCours = avecProgression.filter((f) => !f._estTerminee);
+  const terminees = avecProgression.filter((f) => f._estTerminee);
+  const listeAffichee = onglet === "encours" ? enCours : terminees;
+  const aContinuer = enCours[0] || terminees[0] || null;
+  const resteListe = listeAffichee.filter((f) => f._key !== aContinuer?._key);
+
+  const iconeFormation = (titre) => {
+    const t = String(titre || "").toLowerCase();
+    if (t.includes("python")) return "🐍";
+    if (t.includes("c++") || t.includes("c#") || t.includes("java")) return "💻";
+    if (t.includes("ia") || t.includes("donnée") || t.includes("data")) return "📊";
+    if (t.includes("html") || t.includes("web")) return "🌐";
+    return "📚";
+  };
+
+  const nomCertificat = (c) => c.titreFormation || c.formation?.titre || c.titre || c.nomFormation || "Certificat";
+  const dateCertificat = (c) => c.dateObtention || c.dateValidation || c.dateCreation || c.createdAt || "";
 
   return (
-    <div className={styles.dashboard}>
-      <aside className={styles.sidebar}>
-        <Link href="/dashboard/apprenant" className={styles.logo}>
-          <span className={styles.logoIcon}>L</span>
-          <span>LEARNING <strong>PRO</strong></span>
-        </Link>
-        <div className={styles.menuLabel}>MENU PRINCIPAL</div>
-        <nav className={styles.navigation}>
-          <Link href="/dashboard/apprenant" className={`${styles.navLink} ${styles.active}`}><LayoutDashboard size={20} /> Tableau de bord</Link>
-          <Link href="/dashboard/apprenant/formations" className={styles.navLink}><BookOpen size={20} /> Mes formations</Link>
-          <Link href="/dashboard/apprenant/quiz" className={styles.navLink}><FileText size={20} /> Quiz</Link>
-          <Link href="/dashboard/apprenant/resultats" className={styles.navLink}><BarChart3 size={20} /> Mes résultats</Link>
-          <Link href="/dashboard/apprenant/certificats" className={styles.navLink}><Trophy size={20} /> Mes certificats</Link>
-          <Link href="/dashboard/apprenant/profil" className={styles.navLink}><User size={20} /> Mon profil</Link>
-        </nav>
-        <div className={styles.sidebarBottom}>
-          <button type="button" className={styles.profileMiniButton} onClick={() => setShowProfil(true)}>
-            <div className={styles.profileMini}>
-              {photoAffichee ? <img src={photoAffichee} alt="Profil" className={styles.avatarImg} /> : <div className={styles.avatar}>{initiale}</div>}
-              <div className={styles.profileText}><strong>{nomComplet || "Apprenant"}</strong><small>Apprenant • Voir mon profil</small></div>
+    <div className={styles.page}>
+      {/* ===== BARRE EN HAUT = TON ANCIENNE SIDEBAR, JUSTE EN HAUT ===== */}
+      <header className={styles.topbar}>
+        <div className={styles.topbarInner}>
+          <Link href="/dashboard/apprenant" className={styles.logo}>
+            <span className={styles.logoIcon}>L</span>
+            <span>LEARNING <strong>PRO</strong></span>
+          </Link>
+
+          <nav className={styles.topNav}>
+            <Link href="/dashboard/apprenant" className={`${styles.topNavLink} ${styles.topNavActive}`}>Tableau de bord</Link>
+            <Link href="/dashboard/apprenant/formations" className={styles.topNavLink}>Mes formations</Link>
+            <Link href="/dashboard/apprenant/resultats" className={styles.topNavLink}>Mes résultats</Link>
+            <Link href="/dashboard/apprenant/certificats" className={styles.topNavLink}>Mes certificats</Link>
+            <Link href="/dashboard/apprenant/profil" className={styles.topNavLink}>Mon profil</Link>
+          </nav>
+
+          <div className={styles.topRight}>
+            <div className={styles.profileWrap} ref={menuRef}>
+              <button type="button" className={styles.avatarButton} onClick={() => setShowMenu((v) => !v)}>
+                {photoAffichee ? <img src={photoAffichee} alt="Profil" className={styles.avatarImg} /> : <span className={styles.avatar}>{initiale}</span>}
+                <ChevronDown size={16} />
+              </button>
+              {showMenu && (
+                <div className={styles.dropdown}>
+                  <div className={styles.dropdownName}>{nomComplet || "Apprenant"}</div>
+                  <button type="button" className={styles.dropdownItem} onClick={() => { setShowMenu(false); setShowProfil(true); }}>Aller au profil</button>
+                  <Link href="/dashboard/apprenant/profil" className={styles.dropdownItem} onClick={() => setShowMenu(false)}>Paramètres</Link>
+                  <Link href="/dashboard/apprenant/formations" className={styles.dropdownItem} onClick={() => setShowMenu(false)}>Aide</Link>
+                  <button type="button" className={`${styles.dropdownItem} ${styles.dropdownLogout}`} onClick={deconnecter}>Se déconnecter</button>
+                </div>
+              )}
             </div>
+          </div>
+        </div>
+      </header>
+
+      {/* ===== MES COURS — pas de Bonjour ===== */}
+      <main className={styles.main}>
+        <h1 className={styles.title}>Mes cours</h1>
+
+        <div className={styles.tabs}>
+          <button type="button" className={onglet === "encours" ? styles.tabActive : styles.tab} onClick={() => setOnglet("encours")}>
+            En cours <span className={styles.tabCount}>{enCours.length}</span>
+          </button>
+          <button type="button" className={onglet === "termine" ? styles.tabActive : styles.tab} onClick={() => setOnglet("termine")}>
+            Terminé <span className={styles.tabCount}>{terminees.length}</span>
           </button>
         </div>
-      </aside>
 
-      <main className={styles.main}>
-        <header className={styles.topbar}>
-          <div><h2>Tableau de bord</h2><p>Votre espace d&apos;apprentissage</p></div>
-          <button type="button" className={styles.topProfileButton} onClick={() => setShowProfil(true)}>
-            <div className={styles.topProfile}>
-              {photoAffichee ? <img src={photoAffichee} alt="Profil" className={styles.avatarImg} /> : <div className={styles.avatar}>{initiale}</div>}
-              <div className={styles.profileText}><strong>{nomComplet || "Apprenant"}</strong><small>Apprenant</small></div>
-            </div>
-          </button>
-        </header>
-
-        <section className={styles.content}>
-          <section className={styles.welcome}>
-            <div className={styles.welcomeContent}>
-              <span className={styles.welcomeTag}>ESPACE APPRENANT</span>
-              <h1>Bonjour, {utilisateur.prenom || utilisateur.nom || "Apprenant"} !</h1>
-              <p>Bienvenue sur votre espace Learning Pro. Termine un module pour débloquer son quiz.</p>
-              <Link href="/dashboard/apprenant/formations" className={styles.primaryButton}>Découvrir les formations <ArrowRight size={18} /></Link>
-            </div>
-            <div className={styles.welcomeIllustration}><GraduationCap size={72} /></div>
-          </section>
-
-          <div className={styles.sectionHeader}>
-            <div><h2>Vue d&apos;ensemble</h2><p>Voici le résumé de votre apprentissage. Les modules et quiz non terminés ne sont pas comptés.</p></div>
+        {listeAffichee.length === 0 ? (
+          <div className={styles.emptyState}>
+            <span className={styles.emptyIcon}><BookOpen size={44} /></span>
+            <strong>{onglet === "encours" ? "Aucun cours en cours" : "Aucun cours terminé"}</strong>
+            <p>{onglet === "encours" ? "Inscris-toi à une formation pour commencer." : "Termine un cours pour le voir ici."}</p>
+            <Link href="/dashboard/apprenant/formations" className={styles.primaryButton}>Découvrir les formations</Link>
           </div>
-
-          <div className={styles.statsGrid}>
-            {cartes.map((carte) => (
-              <Link href={carte.lien} key={carte.titre} className={styles.statCard}>
-                <div className={styles.statIcon}>{carte.icone}</div>
-                <div className={styles.statInfo}><p>{carte.titre}</p><h2>{carte.valeur}</h2><small>{carte.sous}</small></div>
-                <span className={styles.statArrow}><ArrowRight size={16} /></span>
-              </Link>
-            ))}
-          </div>
-
-          <div className={styles.bottomGrid}>
-            <section className={styles.panel}>
-              <div className={styles.panelHeader}>
-                <div><h2>Mes formations</h2><p>Formations où tu es inscrit.</p></div>
-                <Link href="/dashboard/apprenant/formations">Voir tout <span>→</span></Link>
-              </div>
-              {formations.length > 0 ? (
-                <div className={styles.formationList}>
-                  {formations.slice(0, 4).map((formation, index) => {
-                    const mods = modulesDe(formation);
-                    const termines = mods.filter((m) => estTermine(m.statut) || estTermine(m.etat) || m.termine === true || m.progression === 100).length;
-                    const quizDebloque = termines > 0;
-                    return (
-                      <div className={styles.formationItem} key={formation.numFormation ?? index}>
-                        <div className={styles.formationIcon}><FileText size={20} /></div>
-                        <div className={styles.formationInfo}>
-                          <strong>{formation.titre}</strong>
-                          <p>{formation.description || "Aucune description disponible."}</p>
-                          <span className={styles.formationProgress}>
-                            {termines > 0 ? `${termines} module(s) terminé(s)` : "Aucun module terminé pour l'instant"}
-                            {" • "}
-                            {quizDebloque ? "Quiz débloqué" : "Quiz verrouillé — termine un module"}
-                          </span>
-                        </div>
-                        {!quizDebloque && <span className={styles.lockBadge}><Lock size={13} /> Quiz verrouillé</span>}
-                      </div>
-                    );
-                  })}
-                </div>
-              ) : (
-                <div className={styles.emptyState}>
-                  <span className={styles.emptyIcon}><BookOpen size={44} /></span>
-                  <strong>Aucune formation suivie</strong>
-                  <p>Inscris-toi à une formation pour commencer.</p>
-                </div>
-              )}
-            </section>
-
-            <section className={styles.panel}>
-              <div className={styles.panelHeader}>
-                <div><h2>Activités récentes</h2><p>Vos dernières tentatives de quiz.</p></div>
-                <Link href="/dashboard/apprenant/resultats">Voir tout <span>→</span></Link>
-              </div>
-              {activitesRecentes.length > 0 ? (
-                <div className={styles.activityList}>
-                  {activitesRecentes.map((tentative, index) => (
-                    <div className={styles.activityItem} key={tentative.idTentative ?? index}>
-                      <div className={styles.activityIcon}><FileText size={20} /></div>
-                      <div className={styles.activityInfo}>
-                        <strong>Quiz #{tentative.idQuiz ?? "—"}</strong>
-                        <p>{tentative.statut || "En cours"}{" · "}Score : {tentative.score ?? "Non disponible"}</p>
-                        <small>{tentative.dateTentative ? new Date(tentative.dateTentative).toLocaleDateString("fr-FR") : "Date non disponible"}</small>
-                      </div>
+        ) : (
+          <>
+            {aContinuer && onglet === "encours" && (
+              <div className={styles.featured}>
+                <div className={styles.featuredTop}>
+                  <div className={styles.featuredInfo}>
+                    <span className={styles.featuredIcon}>{iconeFormation(aContinuer.titre)}</span>
+                    <div>
+                      <small className={styles.continuerLabel}>CONTINUER</small>
+                      <strong className={styles.featuredTitle}>{aContinuer.titre}</strong>
                     </div>
-                  ))}
+                  </div>
+                  <Link href={`/dashboard/apprenant/formations?formation=${aContinuer.numFormation ?? ""}`} className={styles.resumeButton}>Reprendre</Link>
                 </div>
-              ) : (
-                <div className={styles.emptyState}>
-                  <span className={styles.emptyIcon}><FileText size={44} /></span>
-                  <strong>Aucune activité récente</strong>
-                  <p>Termine un module pour débloquer ton premier quiz.</p>
+                <div className={styles.featuredPct}>
+                  <strong>{aContinuer._pct}%</strong>
+                  <span>{aContinuer._termines} sur {aContinuer._total} leçons</span>
                 </div>
-              )}
-            </section>
-          </div>
+                <div className={styles.progressTrack}><div className={styles.progressFill} style={{ width: `${aContinuer._pct}%` }} /></div>
+              </div>
+            )}
 
-          <footer className={styles.footer}>© {new Date().getFullYear()} Learning Pro. Tous droits réservés.</footer>
-        </section>
+            <div className={styles.courseList}>
+              {(onglet === "encours" ? resteListe : listeAffichee).map((f) => (
+                <Link key={f._key} href={`/dashboard/apprenant/formations?formation=${f.numFormation ?? ""}`} className={styles.courseCard}>
+                  <span className={styles.courseIcon}>{iconeFormation(f.titre)}</span>
+                  <div className={styles.courseInfo}>
+                    <strong>{f.titre}</strong>
+                    <small>{f._termines} sur {f._total} leçons</small>
+                  </div>
+                  <div className={styles.courseRight}>
+                    <div className={styles.miniProgress}><div className={styles.miniFill} style={{ width: `${f._pct}%` }} /></div>
+                    <span className={styles.miniPct}>{f._pct}%</span>
+                    <span className={styles.dots}>⋯</span>
+                  </div>
+                  {f._estTerminee && <span className={styles.doneBadge}><CheckCircle2 size={16} /> Terminé</span>}
+                </Link>
+              ))}
+            </div>
+          </>
+        )}
+
+        <footer className={styles.footer}>© {new Date().getFullYear()} Learning Pro. Tous droits réservés.</footer>
       </main>
 
+      {/* ===== PROFIL SIMPLIFIÉ — comme tes captures, que ce qui existe ===== */}
       {showProfil && (
         <div className={styles.profilOverlay} onClick={() => setShowProfil(false)}>
           <div className={styles.profilModal} onClick={(e) => e.stopPropagation()}>
             <button type="button" className={styles.profilClose} onClick={() => setShowProfil(false)}><X size={20} /></button>
+
+            {/* Header profil — comme capture 1, sans XP / Abonnés / Série */}
             <div className={styles.profilHeader}>
               <div className={styles.profilPhotoWrap}>
                 {photoAffichee ? <img src={photoAffichee} alt="Profil" className={styles.profilPhoto} /> : <div className={styles.profilAvatar}>{initiale}</div>}
@@ -326,14 +313,67 @@ export default function ApprenantDashboard() {
               </div>
               <h2>{nomComplet || "Apprenant"}</h2>
               <span className={styles.profilRole}>Apprenant</span>
+              <p className={styles.profilEmail}>{utilisateur.email || "Non renseignée"}</p>
+              <div className={styles.profilChiffres}>
+                <span><strong>{calculs.formationsInscrites}</strong> formation(s)</span>
+                <span><strong>{calculs.modulesTermines}</strong> module(s) terminé(s)</span>
+                <span><strong>{calculs.certificats}</strong> certificat(s)</span>
+              </div>
             </div>
+
+            {/* Progression des cours — comme capture 2 */}
+            <div className={styles.profilSection}>
+              <div className={styles.profilSectionHead}>
+                <h3>Progression des cours</h3>
+                <Link href="/dashboard/apprenant/formations">Gérer</Link>
+              </div>
+              {avecProgression.length === 0 ? (
+                <p className={styles.profilVide}>Aucune formation suivie.</p>
+              ) : (
+                avecProgression.slice(0, 3).map((f) => (
+                  <Link key={f._key} href={`/dashboard/apprenant/formations?formation=${f.numFormation ?? ""}`} className={styles.profilCourse}>
+                    <span className={styles.profilCourseIcon}>{iconeFormation(f.titre)}</span>
+                    <div className={styles.profilCourseInfo}>
+                      <strong>{f.titre}</strong>
+                      <small>{f._estTerminee ? "Terminé" : "En cours"} • {f._termines} sur {f._total} leçons • {f._pct}%</small>
+                    </div>
+                    <span className={styles.profilPlay}>▷</span>
+                  </Link>
+                ))
+              )}
+              <Link href="/dashboard/apprenant/formations" className={styles.profilOutlineBtn}>Parcourir les cours</Link>
+            </div>
+
+            {/* Certificats — comme capture 3 */}
+            <div className={styles.profilSection}>
+              <div className={styles.profilSectionHead}>
+                <h3>Certificats</h3>
+                <Link href="/dashboard/apprenant/certificats">Voir tout</Link>
+              </div>
+              {calculs.certificatsListe.length > 0 ? (
+                <div className={styles.certGrid}>
+                  {calculs.certificatsListe.slice(0, 3).map((c, i) => (
+                    <Link key={c.idCertificat || c.numCertificat || i} href="/dashboard/apprenant/certificats" className={styles.certCard}>
+                      <span className={styles.certIcon}>🏆</span>
+                      <strong>{nomCertificat(c)}</strong>
+                      {dateCertificat(c) && <small>{new Date(dateCertificat(c)).toLocaleDateString("fr-FR")}</small>}
+                    </Link>
+                  ))}
+                </div>
+              ) : (
+                <div className={styles.profilVide}>
+                  <p>{calculs.certificats > 0 ? `${calculs.certificats} certificat(s) validé(s).` : "Aucun certificat pour le moment."}</p>
+                  <Link href="/dashboard/apprenant/certificats" className={styles.profilOutlineBtn}>Voir mes certificats</Link>
+                </div>
+              )}
+            </div>
+
             <div className={styles.profilInfos}>
               <div className={styles.profilRow}><User size={18} /><div><small>Nom complet</small><strong>{nomComplet || "Non renseigné"}</strong></div></div>
               <div className={styles.profilRow}><Mail size={18} /><div><small>Adresse email</small><strong>{utilisateur.email || "Non renseignée"}</strong></div></div>
               <div className={styles.profilRow}><GraduationCap size={18} /><div><small>Rôle</small><strong>Apprenant</strong></div></div>
-              <div className={styles.profilRow}><Trophy size={18} /><div><small>Certificats obtenus</small><strong>{calculs.certificats}</strong></div></div>
-              <div className={styles.profilRow}><Layers size={18} /><div><small>Modules terminés</small><strong>{calculs.modulesTermines}</strong></div></div>
             </div>
+
             <Link href="/dashboard/apprenant/profil" className={styles.profilFullButton}>Voir mon profil complet</Link>
             <button type="button" className={styles.profilLogout} onClick={deconnecter}><LogOut size={18} /> Se déconnecter</button>
           </div>

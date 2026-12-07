@@ -67,16 +67,29 @@
 
 .blocHint { display: flex; flex-direction: column; gap: 2px; background: #e7f3ff; border-radius: 12px; padding: 12px; margin-bottom: 12px; font-size: 13px; }
 .blocHint span { color: #65676b; font-weight: 400; }
+.blocHint strong { font-size: 13px; }
 .blocCard { border: 1px solid #e4e6eb; border-radius: 14px; padding: 14px; margin-bottom: 12px; background: #fff; }
 .blocHead { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
-.blocNum { background: #1c1e21; color: #fff; font-size: 11px; font-weight: 800; padding: 5px 9px; border-radius: 999px; }
+.blocNum { background: #1c1e21; color: #fff; font-size: 11px; font-weight: 800; padding: 5px 9px; border-radius: 999px; white-space: nowrap; }
 .blocTypes { display: flex; gap: 6px; flex-wrap: wrap; flex: 1; }
 .miniType { border: 1px solid #ddd; background: #f0f2f5; padding: 6px 10px; border-radius: 999px; font-size: 12px; cursor: pointer; }
 .miniActive { background: #1877f2; color: #fff; border-color: #1877f2; }
-.deleteBtn { border: none; background: #fdecea; padding: 7px 10px; border-radius: 8px; cursor: pointer; }
+.deleteBtn { border: none; background: #fdecea; padding: 7px 10px; border-radius: 8px; cursor: pointer; flex-shrink: 0; }
 .codeInput { font-family: ui-monospace, monospace; background: #1c1e21 !important; color: #d4f8c8 !important; }
 .addRow { display: flex; gap: 8px; flex-wrap: wrap; }
 .addBtn { border: 1.5px dashed #1877f2; background: #e7f3ff; color: #1877f2; font-weight: 700; padding: 9px 14px; border-radius: 999px; cursor: pointer; font-size: 13px; }
+
+/* --- NOUVEAU : boutons ↑ / ↓ pour changer l'ordre des blocs --- */
+.blocActions { display: flex; gap: 6px; align-items: center; margin-left: auto; }
+.blocActions button { width: 32px; height: 32px; border: 1px solid #e4e6eb; border-radius: 8px; background: #fff; cursor: pointer; font-size: 14px; }
+.blocActions button:disabled { opacity: .35; cursor: not-allowed; }
+
+/* --- NOUVEAU : exercice à trou + résumé --- */
+.trouPreview { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; background: #1c1e21; color: #fff; padding: 14px; border-radius: 10px; font-family: ui-monospace, monospace; font-size: 14px; margin-top: 6px; }
+.trouBlank { background: #fff; color: #1c1e21; padding: 3px 14px; border-radius: 6px; min-width: 70px; text-align: center; font-weight: 700; }
+.resumePreview { border: 1px solid #1877f2; border-radius: 12px; padding: 14px; margin-top: 6px; background: #f8fbff; }
+.resumePreview strong { display: block; margin-bottom: 6px; }
+.resumePreview ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 400; }
 
 .quizInfo { display: flex; gap: 10px; background: #fff8e1; padding: 12px; border-radius: 12px; font-size: 13px; margin-bottom: 12px; }
 .quizInfo p { margin: 0; line-height: 1.5; }
@@ -100,4 +113,6 @@
   .formGrid, .typeGrid, .optionsGrid { grid-template-columns: 1fr; }
   .footer { flex-direction: column; }
   .cancelButton, .submitButton { text-align: center; }
+  .blocHead { flex-direction: column; align-items: flex-start; }
+  .blocActions { margin-left: 0; }
 }

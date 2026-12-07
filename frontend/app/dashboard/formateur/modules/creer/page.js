@@ -12,6 +12,7 @@ function getToken() {
   return localStorage.getItem("token") || sessionStorage.getItem("token") || "";
 }
 
+// --- BLOC : texte / code / exercice à trou / resume ---
 const NOUVEAU_BLOC = () => ({
   type: "texte",
   titre: "",
@@ -19,6 +20,14 @@ const NOUVEAU_BLOC = () => ({
   code: "",
   langage: "javascript",
   consigne: "",
+  // Exercice à trou — comme capture 2 : print ____ ("Welcome")
+  codeAvant: "",
+  codeApres: "",
+  options: ["print", "send"],
+  bonneReponse: "print",
+  // Résumé — comme capture 3 : Leçons à retenir
+  points: [""],
+  prochaineLecon: "",
 });
 
 const NOUVELLE_QUESTION = () => ({
@@ -49,7 +58,6 @@ function FormulaireCreation() {
     urlContenu: ""
   });
 
-  // --- NOUVEAU : Blocs SoloLearn + Quiz fin module ---
   const [blocs, setBlocs] = useState([NOUVEAU_BLOC()]);
   const [quizFin, setQuizFin] = useState([NOUVELLE_QUESTION()]);
 
@@ -141,6 +149,55 @@ function FormulaireCreation() {
     if (blocs.length === 1) return;
     setBlocs((prev) => prev.filter((_, i) => i !== index));
   };
+  const deplacerBloc = (index, sens) => {
+    setBlocs((prev) => {
+      const copie = [...prev];
+      const cible = index + sens;
+      if (cible < 0 || cible >= copie.length) return prev;
+      const tmp = copie[index];
+      copie[index] = copie[cible];
+      copie[cible] = tmp;
+      return copie;
+    });
+  };
+  // Exercice à trou : options
+  const modifierOptionBloc = (blocIndex, optIndex, value) => {
+    setBlocs((prev) => prev.map((b, i) => {
+      if (i !== blocIndex) return b;
+      const options = [...(b.options || [])];
+      options[optIndex] = value;
+      return { ...b, options };
+    }));
+  };
+  const ajouterOptionBloc = (blocIndex) => {
+    setBlocs((prev) => prev.map((b, i) => (i === blocIndex ? { ...b, options: [...(b.options || []), ""] } : b)));
+  };
+  const supprimerOptionBloc = (blocIndex, optIndex) => {
+    setBlocs((prev) => prev.map((b, i) => {
+      if (i !== blocIndex) return b;
+      if ((b.options || []).length <= 2) return b;
+      return { ...b, options: b.options.filter((_, j) => j !== optIndex) };
+    }));
+  };
+  // Résumé : points
+  const modifierPointBloc = (blocIndex, pointIndex, value) => {
+    setBlocs((prev) => prev.map((b, i) => {
+      if (i !== blocIndex) return b;
+      const points = [...(b.points || [])];
+      points[pointIndex] = value;
+      return { ...b, points };
+    }));
+  };
+  const ajouterPointBloc = (blocIndex) => {
+    setBlocs((prev) => prev.map((b, i) => (i === blocIndex ? { ...b, points: [...(b.points || []), ""] } : b)));
+  };
+  const supprimerPointBloc = (blocIndex, pointIndex) => {
+    setBlocs((prev) => prev.map((b, i) => {
+      if (i !== blocIndex) return b;
+      if ((b.points || []).length <= 1) return b;
+      return { ...b, points: b.points.filter((_, j) => j !== pointIndex) };
+    }));
+  };
 
   // --- Quiz ---
   const modifierQuiz = (index, field, value) => {
@@ -172,25 +229,36 @@ function FormulaireCreation() {
     if (!Number.isInteger(ordre) || ordre < 1) { setErreur("L'ordre doit être un entier positif."); return; }
     if (modulesExistants.some((m) => Number(m.ordre) === ordre)) { setErreur("Cet ordre existe déjà dans cette formation."); return; }
 
-    // --- Validation contenu ---
     let contenu;
     if (isTexte) {
-      // Au moins 1 bloc rempli
-      const blocsValides = blocs.filter((b) => (b.texte?.trim() || b.code?.trim() || b.consigne?.trim() || b.titre?.trim()));
-      if (blocsValides.length === 0) { setErreur("Ajoutez au moins un bloc de contenu (texte, code ou exercice)."); return; }
+      const blocsValides = blocs.filter((b) =>
+        b.texte?.trim() || b.code?.trim() || b.consigne?.trim() || b.titre?.trim() ||
+        (b.points || []).some((p) => p?.trim()) || b.prochaineLecon?.trim() ||
+        b.codeApres?.trim() || (b.options || []).some((o) => o?.trim())
+      );
+      if (blocsValides.length === 0) { setErreur("Ajoutez au moins un bloc de contenu (texte, code, exercice ou résumé)."); return; }
       for (const b of blocsValides) {
         if (b.type === "texte" && !b.texte.trim()) { setErreur("Chaque bloc texte doit avoir du texte."); return; }
         if (b.type === "code" && !b.code.trim() && !b.texte.trim()) { setErreur("Chaque bloc code doit avoir du code."); return; }
-        if (b.type === "exercice" && !b.consigne.trim() && !b.texte.trim()) { setErreur("Chaque exercice doit avoir une consigne."); return; }
+        if (b.type === "exercice" && !b.consigne.trim() && !b.texte.trim() && !b.codeApres.trim()) { setErreur("Chaque exercice doit avoir une consigne."); return; }
+        if (b.type === "exercice" && !(b.options || []).some((o) => o?.trim())) { setErreur("Chaque exercice à trou doit avoir au moins 2 options."); return; }
+        if (b.type === "exercice" && !b.bonneReponse?.trim()) { setErreur("Chaque exercice à trou doit avoir une bonne réponse."); return; }
+        if (b.type === "resume" && !(b.points || []).some((p) => p?.trim())) { setErreur("Le résumé doit avoir au moins 1 point à retenir."); return; }
       }
-      // Quiz : au moins 1 question complète
       const quizValide = quizFin.filter((q) => q.question.trim() && q.options.every((o) => o.trim()));
       if (quizValide.length === 0) { setErreur("Ajoutez au moins une question complète pour le quiz de fin de module."); return; }
 
+      // On nettoie les blocs avant envoi : options / points sans vides
+      const blocsNettoyes = blocsValides.map((b) => ({
+        ...b,
+        options: (b.options || []).map((o) => String(o).trim()).filter(Boolean),
+        points: (b.points || []).map((p) => String(p).trim()).filter(Boolean),
+      }));
+
       contenu = {
         type: "texte",
-        texte: blocsValides.map((b) => b.texte || b.consigne || b.code).join("\n\n"),
-        blocs: blocsValides,
+        texte: blocsNettoyes.map((b) => b.texte || b.consigne || b.code || (b.points || []).join(" ")).join("\n\n"),
+        blocs: blocsNettoyes,
         quizFin: quizValide,
       };
     } else {
@@ -249,7 +317,6 @@ function FormulaireCreation() {
           </div>
         </header>
 
-        {/* Progression SoloLearn */}
         <div className={styles.steps}>
           <div className={`${styles.step} ${styles.active}`}><span>1</span><div><strong>Module</strong><small>Infos</small></div></div>
           <div className={styles.stepLine} />
@@ -262,7 +329,6 @@ function FormulaireCreation() {
         {succes && <div className={styles.alertSuccess}>✓ {succes}</div>}
 
         <form onSubmit={enregistrer}>
-          {/* 01 */}
           <section className={styles.section}>
             <div className={styles.sectionHeading}>
               <div className={styles.sectionNumber}>01</div>
@@ -326,14 +392,12 @@ function FormulaireCreation() {
             </section>
           )}
 
-          {/* 03 CONTENU */}
           <section className={styles.section}>
             <div className={styles.sectionHeading}>
               <div className={styles.sectionNumber}>03</div>
               <div><h2>Contenu pédagogique</h2><p>Choisissez un type, puis créez les leçons.</p></div>
             </div>
 
-            {/* Choix type style SoloLearn */}
             <div className={styles.typeGrid}>
               {[
                 { v: "video", e: "🎥", t: "Vidéo", d: "YouTube / lien vidéo" },
@@ -368,7 +432,7 @@ function FormulaireCreation() {
               <div>
                 <div className={styles.blocHint}>
                   <strong>🧩 Leçons du module — {blocs.length}</strong>
-                  <span>Chaque bloc = une leçon SoloLearn. L&apos;apprenant les lit dans l&apos;ordre.</span>
+                  <span>Chaque bloc = une leçon SoloLearn. L&apos;apprenant les lit dans l&apos;ordre : Texte → Code → Exercice → Résumé.</span>
                 </div>
 
                 {blocs.map((bloc, i) => (
@@ -376,31 +440,35 @@ function FormulaireCreation() {
                     <div className={styles.blocHead}>
                       <span className={styles.blocNum}>Leçon {i + 1}</span>
                       <div className={styles.blocTypes}>
-                        {["texte", "code", "exercice"].map((t) => (
+                        {["texte", "code", "exercice", "resume"].map((t) => (
                           <button key={t} type="button" className={`${styles.miniType} ${bloc.type === t ? styles.miniActive : ""}`} onClick={() => modifierBloc(i, "type", t)}>
-                            {t === "texte" ? "📝 Texte" : t === "code" ? "💻 Code" : "✏️ Exercice"}
+                            {t === "texte" ? "📝 Texte" : t === "code" ? "💻 Code" : t === "exercice" ? "✏ Exercice" : "⭐ Résumé"}
                           </button>
                         ))}
                       </div>
-                      {blocs.length > 1 && <button type="button" className={styles.deleteBtn} onClick={() => supprimerBloc(i)}>🗑️</button>}
+                      <div className={styles.blocActions}>
+                        <button type="button" onClick={() => deplacerBloc(i, -1)} disabled={i === 0} title="Monter">↑</button>
+                        <button type="button" onClick={() => deplacerBloc(i, 1)} disabled={i === blocs.length - 1} title="Descendre">↓</button>
+                        {blocs.length > 1 && <button type="button" className={styles.deleteBtn} onClick={() => supprimerBloc(i)}>🗑</button>}
+                      </div>
                     </div>
 
                     <label className={styles.field}>
                       <span>Titre de la leçon</span>
-                      <input type="text" placeholder={bloc.type === "texte" ? "Ex : C'est quoi une variable ?" : bloc.type === "code" ? "Ex : Exemple de code" : "Ex : À toi de jouer"} value={bloc.titre} onChange={(e) => modifierBloc(i, "titre", e.target.value)} />
+                      <input type="text" placeholder={bloc.type === "texte" ? "Ex : C'est quoi une variable ?" : bloc.type === "code" ? "Ex : Exemple de code" : bloc.type === "exercice" ? "Ex : À toi de jouer" : "Ex : Leçons à retenir"} value={bloc.titre} onChange={(e) => modifierBloc(i, "titre", e.target.value)} />
                     </label>
 
                     {bloc.type === "texte" && (
                       <label className={styles.field}>
                         <span>Texte du cours <b>*</b></span>
-                        <textarea rows="5" placeholder="Écris ton cours ici..." value={bloc.texte} onChange={(e) => modifierBloc(i, "texte", e.target.value)} />
+                        <textarea rows="5" placeholder="Écris ton cours ici... Ex : Un programme informatique est une suite d'instructions..." value={bloc.texte} onChange={(e) => modifierBloc(i, "texte", e.target.value)} />
                       </label>
                     )}
                     {bloc.type === "code" && (
                       <>
                         <label className={styles.field}>
                           <span>Explication (optionnel)</span>
-                          <textarea rows="2" placeholder="Explique le code..." value={bloc.texte} onChange={(e) => modifierBloc(i, "texte", e.target.value)} />
+                          <textarea rows="2" placeholder="Explique le code... Ex : Voici un exemple avec print()" value={bloc.texte} onChange={(e) => modifierBloc(i, "texte", e.target.value)} />
                         </label>
                         <div className={styles.formGrid}>
                           <label className={styles.field}>
@@ -417,7 +485,7 @@ function FormulaireCreation() {
                           </label>
                           <label className={`${styles.field} ${styles.fullWidth}`}>
                             <span>Code <b>*</b></span>
-                            <textarea className={styles.codeInput} rows="6" placeholder={"x = 5\nprint(x)"} value={bloc.code} onChange={(e) => modifierBloc(i, "code", e.target.value)} />
+                            <textarea className={styles.codeInput} rows="6" placeholder={"print('Welcome to our website')"} value={bloc.code} onChange={(e) => modifierBloc(i, "code", e.target.value)} />
                           </label>
                         </div>
                       </>
@@ -426,11 +494,65 @@ function FormulaireCreation() {
                       <>
                         <label className={styles.field}>
                           <span>Consigne <b>*</b></span>
-                          <textarea rows="3" placeholder="Ex : Crée une variable nom = ..." value={bloc.consigne} onChange={(e) => modifierBloc(i, "consigne", e.target.value)} />
+                          <textarea rows="2" placeholder="Ex : Complete the line of code below so that it prints 'Welcome to our website'..." value={bloc.consigne} onChange={(e) => modifierBloc(i, "consigne", e.target.value)} />
                         </label>
                         <label className={styles.field}>
                           <span>Texte / aide (optionnel)</span>
                           <textarea rows="2" placeholder="Indice..." value={bloc.texte} onChange={(e) => modifierBloc(i, "texte", e.target.value)} />
+                        </label>
+                        <div className={styles.formGrid}>
+                          <label className={styles.field}>
+                            <span>Code avant le trou</span>
+                            <input type="text" placeholder="Ex : (vide si le trou est au début)" value={bloc.codeAvant || ""} onChange={(e) => modifierBloc(i, "codeAvant", e.target.value)} />
+                          </label>
+                          <label className={styles.field}>
+                            <span>Code après le trou <b>*</b></span>
+                            <input type="text" placeholder={"Ex : (\"Welcome to our website\")"} value={bloc.codeApres || ""} onChange={(e) => modifierBloc(i, "codeApres", e.target.value)} />
+                            <small>L&apos;apprenant verra : ____ {bloc.codeApres || "(\"Welcome\")"}</small>
+                          </label>
+                        </div>
+                        <label className={styles.field}>
+                          <span>Options cliquables <b>*</b></span>
+                          {(bloc.options || []).map((opt, oi) => (
+                            <div key={oi} className={styles.optionRow} style={{ marginBottom: 6 }}>
+                              <input type="text" placeholder={oi === 0 ? "print" : oi === 1 ? "send" : `Option ${oi + 1}`} value={opt} onChange={(e) => modifierOptionBloc(i, oi, e.target.value)} />
+                              <button type="button" className={styles.deleteBtn} onClick={() => supprimerOptionBloc(i, oi)}>✖</button>
+                            </div>
+                          ))}
+                          <button type="button" className={styles.addBtn} onClick={() => ajouterOptionBloc(i)}>+ Ajouter une option</button>
+                        </label>
+                        <label className={styles.field}>
+                          <span>Bonne réponse <b>*</b></span>
+                          <select value={bloc.bonneReponse || ""} onChange={(e) => modifierBloc(i, "bonneReponse", e.target.value)}>
+                            <option value="">-- Choisir la bonne réponse --</option>
+                            {(bloc.options || []).filter((o) => o?.trim()).map((o, oi) => (
+                              <option key={oi} value={o}>{o}</option>
+                            ))}
+                          </select>
+                          <small>Doit être exactement une des options ci-dessus. L&apos;apprenant clique dessus puis sur Vérifier.</small>
+                        </label>
+                        <div className={styles.blocHint}>
+                          <span>👀 Aperçu apprenant : <b>{bloc.codeAvant} ____ {bloc.codeApres}</b> + boutons [{(bloc.options || []).filter(Boolean).join(" / ")}]</span>
+                        </div>
+                      </>
+                    )}
+                    {bloc.type === "resume" && (
+                      <>
+                        <label className={styles.field}>
+                          <span>Points à retenir <b>*</b></span>
+                          {(bloc.points || []).map((pt, pi) => (
+                            <div key={pi} className={styles.optionRow} style={{ marginBottom: 6 }}>
+                              <span>🌟</span>
+                              <input type="text" placeholder="Ex : print() est utilisé pour afficher un message à l'écran" value={pt} onChange={(e) => modifierPointBloc(i, pi, e.target.value)} />
+                              <button type="button" className={styles.deleteBtn} onClick={() => supprimerPointBloc(i, pi)}>✖</button>
+                            </div>
+                          ))}
+                          <button type="button" className={styles.addBtn} onClick={() => ajouterPointBloc(i)}>+ Ajouter un point</button>
+                        </label>
+                        <label className={styles.field}>
+                          <span>Dans la prochaine leçon...</span>
+                          <textarea rows="2" placeholder="Ex : tu apprendras à écrire du code pour stocker des informations et les utiliser." value={bloc.prochaineLecon || ""} onChange={(e) => modifierBloc(i, "prochaineLecon", e.target.value)} />
+                          <small>Affiché dans l&apos;encadré ℹ️ à la fin du résumé.</small>
                         </label>
                       </>
                     )}
@@ -440,7 +562,8 @@ function FormulaireCreation() {
                 <div className={styles.addRow}>
                   <button type="button" className={styles.addBtn} onClick={() => ajouterBloc("texte")}>＋ Texte</button>
                   <button type="button" className={styles.addBtn} onClick={() => ajouterBloc("code")}>＋ Code</button>
-                  <button type="button" className={styles.addBtn} onClick={() => ajouterBloc("exercice")}>＋ Exercice</button>
+                  <button type="button" className={styles.addBtn} onClick={() => ajouterBloc("exercice")}>＋ Exercice à trou</button>
+                  <button type="button" className={styles.addBtn} onClick={() => ajouterBloc("resume")}>＋ Résumé</button>
                 </div>
               </div>
             )}
@@ -453,7 +576,6 @@ function FormulaireCreation() {
             )}
           </section>
 
-          {/* 04 QUIZ - seulement pour texte */}
           {isTexte && (
             <section className={styles.section}>
               <div className={styles.sectionHeading}>
@@ -470,7 +592,7 @@ function FormulaireCreation() {
                 <div key={qi} className={styles.quizCard}>
                   <div className={styles.blocHead}>
                     <span className={styles.blocNum}>Question {qi + 1}</span>
-                    {quizFin.length > 1 && <button type="button" className={styles.deleteBtn} onClick={() => supprimerQuestion(qi)}>🗑️</button>}
+                    {quizFin.length > 1 && <button type="button" className={styles.deleteBtn} onClick={() => supprimerQuestion(qi)}>🗑</button>}
                   </div>
                   <label className={styles.field}>
                     <span>Question <b>*</b></span>
