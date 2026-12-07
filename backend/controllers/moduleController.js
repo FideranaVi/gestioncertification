@@ -1,4 +1,3 @@
-
 const { Op } = require("sequelize");
 const Module = require("../models/Module");
 const Formation = require("../models/Formation");
@@ -61,12 +60,115 @@ const validerContenu = (contenu) => {
   }
 
   const type = String(data.type || "").toLowerCase().trim();
+
+  // --- TEXTE / CODE / EXERCICE (style SoloLearn) ---
+  if (["texte", "code", "exercice"].includes(type)) {
+    const texte = typeof data.texte === "string" ? data.texte.trim() : "";
+    const code = typeof data.code === "string" ? data.code : "";
+    const titreContenu = typeof data.titre === "string" ? data.titre.trim() : "";
+    const langage = typeof data.langage === "string" ? data.langage.trim() : "";
+    const consigne = typeof data.consigne === "string" ? data.consigne.trim() : "";
+
+    // NOUVEAU : blocs SoloLearn + quiz de fin
+    const blocs = Array.isArray(data.blocs) ? data.blocs : [];
+    const quizFin = Array.isArray(data.quizFin) ? data.quizFin : [];
+
+    // Si blocs présents -> on valide les blocs
+    if (blocs.length > 0) {
+      for (const b of blocs) {
+        if (!b || typeof b !== "object") {
+          return { valide: false, message: "Un bloc de contenu est invalide." };
+        }
+        const t = String(b.type || "").toLowerCase();
+        if (!["texte", "code", "exercice"].includes(t)) {
+          return { valide: false, message: "Type de bloc invalide." };
+        }
+        if (t === "texte" && !String(b.texte || "").trim()) {
+          return { valide: false, message: "Chaque bloc texte doit avoir du texte." };
+        }
+        if (t === "code" && !String(b.code || "").trim() && !String(b.texte || "").trim()) {
+          return { valide: false, message: "Chaque bloc code doit avoir du code." };
+        }
+        if (t === "exercice" && !String(b.consigne || "").trim() && !String(b.texte || "").trim()) {
+          return { valide: false, message: "Chaque exercice doit avoir une consigne." };
+        }
+      }
+    } else {
+      // Ancien format : un seul contenu
+      if (type === "texte" && !texte) {
+        return {
+          valide: false,
+          message: "Le texte du contenu est obligatoire pour le type texte."
+        };
+      }
+
+      if (type === "code" && !code && !texte) {
+        return {
+          valide: false,
+          message: "Le code ou le texte d'explication est obligatoire pour le type code."
+        };
+      }
+
+      if (type === "exercice" && !consigne && !texte) {
+        return {
+          valide: false,
+          message: "La consigne ou le texte est obligatoire pour le type exercice."
+        };
+      }
+    }
+
+    // Validation quiz de fin de module
+    if (quizFin.length > 0) {
+      for (const q of quizFin) {
+        if (!q || !String(q.question || "").trim()) {
+          return { valide: false, message: "Chaque question du quiz doit avoir une question." };
+        }
+        if (!Array.isArray(q.options) || q.options.length !== 4 || q.options.some((o) => !String(o ?? "").trim())) {
+          return { valide: false, message: "Chaque question doit avoir 4 options remplies." };
+        }
+        if (!Number.isInteger(Number(q.bonneReponse)) || Number(q.bonneReponse) < 0 || Number(q.bonneReponse) > 3) {
+          return { valide: false, message: "La bonne réponse du quiz est invalide." };
+        }
+      }
+    }
+
+    if (texte.length > 50000) {
+      return {
+        valide: false,
+        message: "Le texte du contenu est trop long."
+      };
+    }
+
+    if (code.length > 50000) {
+      return {
+        valide: false,
+        message: "Le code est trop long."
+      };
+    }
+
+    return {
+      valide: true,
+      valeur: JSON.stringify({
+        type,
+        titre: titreContenu || null,
+        texte: texte || null,
+        code: code || null,
+        langage: langage || null,
+        consigne: consigne || null,
+        blocs,
+        quizFin,
+        url: typeof data.url === "string" ? data.url.trim() : null
+      })
+    };
+  }
+
+  // --- ANCIEN : VIDEO / PDF / URL (on ne touche pas) ---
   const url = typeof data.url === "string" ? data.url.trim() : "";
 
   if (!["video", "pdf", "url"].includes(type)) {
     return {
       valide: false,
-      message: "Le type de contenu doit être video, pdf ou url."
+      message: "Le type de contenu doit être video, pdf, url, texte, code ou exercice."
     };
   }
 

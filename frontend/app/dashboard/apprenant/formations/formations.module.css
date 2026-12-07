@@ -90,6 +90,12 @@
 .moduleOpenButton{width:32px;height:32px;border:1px solid #e4e6eb;border-radius:8px;background:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;color:#65676b;flex-shrink:0}
 .moduleOpenButton:hover{background:#f0f2f5;color:#1877f2}
 
+/* ===== MODULE VERROUILLE — SoloLearn path ===== */
+.moduleLocked{opacity:.65}
+.moduleLocked .moduleNumber{background:#e4e6eb;color:#65676b}
+.moduleLocked .moduleOpenButton{cursor:not-allowed;color:#b0b3b8}
+.moduleLocked .moduleOpenButton:hover{background:#fff;color:#b0b3b8}
+
 /* ===== QUIZ FINAL ===== */
 .finalQuizPanel{display:flex;gap:12px;align-items:center;border:1px solid #e4e6eb;border-radius:10px;background:#f8f9fa;padding:14px}
 .finalQuizIcon{width:44px;height:44px;border-radius:9px;background:#fff;border:1px solid #e4e6eb;color:#1877f2;display:flex;align-items:center;justify-content:center;flex-shrink:0}
@@ -131,6 +137,28 @@
 .completionPanel h2{margin:0;font-size:16px;font-weight:700}
 .completionPanel p{margin:4px 0 0;font-size:13px;color:#65676b}
 .completedButton{display:inline-flex;align-items:center;gap:8px;padding:11px 16px;border-radius:8px;background:#f0f2f5;color:#65676b;border:1px solid #e4e6eb;font-size:13px;font-weight:600;cursor:not-allowed}
+
+/* ===== LECONS SOLOLEARN — texte / code / exercice ===== */
+.leconCard{border:1px solid #e4e6eb;border-radius:10px;padding:14px;margin-top:12px;background:#fff}
+.leconCard:first-of-type{margin-top:0}
+.leconBadge{display:inline-block;padding:5px 10px;border-radius:999px;background:#f0f2f5;color:#1877f2;font-size:11px;font-weight:700;letter-spacing:.3px;margin-bottom:8px}
+.leconCard h3{margin:0 0 6px;font-size:15px;font-weight:700}
+.leconTexte{margin:0;font-size:13.5px;line-height:1.6;color:#1c1e21;white-space:pre-line}
+.leconCodeHead{display:flex;justify-content:space-between;align-items:center;background:#1c1e21;color:#fff;padding:8px 12px;border-radius:8px 8px 0 0;font-size:12px;font-weight:600;margin-top:10px}
+.leconCode{margin:0;background:#1c1e21;color:#fff;padding:14px;border-radius:0 0 8px 8px;font-size:13px;line-height:1.6;overflow-x:auto;font-family:Consolas,monospace;white-space:pre}
+
+/* ===== QUIZ DE FIN DE MODULE — pas note, illimite ===== */
+.quizQuestion{border-top:1px solid #e4e6eb;padding:14px 0}
+.quizQuestion:first-of-type{border-top:none}
+.quizQuestion strong{display:block;font-size:14px;margin-bottom:10px}
+.quizOptions{display:flex;flex-direction:column;gap:8px}
+.quizOption{display:flex;align-items:center;gap:10px;border:1px solid #e4e6eb;border-radius:8px;padding:11px 12px;font-size:13.5px;cursor:pointer;background:#fff}
+.quizOption:hover{border-color:#1877f2;background:#f8f9fa}
+.quizOption input{accent-color:#1877f2}
+.quizOption span{font-weight:700;color:#1877f2}
+.quizOptionActive{border-color:#1877f2;background:#e7f0fe}
+.quizOptionCorrect{border-color:#1877f2;background:#e7f0fe}
+.quizOptionWrong{border-color:#65676b;background:#f0f2f5}
 
 /* ===== LOADING ===== */
 .loading{min-height:50vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:#65676b}
