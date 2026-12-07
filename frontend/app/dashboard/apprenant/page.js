@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   BookOpen,
-  FileText,
   CheckCircle2,
   Trophy,
   GraduationCap,
@@ -115,6 +114,8 @@ export default function ApprenantDashboard() {
 
     const formationsInscrites = formations.filter(estInscrit);
     const baseFormations = formationsInscrites.length > 0 || formations.length === 0 ? formationsInscrites : formations;
+    // Formations disponibles = celles où je ne suis PAS inscrit
+    const formationsDisponibles = formations.filter((f) => !estInscrit(f));
 
     let modulesTermines = 0;
     let quizDebloques = 0;
@@ -130,6 +131,7 @@ export default function ApprenantDashboard() {
 
     return {
       formations: baseFormations,
+      formationsDisponibles,
       tentatives,
       stats,
       certificatsListe: Array.isArray(certificatsListe) ? certificatsListe : [],
@@ -197,7 +199,7 @@ export default function ApprenantDashboard() {
 
   return (
     <div className={styles.page}>
-      {/* ===== BARRE EN HAUT = TON ANCIENNE SIDEBAR, JUSTE EN HAUT ===== */}
+      {/* ===== BARRE EN HAUT — pas de "Formation" seul, que les liens du menu ===== */}
       <header className={styles.topbar}>
         <div className={styles.topbarInner}>
           <Link href="/dashboard/apprenant" className={styles.logo}>
@@ -233,7 +235,7 @@ export default function ApprenantDashboard() {
         </div>
       </header>
 
-      {/* ===== MES COURS — pas de Bonjour ===== */}
+      {/* ===== MES COURS — plein écran, pas de Bonjour ===== */}
       <main className={styles.main}>
         <h1 className={styles.title}>Mes cours</h1>
 
@@ -255,6 +257,7 @@ export default function ApprenantDashboard() {
           </div>
         ) : (
           <>
+            {/* ===== FORMATION À SUIVRE — comme capture 3, toute la largeur ===== */}
             {aContinuer && onglet === "encours" && (
               <div className={styles.featured}>
                 <div className={styles.featuredTop}>
@@ -265,7 +268,10 @@ export default function ApprenantDashboard() {
                       <strong className={styles.featuredTitle}>{aContinuer.titre}</strong>
                     </div>
                   </div>
-                  <Link href={`/dashboard/apprenant/formations?formation=${aContinuer.numFormation ?? ""}`} className={styles.resumeButton}>Reprendre</Link>
+                  <div className={styles.featuredActions}>
+                    <Link href={`/dashboard/apprenant/formations?formation=${aContinuer.numFormation ?? ""}`} className={styles.resumeButton}>Reprendre →</Link>
+                    <span className={styles.dots}>⋯</span>
+                  </div>
                 </div>
                 <div className={styles.featuredPct}>
                   <strong>{aContinuer._pct}%</strong>
@@ -275,6 +281,7 @@ export default function ApprenantDashboard() {
               </div>
             )}
 
+            {/* ===== MES AUTRES COURS ===== */}
             <div className={styles.courseList}>
               {(onglet === "encours" ? resteListe : listeAffichee).map((f) => (
                 <Link key={f._key} href={`/dashboard/apprenant/formations?formation=${f.numFormation ?? ""}`} className={styles.courseCard}>
@@ -295,16 +302,41 @@ export default function ApprenantDashboard() {
           </>
         )}
 
+        {/* ===== FORMATIONS DISPONIBLES — en bas, comme tu as demandé ===== */}
+        {calculs.formationsDisponibles.length > 0 && (
+          <section className={styles.dispoSection}>
+            <div className={styles.dispoHead}>
+              <h2>Formations disponibles</h2>
+              <Link href="/dashboard/apprenant/formations">Voir tout</Link>
+            </div>
+            <div className={styles.courseList}>
+              {calculs.formationsDisponibles.map((f, i) => {
+                const mods = modulesDe(f);
+                const total = mods.length || Number(f.nombreModules) || Number(f.totalModules) || 0;
+                return (
+                  <Link key={f.numFormation ?? i} href={`/dashboard/apprenant/formations?formation=${f.numFormation ?? ""}`} className={styles.courseCard}>
+                    <span className={styles.courseIcon}>{iconeFormation(f.titre)}</span>
+                    <div className={styles.courseInfo}>
+                      <strong>{f.titre}</strong>
+                      <small>{total > 0 ? `${total} leçon(s)` : "Formation disponible"}</small>
+                    </div>
+                    <span className={styles.dispoBtn}>Commencer →</span>
+                  </Link>
+                );
+              })}
+            </div>
+          </section>
+        )}
+
         <footer className={styles.footer}>© {new Date().getFullYear()} Learning Pro. Tous droits réservés.</footer>
       </main>
 
-      {/* ===== PROFIL SIMPLIFIÉ — comme tes captures, que ce qui existe ===== */}
+      {/* ===== PROFIL SIMPLIFIÉ — que ce qui existe ===== */}
       {showProfil && (
         <div className={styles.profilOverlay} onClick={() => setShowProfil(false)}>
           <div className={styles.profilModal} onClick={(e) => e.stopPropagation()}>
             <button type="button" className={styles.profilClose} onClick={() => setShowProfil(false)}><X size={20} /></button>
 
-            {/* Header profil — comme capture 1, sans XP / Abonnés / Série */}
             <div className={styles.profilHeader}>
               <div className={styles.profilPhotoWrap}>
                 {photoAffichee ? <img src={photoAffichee} alt="Profil" className={styles.profilPhoto} /> : <div className={styles.profilAvatar}>{initiale}</div>}
@@ -321,7 +353,6 @@ export default function ApprenantDashboard() {
               </div>
             </div>
 
-            {/* Progression des cours — comme capture 2 */}
             <div className={styles.profilSection}>
               <div className={styles.profilSectionHead}>
                 <h3>Progression des cours</h3>
@@ -344,7 +375,6 @@ export default function ApprenantDashboard() {
               <Link href="/dashboard/apprenant/formations" className={styles.profilOutlineBtn}>Parcourir les cours</Link>
             </div>
 
-            {/* Certificats — comme capture 3 */}
             <div className={styles.profilSection}>
               <div className={styles.profilSectionHead}>
                 <h3>Certificats</h3>
