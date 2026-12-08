@@ -1,163 +1,203 @@
-// Learning Pro AI v7.2 FINAL - GROQ - VRAIE IA Spécialiste Formateur
-// FIX v7.2 : PLUS de "Africa/Antananarivo" - on utilise l'heure du PC de la personne (new Date())
-// Ca corrige : "Invalid time zone specified: Africa/Antananarivo"
-// Ta page : TOUCHE A RIEN. Tes routes : TOUCHE A RIEN. Que ce fichier.
-// - 1er choix : GROQ avec openai/gpt-oss-120b
-// - 2eme choix : Pollinations (sans clé)
-// - 3eme choix : Gemini (si GEMINI_API_KEY)
-// - MULTILINGUE : FR / EN / MG / ES / PT / DE
-// - SALUTATION : Bonjour / Bon apres-midi / Bonsoir / Bonne nuit selon l'heure du PC
-// - CONSEILLER + FRIENDLY + QUIZ DIRECT depuis le message ("cree directement")
 
 const GROQ_KEY = process.env.GROQ_API_KEY;
 const GEMINI_KEY = process.env.GEMINI_API_KEY;
 
-// Try to load Quiz models if they exist - sinon on ne casse rien
-let QuizModel = null, QuestionModel = null, ReponseModel = null;
-try { QuizModel = require("../models/Quiz"); } catch {}
-try { QuestionModel = require("../models/Question"); } catch {}
-try { ReponseModel = require("../models/Reponse"); } catch {}
-if (!QuizModel) { try { QuizModel = require("../models/QuizModel"); } catch {} }
+const {
+  sequelize,
+  Formation: FormationModel,
+  Module: ModuleModel,
+  Quiz: QuizModel,
+  Question: QuestionModel,
+  Reponse: ReponseModel
+} = require("../models");
 
-// ========== 🌍 MULTILINGUE ==========
-function detecterLangue(message) {
-  const m = (message || "").toLowerCase();
-  if (/parle.*anglais|speak.*english|in english|en anglais/.test(m)) return "en";
-  if (/parle.*fran|in french|en fran/.test(m)) return "fr";
-  if (/parle.*malagasy|malagasy|teny gasy|mg/.test(m)) return "mg";
-  if (/parle.*espagnol|speak.*spanish|en espa/.test(m)) return "es";
-  if (/parle.*portugais|in portuguese/.test(m)) return "pt";
-  if (/parle.*allemand|in german/.test(m)) return "de";
-  if (/\b(hello|hi|please|create|make|give me|what is|how to|can you|quiz|lesson)\b/.test(m)) return "en";
-  if (/\b(salama|manao ahoana|azafady|mamorona|inona|mba|ahoana)\b/.test(m)) return "mg";
-  if (/\b(hola|crear|por favor|dime|explica|cuestionario)\b/.test(m)) return "es";
-  if (/\b(ola|criar|por favor|me explica|questionario)\b/.test(m)) return "pt";
-  if (/\b(hallo|erstelle|bitte|erklaere|quiz)\b/.test(m)) return "de";
-  return "fr";
-}
+const VERSION = "Learning Pro AI v8.0 - Complete Pedagogical Generator";
 
 const LANG_LABEL = {
   fr: "FRANÇAIS",
   en: "ENGLISH",
-  mg: "MALAGASY (teny gasy, simple et clair)",
+  mg: "MALAGASY (teny gasy tsotra sy mazava)",
   es: "ESPAÑOL",
   pt: "PORTUGUÊS",
-  de: "DEUTSCH",
+  de: "DEUTSCH"
 };
 
 const GREETINGS = {
-  fr: { matin: "Bonjour", apresMidi: "Bon après-midi", soir: "Bonsoir", nuit: "Bonne nuit" },
-  en: { matin: "Good morning", apresMidi: "Good afternoon", soir: "Good evening", nuit: "Good night" },
-  mg: { matin: "Salama maraina", apresMidi: "Salama tolakandro", soir: "Salama hariva", nuit: "Salama alina" },
-  es: { matin: "Buenos días", apresMidi: "Buenas tardes", soir: "Buenas noches", nuit: "Buenas noches" },
-  pt: { matin: "Bom dia", apresMidi: "Boa tarde", soir: "Boa noite", nuit: "Boa noite" },
-  de: { matin: "Guten Morgen", apresMidi: "Guten Tag", soir: "Guten Abend", nuit: "Gute Nacht" },
+  fr: {
+    matin: "Bonjour",
+    apresMidi: "Bon après-midi",
+    soir: "Bonsoir",
+    nuit: "Bonne nuit"
+  },
+  en: {
+    matin: "Good morning",
+    apresMidi: "Good afternoon",
+    soir: "Good evening",
+    nuit: "Good night"
+  },
+  mg: {
+    matin: "Salama maraina",
+    apresMidi: "Salama tolakandro",
+    soir: "Salama hariva",
+    nuit: "Salama alina"
+  },
+  es: {
+    matin: "Buenos días",
+    apresMidi: "Buenas tardes",
+    soir: "Buenas noches",
+    nuit: "Buenas noches"
+  },
+  pt: {
+    matin: "Bom dia",
+    apresMidi: "Boa tarde",
+    soir: "Boa noite",
+    nuit: "Boa noite"
+  },
+  de: {
+    matin: "Guten Morgen",
+    apresMidi: "Guten Tag",
+    soir: "Guten Abend",
+    nuit: "Gute Nacht"
+  }
 };
 
-// ========== 🕐 SALUTATION SELON L'HEURE DU PC - FIX v7.2 ==========
-// AVANT : new Date().toLocaleString(..., { timeZone: "Africa/Antananarivo" }) -> plantait
-// MAINTENANT : new Date() tout simple = heure du PC / du serveur, jamais d'erreur timezone
+function detecterLangue(message) {
+  const m = String(message || "").toLowerCase();
+
+  if (/parle.*anglais|speak.*english|in english|en anglais/.test(m)) return "en";
+  if (/parle.*fran|in french|en fran/.test(m)) return "fr";
+  if (/malagasy|teny gasy|salama|manao ahoana|azafady|mamorona|inona|ahoana/.test(m)) return "mg";
+  if (/parle.*espagnol|speak.*spanish|en espa|hola|crear|cuestionario/.test(m)) return "es";
+  if (/parle.*portugais|in portuguese|ola|criar|questionario/.test(m)) return "pt";
+  if (/parle.*allemand|in german|hallo|erstelle|guten tag/.test(m)) return "de";
+
+  if (/\b(hello|hi|please|create|make|give me|what is|how to|can you|lesson)\b/.test(m)) return "en";
+
+  return "fr";
+}
+
+function getHeureMadagascar() {
+  return Number(
+    new Intl.DateTimeFormat("en-US", {
+      timeZone: "Africa/Antananarivo",
+      hour: "2-digit",
+      hourCycle: "h23"
+    }).format(new Date())
+  );
+}
+
 function getSalutation(lang = "fr") {
-  const h = new Date().getHours();
+  const h = getHeureMadagascar();
   const g = GREETINGS[lang] || GREETINGS.fr;
+
   if (h >= 5 && h < 12) return g.matin;
   if (h >= 12 && h < 18) return g.apresMidi;
   if (h >= 18 && h < 22) return g.soir;
+
   return g.nuit;
 }
 
 function getMomentLabel(lang = "fr") {
-  const h = new Date().getHours();
-  if (lang === "en") return h < 12 ? "this morning" : h < 18 ? "this afternoon" : h < 22 ? "this evening" : "tonight";
-  if (lang === "mg") return h < 12 ? "maraina" : h < 18 ? "tolakandro" : h < 22 ? "hariva" : "alina";
+  const h = getHeureMadagascar();
+
+  if (lang === "en") {
+    return h < 12 ? "this morning" : h < 18 ? "this afternoon" : h < 22 ? "this evening" : "tonight";
+  }
+
+  if (lang === "mg") {
+    return h < 12 ? "maraina" : h < 18 ? "tolakandro" : h < 22 ? "hariva" : "alina";
+  }
+
   return h < 12 ? "ce matin" : h < 18 ? "cet après-midi" : h < 22 ? "ce soir" : "cette nuit";
 }
 
-// ========== ⚡ CREATION DIRECTE DETECTEE DANS LE MESSAGE ==========
+function normaliserTexte(value, fallback = "") {
+  if (typeof value === "string") return value.trim();
+  if (value === null || value === undefined) return fallback;
+  return String(value).trim();
+}
+
+function couper(texte, limite = 250) {
+  const t = normaliserTexte(texte);
+
+  if (t.length <= limite) return t;
+
+  const coupe = t.slice(0, limite - 3);
+  const espace = coupe.lastIndexOf(" ");
+
+  return (espace > limite * 0.6 ? coupe.slice(0, espace) : coupe) + "...";
+}
+
 function veutCreationDirecte(message, creerDirectForce) {
-  if (creerDirectForce === true || creerDirectForce === "true" || creerDirectForce === 1) return true;
-  const m = String(message || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  if (
+    creerDirectForce === true ||
+    creerDirectForce === "true" ||
+    creerDirectForce === 1
+  ) {
+    return true;
+  }
+
+  const m = String(message || "")
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
+
   return /cree directement|creer directement|cree le quiz|cree-le|cree tout de suite|mets en ligne|publie le|publie-le|cree sans demander|vas-y cree|oui cree|oui, cree|ok cree|directement|juste cree/.test(m);
 }
 
-// ========== LIENS RÉELS DE SECOURS ==========
 function genererLienReel(type, sujet, titre) {
+  const recherche = encodeURIComponent(`${sujet} ${titre}`.slice(0, 100));
   const s = `${sujet} ${titre}`.toLowerCase();
-  const query = encodeURIComponent(`${sujet} ${titre}`.slice(0, 80));
-  if (type === "video") return `https://www.youtube.com/results?search_query=${query}`;
+
+  if (type === "video") {
+    return `https://www.youtube.com/results?search_query=${recherche}`;
+  }
+
   if (s.includes("python")) return "https://docs.python.org/3/";
-  if (s.includes("javascript") || s.includes("js") || s.includes("react") || s.includes("html") || s.includes("css") || s.includes("web")) return "https://developer.mozilla.org/fr/docs/Web";
+  if (/javascript|react|html|css|web/.test(s)) return "https://developer.mozilla.org/fr/docs/Web";
   if (s.includes("java") && !s.includes("javascript")) return "https://docs.oracle.com/javase/tutorial/";
-  if (s.includes("sql") || s.includes("mysql") || s.includes("base de donn")) return "https://www.w3schools.com/sql/";
+  if (/sql|mysql|base de donn/.test(s)) return "https://www.w3schools.com/sql/";
   if (s.includes("php")) return "https://www.php.net/manual/fr/";
-  if (s.includes("node") || s.includes("【entity-express¦canonical_name=Express】")) return "https://nodejs.org/fr/docs";
-  if (s.includes("excel") || s.includes("bureautique")) return "https://support.microsoft.com/fr-fr/excel";
-  if (s.includes("anglais") || s.includes("english")) return "https://www.bbc.co.uk/learningenglish/";
-  if (s.includes("comptab") || s.includes("gestion")) return "https://www.economie.gouv.fr/entreprises";
-  if (type === "pdf") return "https://www.w3schools.com/";
-  return "https://developer.mozilla.org/fr/docs/Web";
+  if (/node|express/.test(s)) return "https://nodejs.org/docs/latest/api/";
+  if (/excel|bureautique/.test(s)) return "https://support.microsoft.com/fr-fr/excel";
+  if (/anglais|english/.test(s)) return "https://www.bbc.co.uk/learningenglish/";
+  if (/cyber|securite informatique|sécurité informatique/.test(s)) return "https://www.cybermalveillance.gouv.fr/";
+  if (/comptab|gestion/.test(s)) return "https://www.economie.gouv.fr/entreprises";
+
+  if (type === "pdf") {
+    return `https://www.google.com/search?q=${recherche}+filetype%3Apdf`;
+  }
+
+  return `https://www.google.com/search?q=${recherche}`;
 }
 
-function completerContenus(contenus, sujet) {
-  if (!Array.isArray(contenus)) contenus = [];
-  return contenus.map((c) => {
-    const type = (c.type || "link").toLowerCase();
-    const typeNormalise = type === "lien" ? "link" : type === "vidéo" ? "video" : type;
-    let lien = c.lienSuggere || c.lien || c.url || "";
-    if (!lien || !lien.startsWith("http") || lien.includes("exemple") || lien.includes("...") || lien === "https://...") {
-      lien = genererLienReel(typeNormalise, sujet, c.titre || sujet);
-    }
-    return {
-      type: typeNormalise,
-      titre: String(c.titre || `Contenu ${typeNormalise}`).slice(0, 100),
-      description: String(c.description || `Ressource sur ${sujet}`).slice(0, 250),
-      lienSuggere: lien,
-    };
-  });
-}
-
-function couper250(texte) {
-  const t = String(texte || "").trim();
-  if (t.length <= 250) return t;
-  const coupe = t.slice(0, 247);
-  const dernierEspace = coupe.lastIndexOf(" ");
-  return (dernierEspace > 150 ? coupe.slice(0, dernierEspace) : coupe) + "...";
-}
-
-function normaliserModulePourBDD(m, index, sujet) {
-  const titreModule = String(m.titreModule || m.titre || m.nomModule || m.nom || `Module ${index + 1}`).slice(0, 150);
-  const descriptionModule = couper250(m.descriptionModule || m.description || m.resume || "");
-  const ordre = Number(m.ordre ?? m.ordreModule ?? index + 1) || index + 1;
-  const contenus = completerContenus(m.contenus || m.contenu || [], sujet);
-  return {
-    titreModule,
-    descriptionModule,
-    ordre,
-    contenu: JSON.stringify(contenus),
-    titre: titreModule.slice(0, 100),
-    description: descriptionModule,
-    ordreModule: ordre,
-    contenus,
-  };
-}
-
-function normaliserModulesPourBDD(modules, sujet) {
-  if (!Array.isArray(modules)) return [];
-  return modules.map((m, i) => normaliserModulePourBDD(m, i, sujet));
-}
-
-// ========== APPEL IA ==========
 async function appelerGroq(prompt) {
-  if (!GROQ_KEY) throw new Error("Pas de clé GROQ");
+  if (!GROQ_KEY) throw new Error("Clé GROQ_API_KEY absente");
+
   const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
     method: "POST",
-    headers: { "Content-Type": "application/json", Authorization: `Bearer ${GROQ_KEY}` },
-    body: JSON.stringify({ model: "openai/gpt-oss-120b", messages: [{ role: "user", content: prompt }], temperature: 0.7, max_tokens: 4000 }),
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${GROQ_KEY}`
+    },
+    body: JSON.stringify({
+      model: "openai/gpt-oss-120b",
+      messages: [{ role: "user", content: prompt }],
+      temperature: 0.65,
+      max_tokens: 8000
+    })
   });
+
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(`Groq status ${res.status} : ${data?.error?.message || ""}`);
+
+  if (!res.ok) {
+    throw new Error(`Groq ${res.status}: ${data?.error?.message || "Erreur API"}`);
+  }
+
   const texte = data?.choices?.[0]?.message?.content || "";
-  if (!texte || texte.length < 10) throw new Error("Groq vide");
+
+  if (!texte.trim()) throw new Error("Réponse Groq vide");
+
   return texte;
 }
 
@@ -165,461 +205,1312 @@ async function appelerPollinations(prompt) {
   const res = await fetch("https://text.pollinations.ai/openai", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ model: "openai", messages: [{ role: "user", content: prompt }], max_tokens: 4000 }),
+    body: JSON.stringify({
+      model: "openai",
+      messages: [{ role: "user", content: prompt }],
+      max_tokens: 8000
+    })
   });
+
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(`Pollinations status ${res.status}`);
+
+  if (!res.ok) {
+    throw new Error(`Pollinations ${res.status}`);
+  }
+
   const texte = data?.choices?.[0]?.message?.content || "";
-  if (!texte || texte.length < 10) throw new Error("Pollinations vide");
+
+  if (!texte.trim()) throw new Error("Réponse Pollinations vide");
+
   return texte;
 }
 
 async function appelerGemini(prompt) {
-  if (!GEMINI_KEY) throw new Error("Pas de clé Gemini");
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${GEMINI_KEY}`;
+  if (!GEMINI_KEY) throw new Error("Clé GEMINI_API_KEY absente");
+
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${GEMINI_KEY}`;
+
   const res = await fetch(url, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { temperature: 0.7, maxOutputTokens: 4000 } }),
+    body: JSON.stringify({
+      contents: [{ parts: [{ text: prompt }] }],
+      generationConfig: {
+        temperature: 0.65,
+        maxOutputTokens: 8000
+      }
+    })
   });
-  const data = await res.json();
-  if (data.error) throw new Error("Gemini: " + data.error.message);
-  const texte = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
-  if (!texte) throw new Error("Gemini vide");
+
+  const data = await res.json().catch(() => ({}));
+
+  if (!res.ok || data.error) {
+    throw new Error(data?.error?.message || `Gemini ${res.status}`);
+  }
+
+  const texte = data?.candidates?.[0]?.content?.parts?.map(p => p.text || "").join("") || "";
+
+  if (!texte.trim()) throw new Error("Réponse Gemini vide");
+
   return texte;
 }
 
 async function appelerIA(prompt) {
   const erreurs = [];
-  try { const t = await appelerGroq(prompt); return t; } catch (e) { erreurs.push("Groq: " + e.message); }
-  try { const t = await appelerPollinations(prompt); return t; } catch (e) { erreurs.push("Pollinations: " + e.message); }
-  try { const t = await appelerGemini(prompt); return t; } catch (e) { erreurs.push("Gemini: " + e.message); }
-  throw new Error("Toutes les IA ont échoué : " + erreurs.join(" | "));
+
+  try {
+    return await appelerGroq(prompt);
+  } catch (e) {
+    erreurs.push(`Groq: ${e.message}`);
+  }
+
+  try {
+    return await appelerPollinations(prompt);
+  } catch (e) {
+    erreurs.push(`Pollinations: ${e.message}`);
+  }
+
+  try {
+    return await appelerGemini(prompt);
+  } catch (e) {
+    erreurs.push(`Gemini: ${e.message}`);
+  }
+
+  throw new Error(`Tous les fournisseurs IA ont échoué. ${erreurs.join(" | ")}`);
 }
 
-// ========== EXTRAIRE JSON ROBUSTE ==========
 function extraireJSON(texte) {
-  let propre = texte.replace(/```json/gi, "").replace(/```/g, "").trim();
-  try { return JSON.parse(propre); } catch {}
+  const propre = String(texte || "")
+    .replace(/```json/gi, "")
+    .replace(/```javascript/gi, "")
+    .replace(/```/g, "")
+    .trim();
+
+  try {
+    return JSON.parse(propre);
+  } catch {}
+
   for (let start = 0; start < propre.length; start++) {
     const premier = propre[start];
+
     if (premier !== "{" && premier !== "[") continue;
+
     const ouvrant = premier;
     const fermant = premier === "{" ? "}" : "]";
-    let profondeur = 0, dansChaine = false, echappe = false;
+    let profondeur = 0;
+    let dansChaine = false;
+    let echappe = false;
+
     for (let i = start; i < propre.length; i++) {
       const c = propre[i];
-      if (dansChaine) { if (echappe) echappe = false; else if (c === "\\") echappe = true; else if (c === '"') dansChaine = false; continue; }
-      if (c === '"') { dansChaine = true; continue; }
+
+      if (dansChaine) {
+        if (echappe) {
+          echappe = false;
+        } else if (c === "\\") {
+          echappe = true;
+        } else if (c === '"') {
+          dansChaine = false;
+        }
+
+        continue;
+      }
+
+      if (c === '"') {
+        dansChaine = true;
+        continue;
+      }
+
       if (c === ouvrant) profondeur++;
-      if (c === fermant) { profondeur--; if (profondeur === 0) { try { return JSON.parse(propre.slice(start, i + 1)); } catch {} break; } }
+
+      if (c === fermant) {
+        profondeur--;
+
+        if (profondeur === 0) {
+          try {
+            return JSON.parse(propre.slice(start, i + 1));
+          } catch {
+            break;
+          }
+        }
+      }
     }
   }
-  throw new Error("L'IA n'a pas renvoyé de JSON valide. Réessaie.");
+
+  throw new Error("L'IA n'a pas retourné un JSON valide. Réessaie.");
 }
 
-// ========== COMPRENDRE LE FORMATEUR ==========
 function detecterIntention(message) {
-  const m = message.toLowerCase();
-  if (m.includes("conseil") || m.includes("advice") || m.includes("tips") || m.includes("torohevitra") || m.includes("consejo") || m.includes("que penses") || m.includes("what do you think") || m.includes("c'est bien") || m.includes("est-ce que ma") || m.includes("est ce que ma") || m.includes("améliorer ma formation") || m.includes("ameliorer ma") || m.includes("comment améliorer") || m.includes("how to improve") || m.includes("avis") || m.includes("évalue") || m.includes("evalue")) return "conseil";
-  if (m.includes("quiz") || m.includes("question") || m.includes("qcm") || m.includes("évaluation") || m.includes("evaluation") || m.includes("examen") || m.includes("test")) return "generer_quiz";
-  if (m.includes("module") || m.includes("leçon") || m.includes("lecon") || m.includes("chapitre") || m.includes("pdf") || m.includes("vidéo") || m.includes("video") || m.includes("link") || m.includes("lien")) return "creer_module";
-  if (m.includes("formation") || m.includes("cours") || m.includes("programme") || m.includes("prépare") || m.includes("prepare") || m.includes("crée une") || m.includes("cree une") || m.includes("create a course")) return "creer_formation";
-  if (m.includes("amélior") || m.includes("amelior") || m.includes("corrige") || m.includes("reformule") || m.includes("ameliore") || m.includes("improve") || m.includes("rewrite")) return "ameliorer";
-  if (m.includes("idée") || m.includes("idee") || m.includes("suggère") || m.includes("suggere") || m.includes("propose") || m.includes("inspiration") || m.includes("idea")) return "idee";
-  if (m.includes("parle") || m.includes("explique") || m.includes("c'est quoi") || m.includes("cest quoi") || m.includes("apprends") || m.includes("apprend") || m.includes("what is") || m.includes("explain")) return "expliquer";
-  if (m.includes("bonjour") || m.includes("salut") || m.includes("hello") || m.includes("salama") || m.includes("hola") || m.includes("coucou") || m.includes("yo")) return "salutation";
+  const m = String(message || "").toLowerCase();
+
+  if (
+    /conseil|advice|tips|torohevitra|consejo|que penses|what do you think|c'est bien|est-ce que ma|est ce que ma|améliorer ma formation|ameliorer ma|comment améliorer|how to improve|avis|évalue|evalue/.test(m)
+  ) {
+    return "conseil";
+  }
+
+  if (/quiz|question|qcm|évaluation|evaluation|examen|test/.test(m)) {
+    return "generer_quiz";
+  }
+
+  if (/module|leçon|lecon|chapitre|pdf|vidéo|video|link|lien/.test(m)) {
+    return "creer_module";
+  }
+
+  if (/formation|cours|programme|prépare|prepare|crée une|cree une|create a course/.test(m)) {
+    return "creer_formation";
+  }
+
+  if (/amélior|amelior|corrige|reformule|improve|rewrite/.test(m)) {
+    return "ameliorer";
+  }
+
+  if (/idée|idee|suggère|suggere|propose|inspiration|idea/.test(m)) {
+    return "idee";
+  }
+
+  if (/parle|explique|c'est quoi|cest quoi|apprends|apprend|what is|explain/.test(m)) {
+    return "expliquer";
+  }
+
+  if (/bonjour|salut|hello|salama|hola|coucou|yo/.test(m)) {
+    return "salutation";
+  }
+
   return "discuter";
 }
 
 function extraireNombreModules(message, defaut = 3) {
-  const match = message.match(/(\d+)\s*(module|chapitre)/i);
-  if (match) return Math.min(Math.max(parseInt(match[1], 10), 1), 15);
+  const match = String(message || "").match(/(\d+)\s*(module|modules|chapitre|chapitres)/i);
+
+  if (match) {
+    return Math.min(Math.max(parseInt(match[1], 10), 1), 10);
+  }
+
   return defaut;
 }
+
 function extraireNombreQuestions(message, defaut = 5) {
-  const match = message.match(/(\d+)\s*(question|qcm)/i) || message.match(/quiz de (\d+)/i);
-  if (match) return Math.min(Math.max(parseInt(match[1], 10), 1), 10);
+  const match =
+    String(message || "").match(/(\d+)\s*(question|questions|qcm)/i) ||
+    String(message || "").match(/quiz de (\d+)/i);
+
+  if (match) {
+    return Math.min(Math.max(parseInt(match[1], 10), 1), 10);
+  }
+
   return defaut;
 }
+
 function extraireSujet(message) {
-  let s = message
-    .replace(/prepare (une |un )?/i, "").replace(/crée (une |un )?/i, "").replace(/cree (une |un )?/i, "")
-    .replace(/donne[- ]moi (une )?/i, "").replace(/une idée de /i, "").replace(/une idee de /i, "")
-    .replace(/formation (sur |de |en )?/i, "").replace(/module (sur |de |en )?/i, "")
-    .replace(/quiz (de \d+ questions )?(sur |de |en )?/i, "").replace(/qui contient.*$/i, "")
-    .replace(/avec \d+.*$/i, "").replace(/ma description.*$/i, "").replace(/parle moi de /i, "")
-    .replace(/explique( moi)? /i, "").replace(/conseil(s)? (pour|sur|pour ma|pour mon) /i, "")
-    .replace(/donne moi (un |des )?conseil(s)? /i, "").trim();
+  let s = String(message || "");
+
+  s = s
+    .replace(/prepare (une |un )?/i, "")
+    .replace(/crée (une |un )?/i, "")
+    .replace(/cree (une |un )?/i, "")
+    .replace(/donne[- ]moi (une )?/i, "")
+    .replace(/une idée de /i, "")
+    .replace(/une idee de /i, "")
+    .replace(/formation (sur |de |en )?/i, "")
+    .replace(/module (sur |de |en )?/i, "")
+    .replace(/quiz (de \d+ questions )?(sur |de |en )?/i, "")
+    .replace(/qui contient.*$/i, "")
+    .replace(/avec \d+.*$/i, "")
+    .replace(/ma description.*$/i, "")
+    .replace(/parle moi de /i, "")
+    .replace(/explique( moi)? /i, "")
+    .replace(/conseil(s)? (pour|sur|pour ma|pour mon) /i, "")
+    .replace(/donne moi (un |des )?conseil(s)? /i, "")
+    .trim();
+
   s = s.replace(/^["'«]+|["'».?]+$/g, "").trim();
-  if (!s || s.length < 2) return "";
-  return s.slice(0, 120);
+
+  return s.length >= 2 ? s.slice(0, 150) : "";
 }
+
 function extraireTexteAAmeliorer(message) {
-  const match = message.match(/amélior\w* (ma |mon |la )?description (de formation )?(de |sur |:)?\s*(.+)/i) || message.match(/amélior\w*.*?:\s*(.+)/i) || message.match(/:\s*(.+)/);
-  if (match && match[match.length - 1] && match[match.length - 1].length > 3) return match[match.length - 1].trim();
+  const match =
+    String(message || "").match(/amélior\w* (ma |mon |la )?description (de formation )?(de |sur |:)?\s*(.+)/i) ||
+    String(message || "").match(/amélior\w*.*?:\s*(.+)/i) ||
+    String(message || "").match(/:\s*(.+)/);
+
+  if (match && match[match.length - 1] && match[match.length - 1].length > 3) {
+    return match[match.length - 1].trim();
+  }
+
   return message;
 }
 
-// ========== NORMALISATION QUIZ ==========
 function normaliserQuestions(brut) {
-  const liste = Array.isArray(brut) ? brut : brut.questions || brut.quiz || [];
+  const liste = Array.isArray(brut)
+    ? brut
+    : brut?.questions || brut?.quiz || [];
+
   return liste.filter(Boolean).map((q, i) => {
     const type = q.typeQuestion === "vrai_faux" ? "vrai_faux" : "choix_multiple";
+
     let reponses = Array.isArray(q.reponses) ? q.reponses : [];
-    if (!reponses.length && Array.isArray(q.options)) reponses = q.options.map((o) => ({ libelle: typeof o === "string" ? o : o.libelle || o.texte || "", esCorrect: !!o.esCorrect || !!o.correct }));
-    reponses = reponses.filter((r) => r && (r.libelle || r.texte)).map((r) => ({ libelle: String(r.libelle || r.texte || "").slice(0, 300), esCorrect: !!r.esCorrect || !!r.correct || !!r.estCorrect }));
-    if (!reponses.some((r) => r.esCorrect) && reponses.length) reponses[0].esCorrect = true;
-    if (type === "vrai_faux") {
-      reponses = [
-        { libelle: "Vrai", esCorrect: reponses.find((r) => /vrai/i.test(r.libelle))?.esCorrect || false },
-        { libelle: "Faux", esCorrect: reponses.find((r) => /faux/i.test(r.libelle))?.esCorrect || false },
-      ];
-      if (!reponses.some((r) => r.esCorrect)) reponses[0].esCorrect = true;
+
+    if (!reponses.length && Array.isArray(q.options)) {
+      reponses = q.options.map(o => ({
+        libelle: typeof o === "string" ? o : o.libelle || o.texte || "",
+        esCorrect: !!o.esCorrect || !!o.correct || !!o.estCorrecte
+      }));
     }
-    while (type === "choix_multiple" && reponses.length < 4) reponses.push({ libelle: `Option ${reponses.length + 1}`, esCorrect: false });
-    if (type === "choix_multiple") reponses = reponses.slice(0, 4);
-    return { typeQuestion: type, enonce: String(q.enonce || q.question || `Question ${i + 1}`).slice(0, 500), points: Number(q.points) || 1, explication: String(q.explication || q.explanation || "Bonne réponse à retenir.").slice(0, 500), reponses };
-  }).filter((q) => q.enonce && q.reponses.length >= 2);
+
+    reponses = reponses
+      .filter(r => r && (r.libelle || r.texte))
+      .map(r => ({
+        libelle: couper(r.libelle || r.texte, 300),
+        esCorrect: !!r.esCorrect || !!r.correct || !!r.estCorrecte
+      }));
+
+    if (type === "vrai_faux") {
+      const vrai = reponses.find(r => /^vrai|true$/i.test(r.libelle));
+      const faux = reponses.find(r => /^faux|false$/i.test(r.libelle));
+
+      reponses = [
+        { libelle: "Vrai", esCorrect: !!vrai?.esCorrect },
+        { libelle: "Faux", esCorrect: !!faux?.esCorrect }
+      ];
+    } else {
+      reponses = reponses.slice(0, 4);
+
+      while (reponses.length < 4) {
+        reponses.push({
+          libelle: `Option ${reponses.length + 1}`,
+          esCorrect: false
+        });
+      }
+    }
+
+    if (!reponses.some(r => r.esCorrect) && reponses.length) {
+      reponses[0].esCorrect = true;
+    }
+
+    if (reponses.filter(r => r.esCorrect).length > 1) {
+      let premiere = true;
+
+      reponses = reponses.map(r => {
+        if (!r.esCorrect) return r;
+
+        if (premiere) {
+          premiere = false;
+          return r;
+        }
+
+        return { ...r, esCorrect: false };
+      });
+    }
+
+    return {
+      typeQuestion: type,
+      enonce: couper(q.enonce || q.question || `Question ${i + 1}`, 500),
+      points: Math.max(1, Number(q.points) || 1),
+      explication: couper(q.explication || q.explanation || "Bonne réponse à retenir.", 500),
+      reponses
+    };
+  }).filter(q => q.enonce && q.reponses.length >= 2);
 }
 
-// ========== SPÉCIALISTE 1 : FORMATION ==========
-async function specialisteFormation(message, sujet, nbModules, lang) {
-  const langue = LANG_LABEL[lang] || LANG_LABEL.fr;
-  const prompt = `Tu es Learning Pro AI, spécialiste en création de formations professionnelles. Tu es friendly, chaleureux, encourageant, comme un bon collègue formateur.
-Le formateur demande : "${message}".
-Sujet : "${sujet}".
-Nombre de modules EXACT à créer : ${nbModules}.
-Crée UNE formation complète en ${langue}, originale, pédagogique.
-Réponds UNIQUEMENT avec un objet JSON, sans texte avant ou après, sans markdown, sans \`\`\`.
-Format exact :
-{
-  "titre": "Titre accrocheur et clair, max 80 caractères",
-  "description": "Description COURTE, max 200 caractères, 1-2 phrases max : ce que l'apprenant va apprendre",
-  "objectifs": ["Objectif concret 1", "Objectif concret 2", "Objectif concret 3", "Objectif concret 4"],
-  "modules": [
-    { "titreModule": "Module 1 : ...", "descriptionModule": "Description COURTE max 200 caractères, 1 phrase", "ordre": 1, "contenus": [
-      { "type": "pdf", "titre": "...", "description": "Max 200 caractères", "lienSuggere": "https://..." },
-      { "type": "video", "titre": "...", "description": "Max 200 caractères", "lienSuggere": "https://..." },
-      { "type": "link", "titre": "...", "description": "Max 200 caractères", "lienSuggere": "https://..." }
-    ] }
-  ],
-  "duree": "Ex : 4 semaines",
-  "niveau": "Débutant"
+function normaliserBloc(bloc, index) {
+  if (typeof bloc === "string") {
+    return {
+      type: "texte",
+      titre: `Partie ${index + 1}`,
+      contenu: bloc
+    };
+  }
+
+  const typeBrut = normaliserTexte(bloc?.type, "texte").toLowerCase();
+  const types = ["texte", "code", "exercice", "resume"];
+  const type = types.includes(typeBrut) ? typeBrut : "texte";
+
+  return {
+    type,
+    titre: couper(bloc?.titre || bloc?.title || `Partie ${index + 1}`, 150),
+    contenu: normaliserTexte(
+      bloc?.contenu || bloc?.texte || bloc?.description || bloc?.enonce,
+      ""
+    ),
+    langage: normaliserTexte(bloc?.langage || bloc?.language, "text"),
+    solution: normaliserTexte(bloc?.solution || bloc?.correction, ""),
+    consigne: normaliserTexte(bloc?.consigne, "")
+  };
 }
-Règles : ${nbModules} modules exactement, numérotés Module 1 à Module ${nbModules}, progression logique. Chaque module a 3 contenus : 1 PDF + 1 VIDEO + 1 LINK.
-IMPORTANT : les champs du module s'appellent OBLIGATOIREMENT titreModule, descriptionModule, ordre.
-RÈGLE LONGUEUR : titreModule max 80 caractères, descriptionModule max 200 caractères.
-RÈGLE LIENS RÉELS : Chaque contenu DOIT avoir un "lienSuggere" avec une VRAIE URL qui existe vraiment. LINK : sites officiels connus uniquement. VIDEO : https://www.youtube.com/results?search_query=ton+sujet. PDF : doc officielle. Si tu n'es pas sûr, donne la page d'accueil du site officiel, pas une URL inventée. Ne mets JAMAIS "https://..." comme lien.`;
+
+function normaliserContenuModule(brut, sujet) {
+  if (typeof brut === "string") {
+    try {
+      brut = JSON.parse(brut);
+    } catch {
+      brut = { type: "texte", texte: brut };
+    }
+  }
+
+  if (Array.isArray(brut)) {
+    brut = {
+      type: "texte",
+      texte: "",
+      blocs: brut
+    };
+  }
+
+  const contenu = brut && typeof brut === "object" ? brut : {};
+
+  const blocsBruts = Array.isArray(contenu.blocs) ? contenu.blocs : [];
+
+  let blocs = blocsBruts
+    .map(normaliserBloc)
+    .filter(b => b.contenu || b.consigne || b.solution);
+
+  if (!blocs.length && contenu.texte) {
+    blocs = [{
+      type: "texte",
+      titre: "Cours",
+      contenu: normaliserTexte(contenu.texte)
+    }];
+  }
+
+  if (!blocs.length) {
+    blocs = [{
+      type: "texte",
+      titre: "Introduction",
+      contenu: `Introduction au sujet ${sujet}. Ce module présente les notions essentielles, les concepts fondamentaux et leur utilisation pratique.`
+    }];
+  }
+
+  const quizBrut = Array.isArray(contenu.quizFin)
+    ? contenu.quizFin
+    : Array.isArray(contenu.questions)
+      ? contenu.questions
+      : [];
+
+  const quizFin = normaliserQuestions(quizBrut);
+
+  return {
+    type: "texte",
+    texte: normaliserTexte(contenu.texte, `Cours pédagogique sur ${sujet}`),
+    blocs,
+    quizFin
+  };
+}
+
+function normaliserModulePourBDD(m, index, sujet) {
+  const titreModule = couper(
+    m?.titreModule || m?.titre || m?.nomModule || m?.nom || `Module ${index + 1}`,
+    150
+  );
+
+  const descriptionModule = couper(
+    m?.descriptionModule || m?.description || m?.resume || `Module consacré à ${sujet}.`,
+    250
+  );
+
+  const ordre = Number(m?.ordre ?? m?.ordreModule ?? index + 1) || index + 1;
+
+  let contenuBrut = m?.contenu;
+
+  if (!contenuBrut && (m?.blocs || m?.quizFin || m?.texte)) {
+    contenuBrut = {
+      type: "texte",
+      texte: m.texte || "",
+      blocs: m.blocs || [],
+      quizFin: m.quizFin || []
+    };
+  }
+
+  const contenu = normaliserContenuModule(contenuBrut, titreModule);
+
+  const contenus = Array.isArray(m?.contenus)
+    ? m.contenus.map(c => {
+        const type = String(c?.type || "link").toLowerCase();
+        const typeNormalise = type === "lien" ? "link" : type === "vidéo" ? "video" : type;
+
+        return {
+          type: ["pdf", "video", "link"].includes(typeNormalise) ? typeNormalise : "link",
+          titre: couper(c?.titre || `Ressource ${titreModule}`, 100),
+          description: couper(c?.description || `Ressource complémentaire sur ${titreModule}.`, 250),
+          lienSuggere: normaliserTexte(c?.lienSuggere || c?.lien || c?.url) || genererLienReel(typeNormalise, sujet, titreModule)
+        };
+      })
+    : [];
+
+  return {
+    titreModule,
+    descriptionModule,
+    ordre,
+    contenu,
+    titre: titreModule,
+    description: descriptionModule,
+    ordreModule: ordre,
+    contenus
+  };
+}
+
+function normaliserModulesPourBDD(modules, sujet) {
+  if (!Array.isArray(modules)) return [];
+
+  return modules.map((m, i) => normaliserModulePourBDD(m, i, sujet));
+}
+
+function construirePromptFormation(message, sujet, nbModules, lang) {
+  return `Tu es Learning Pro AI, expert en ingénierie pédagogique et création de formations professionnelles.
+
+Demande du formateur : "${message}"
+Sujet : "${sujet}"
+Langue obligatoire : ${LANG_LABEL[lang] || LANG_LABEL.fr}
+Nombre exact de modules : ${nbModules}.
+
+Crée une formation complète, cohérente, progressive et réellement enseignable.
+Ne produis pas une simple liste de liens ou de ressources. Chaque module doit contenir un véritable cours structuré.
+
+Réponds UNIQUEMENT en JSON valide, sans Markdown.
+
+Structure obligatoire :
+{
+  "titre": "Titre clair de la formation",
+  "description": "Description courte et professionnelle",
+  "objectifs": ["Objectif mesurable 1", "Objectif 2", "Objectif 3", "Objectif 4"],
+  "niveau": "Débutant, intermédiaire ou avancé",
+  "duree": "Durée estimée",
+  "modules": [
+    {
+      "titreModule": "Titre du module",
+      "descriptionModule": "Description courte",
+      "ordre": 1,
+      "contenu": {
+        "type": "texte",
+        "texte": "Présentation générale du module",
+        "blocs": [
+          {
+            "type": "texte",
+            "titre": "Introduction",
+            "contenu": "Explication pédagogique détaillée, claire et progressive. Définir les termes importants et expliquer les concepts."
+          },
+          {
+            "type": "texte",
+            "titre": "Notions fondamentales",
+            "contenu": "Cours détaillé avec des explications concrètes et des exemples."
+          },
+          {
+            "type": "code",
+            "titre": "Exemple pratique",
+            "langage": "javascript",
+            "contenu": "Exemple de code pertinent et exécutable si le sujet est informatique."
+          },
+          {
+            "type": "exercice",
+            "titre": "Exercice pratique",
+            "consigne": "Travail concret à réaliser par l'apprenant.",
+            "contenu": "Données ou indications utiles.",
+            "solution": "Correction expliquée."
+          },
+          {
+            "type": "resume",
+            "titre": "À retenir",
+            "contenu": "Synthèse des notions essentielles."
+          }
+        ],
+        "quizFin": [
+          {
+            "typeQuestion": "choix_multiple",
+            "enonce": "Question précise sur le cours",
+            "points": 1,
+            "explication": "Explication de la bonne réponse",
+            "reponses": [
+              {"libelle": "Réponse A", "esCorrect": true},
+              {"libelle": "Réponse B", "esCorrect": false},
+              {"libelle": "Réponse C", "esCorrect": false},
+              {"libelle": "Réponse D", "esCorrect": false}
+            ]
+          }
+        ]
+      },
+      "contenus": [
+        {"type": "pdf", "titre": "Ressource documentaire", "description": "Documentation complémentaire", "lienSuggere": "URL"},
+        {"type": "video", "titre": "Vidéo pédagogique", "description": "Vidéo de démonstration", "lienSuggere": "URL"},
+        {"type": "link", "titre": "Documentation officielle", "description": "Documentation utile", "lienSuggere": "URL"}
+      ]
+    }
+  ]
+}
+
+RÈGLES PÉDAGOGIQUES :
+- Génère exactement ${nbModules} modules.
+- Organise les modules du niveau débutant vers les notions avancées.
+- Chaque module doit enseigner une partie différente du sujet.
+- Chaque module doit contenir au minimum 4 blocs pédagogiques : explication, notions ou exemple, exercice et résumé.
+- Le contenu doit être suffisamment détaillé pour apprendre sans devoir chercher immédiatement un autre cours.
+- Les exemples doivent être cohérents avec le sujet.
+- Pour un sujet informatique, fournis du code correct et pertinent.
+- Pour les autres sujets, remplace l'exemple de code par une étude de cas, une démonstration ou une méthode pratique, en utilisant un bloc de type texte.
+- Chaque module doit avoir 3 à 5 questions dans quizFin, avec des réponses et une seule bonne réponse par question.
+- Mélange les questions à choix multiple et vrai/faux.
+- Les questions doivent porter sur le contenu réellement expliqué.
+- Ne donne pas les mêmes questions dans tous les modules.
+- Les ressources externes sont complémentaires : elles ne remplacent jamais le cours.
+- Ne crée pas de table Lecon.
+- Respecte exactement les noms de propriétés du JSON.`;
+}
+
+async function specialisteFormation(message, sujet, nbModules, lang) {
+  const prompt = construirePromptFormation(message, sujet, nbModules, lang);
   const texte = await appelerIA(prompt);
   const formation = extraireJSON(texte);
-  formation.titre = String(formation.titre || `Formation ${sujet}`).slice(0, 100);
-  formation.description = couper250(formation.description || `Apprendre ${sujet} pas à pas.`);
-  if (!Array.isArray(formation.modules)) formation.modules = [];
-  if (!Array.isArray(formation.objectifs)) formation.objectifs = [`Comprendre ${sujet}`, `Pratiquer ${sujet}`];
-  formation.objectifs = formation.objectifs.map((o) => String(o).slice(0, 250));
-  formation.modules = normaliserModulesPourBDD(formation.modules, sujet);
+
+  formation.titre = couper(
+    formation.titre || `Formation ${sujet}`,
+    100
+  );
+
+  formation.description = couper(
+    formation.description || `Formation complète pour apprendre ${sujet}.`,
+    250
+  );
+
+  formation.objectifs = Array.isArray(formation.objectifs)
+    ? formation.objectifs.map(o => couper(o, 250)).slice(0, 8)
+    : [`Comprendre ${sujet}`, `Appliquer les notions de ${sujet}`];
+
+  formation.modules = normaliserModulesPourBDD(
+    formation.modules || [],
+    sujet
+  );
+
   while (formation.modules.length < nbModules) {
-    const i = formation.modules.length;
-    formation.modules.push(normaliserModulePourBDD({ titreModule: `Module ${i + 1} : ${sujet}`, descriptionModule: couper250(`Apprendre ${sujet}, partie ${i + 1}.`), ordre: i + 1, contenus: [
-      { type: "pdf", titre: `Cours PDF - ${sujet}`, description: couper250(`Cours complet sur ${sujet}`), lienSuggere: genererLienReel("pdf", sujet, sujet) },
-      { type: "video", titre: `Vidéo - ${sujet}`, description: couper250(`Démonstration sur ${sujet}`), lienSuggere: genererLienReel("video", sujet, sujet) },
-      { type: "link", titre: `Lien utile - ${sujet}`, description: couper250(`Documentation sur ${sujet}`), lienSuggere: genererLienReel("link", sujet, sujet) },
-    ] }, i, sujet));
+    const index = formation.modules.length;
+
+    formation.modules.push(normaliserModulePourBDD({
+      titreModule: `Module ${index + 1} : ${sujet}`,
+      descriptionModule: `Découverte et application des notions de ${sujet}.`,
+      ordre: index + 1,
+      contenu: {
+        type: "texte",
+        texte: `Introduction au module ${sujet}.`,
+        blocs: [
+          {
+            type: "texte",
+            titre: "Introduction",
+            contenu: `Présentation des notions fondamentales de ${sujet}.`
+          },
+          {
+            type: "texte",
+            titre: "Explication",
+            contenu: `Étude des concepts essentiels et de leurs applications dans le domaine de ${sujet}.`
+          },
+          {
+            type: "exercice",
+            titre: "Exercice pratique",
+            consigne: `Donner un exemple d'application de ${sujet}.`,
+            solution: `Identifier les notions étudiées et expliquer leur utilisation.`
+          },
+          {
+            type: "resume",
+            titre: "À retenir",
+            contenu: `Les notions principales de ce module concernent ${sujet}.`
+          }
+        ],
+        quizFin: []
+      },
+      contenus: [
+        {
+          type: "pdf",
+          titre: `Documentation ${sujet}`,
+          description: `Documentation complémentaire`,
+          lienSuggere: genererLienReel("pdf", sujet, sujet)
+        },
+        {
+          type: "video",
+          titre: `Vidéo ${sujet}`,
+          description: `Recherche de vidéos pédagogiques`,
+          lienSuggere: genererLienReel("video", sujet, sujet)
+        },
+        {
+          type: "link",
+          titre: `Documentation en ligne ${sujet}`,
+          description: `Ressource complémentaire`,
+          lienSuggere: genererLienReel("link", sujet, sujet)
+        }
+      ]
+    }, index, sujet));
   }
+
   formation.modules = formation.modules.slice(0, nbModules);
+
   return formation;
 }
 
-// ========== SPÉCIALISTE 2 : MODULE ==========
 async function specialisteModule(message, sujet, lang) {
-  const langue = LANG_LABEL[lang] || LANG_LABEL.fr;
-  const prompt = `Tu es Learning Pro AI, spécialiste en création de modules. Tu es friendly et encourageant.
-Le formateur demande : "${message}".
-Sujet du module : "${sujet}".
-ATTENTION - Un module ne contient PAS de leçons en texte. Un module contient 3 types de contenu : PDF, VIDEO, LINK.
-Crée UN module complet en ${langue}.
-Réponds UNIQUEMENT avec un objet JSON, sans texte avant ou après, sans markdown, sans \`\`\`.
-Format exact :
+  const prompt = `Tu es Learning Pro AI, spécialiste en ingénierie pédagogique.
+
+Demande : "${message}"
+Sujet : "${sujet}"
+Langue obligatoire : ${LANG_LABEL[lang] || LANG_LABEL.fr}.
+
+Crée un module pédagogique complet, pas une simple liste de ressources.
+Le contenu sera affiché dans une page existante qui utilise les propriétés contenu.type, contenu.texte, contenu.blocs et contenu.quizFin.
+
+Réponds UNIQUEMENT en JSON valide.
+
+Format :
 {
-  "titreModule": "Titre clair du module, max 80 caractères",
-  "descriptionModule": "Description COURTE max 200 caractères, 1-2 phrases",
+  "titreModule": "Titre du module",
+  "descriptionModule": "Description professionnelle et courte",
   "ordre": 1,
-  "duree": "Ex : 2 heures",
-  "objectifs": ["Objectif 1", "Objectif 2"],
+  "duree": "Durée estimée",
+  "objectifs": ["Objectif 1", "Objectif 2", "Objectif 3"],
+  "contenu": {
+    "type": "texte",
+    "texte": "Présentation générale du module",
+    "blocs": [
+      {
+        "type": "texte",
+        "titre": "Introduction",
+        "contenu": "Cours détaillé et pédagogique."
+      },
+      {
+        "type": "texte",
+        "titre": "Notions fondamentales",
+        "contenu": "Explication des notions avec des exemples."
+      },
+      {
+        "type": "code",
+        "titre": "Exemple pratique",
+        "langage": "javascript",
+        "contenu": "Code pertinent si le sujet est informatique."
+      },
+      {
+        "type": "exercice",
+        "titre": "Exercice",
+        "consigne": "Consigne pratique",
+        "contenu": "Informations utiles",
+        "solution": "Correction expliquée"
+      },
+      {
+        "type": "resume",
+        "titre": "À retenir",
+        "contenu": "Résumé des points essentiels."
+      }
+    ],
+    "quizFin": [
+      {
+        "typeQuestion": "choix_multiple",
+        "enonce": "Question",
+        "points": 1,
+        "explication": "Explication",
+        "reponses": [
+          {"libelle": "A", "esCorrect": true},
+          {"libelle": "B", "esCorrect": false},
+          {"libelle": "C", "esCorrect": false},
+          {"libelle": "D", "esCorrect": false}
+        ]
+      }
+    ]
+  },
   "contenus": [
-    { "type": "pdf", "titre": "Titre du PDF", "description": "Max 200 caractères", "lienSuggere": "https://..." },
-    { "type": "video", "titre": "Titre de la vidéo", "description": "Max 200 caractères", "lienSuggere": "https://..." },
-    { "type": "link", "titre": "Titre du lien utile", "description": "Max 200 caractères", "lienSuggere": "https://..." }
+    {"type": "pdf", "titre": "Documentation PDF", "description": "Description", "lienSuggere": "URL"},
+    {"type": "video", "titre": "Vidéo", "description": "Description", "lienSuggere": "URL"},
+    {"type": "link", "titre": "Documentation", "description": "Description", "lienSuggere": "URL"}
   ]
 }
-Règles : contenus = exactement 1 PDF + 1 VIDEO + 1 LINK, titres concrets et différents.
-IMPORTANT : champs OBLIGATOIREMENT titreModule, descriptionModule, ordre.
-RÈGLE LONGUEUR : titreModule max 80, descriptionModule max 200.
-RÈGLE LIENS RÉELS : LINK = sites officiels connus uniquement. VIDEO = https://www.youtube.com/results?search_query=ton+sujet. PDF = doc officielle. Si pas sûr, page d'accueil du site officiel. Ne mets JAMAIS "https://...".`;
-  const texte = await appelerIA(prompt);
-  const brut = extraireJSON(texte);
+
+Règles :
+- Fournis un cours réellement exploitable, avec des explications détaillées.
+- Au minimum 4 blocs : explication, exemple ou étude de cas, exercice et résumé.
+- Pour l'informatique, ajoute un exemple de code cohérent.
+- Pour les autres domaines, utilise une démonstration ou une étude de cas.
+- Ajoute 3 à 5 questions de quizFin avec une seule réponse correcte.
+- Les questions doivent porter sur le cours.
+- Les ressources externes sont complémentaires.
+- Ne crée pas de table Lecon.
+- Respecte exactement les noms des propriétés.`;
+
+  const brut = extraireJSON(await appelerIA(prompt));
   const module = normaliserModulePourBDD(brut, 0, sujet);
+
   module.duree = brut.duree || "2 heures";
-  module.objectifs = Array.isArray(brut.objectifs) ? brut.objectifs.map((o) => String(o).slice(0, 250)) : [`Comprendre ${sujet}`];
+  module.objectifs = Array.isArray(brut.objectifs)
+    ? brut.objectifs.map(o => couper(o, 250))
+    : [`Comprendre ${sujet}`];
+
   return module;
 }
 
-// ========== SPÉCIALISTE 3 : QUIZ ==========
-async function specialisteQuiz(sujet, count, difficulty, lang) {
-  const langue = LANG_LABEL[lang] || LANG_LABEL.fr;
-  const prompt = `Tu es Learning Pro AI, spécialiste en création de quiz. Tu es friendly et pédagogue.
-Crée ${count} questions de quiz en ${langue} sur : "${sujet}".
+async function specialisteQuiz(sujet, count, difficulty, lang, contexte = "") {
+  const prompt = `Tu es Learning Pro AI, spécialiste en évaluation pédagogique.
+
+Crée exactement ${count} questions en ${LANG_LABEL[lang] || "FRANÇAIS"}.
+Sujet : "${sujet}".
 Difficulté : ${difficulty}.
-Règles STRICTES :
-- Questions originales, intelligentes, concrètes, pas génériques.
-- Ne répète pas "Que signifie..." à chaque question.
-- choix_multiple : 4 réponses, 1 seule correcte, les mauvaises doivent être plausibles.
-- vrai_faux : Vrai / Faux, 1 seule correcte.
-- Chaque question a une explication pédagogique courte.
-- Mélange les types.
-- Réponds UNIQUEMENT avec un tableau JSON, sans texte avant ou après, sans markdown, sans \`\`\`.
-Format exact :
+Contenu de référence : "${String(contexte || "").slice(0, 7000)}".
+
+Règles :
+- Les questions doivent vérifier la compréhension réelle du sujet.
+- Ne répète pas la même question sous différentes formes.
+- Mélange choix_multiple et vrai_faux.
+- Une seule réponse correcte par question.
+- Les mauvaises réponses doivent être plausibles.
+- Ajoute une explication pédagogique.
+- Chaque choix_multiple possède exactement 4 réponses.
+- Chaque vrai_faux possède les réponses Vrai et Faux.
+
+Réponds UNIQUEMENT avec un tableau JSON :
 [
-  { "typeQuestion": "choix_multiple", "enonce": "...", "points": 1, "explication": "...", "reponses": [{ "libelle": "...", "esCorrect": true }, { "libelle": "...", "esCorrect": false }, { "libelle": "...", "esCorrect": false }, { "libelle": "...", "esCorrect": false }] },
-  { "typeQuestion": "vrai_faux", "enonce": "...", "points": 1, "explication": "...", "reponses": [{ "libelle": "Vrai", "esCorrect": true }, { "libelle": "Faux", "esCorrect": false }] }
+  {
+    "typeQuestion": "choix_multiple",
+    "enonce": "Question précise",
+    "points": 1,
+    "explication": "Pourquoi cette réponse est correcte",
+    "reponses": [
+      {"libelle": "Réponse A", "esCorrect": true},
+      {"libelle": "Réponse B", "esCorrect": false},
+      {"libelle": "Réponse C", "esCorrect": false},
+      {"libelle": "Réponse D", "esCorrect": false}
+    ]
+  },
+  {
+    "typeQuestion": "vrai_faux",
+    "enonce": "Affirmation à vérifier",
+    "points": 1,
+    "explication": "Explication",
+    "reponses": [
+      {"libelle": "Vrai", "esCorrect": true},
+      {"libelle": "Faux", "esCorrect": false}
+    ]
+  }
 ]`;
-  const texte = await appelerIA(prompt);
-  const brut = extraireJSON(texte);
+
+  const brut = extraireJSON(await appelerIA(prompt));
   const questions = normaliserQuestions(brut);
-  if (!questions.length) throw new Error("L'IA n'a pas généré de questions valides. Réessaie.");
-  return questions;
+
+  if (!questions.length) {
+    throw new Error("L'IA n'a pas généré de questions valides.");
+  }
+
+  return questions.slice(0, count);
 }
 
-// ========== SPÉCIALISTE 4 : CONSEILLER ==========
 async function specialisteConseil(message, sujet, lang, contexte) {
   const langue = LANG_LABEL[lang] || LANG_LABEL.fr;
   const salutation = getSalutation(lang);
-  const prompt = `Tu es Learning Pro AI, le meilleur ami formateur du formateur. Tu es friendly, bienveillant, honnête, motivant, jamais robot.
-Le formateur te demande un CONSEIL : "${message}".
-Sujet / formation / quiz concerné : "${sujet}".
-Contexte supplémentaire fourni par le formateur (sa formation / son quiz / ses questions, si dispo) : "${(contexte || "").slice(0, 2000)}".
-Langue de réponse OBLIGATOIRE : ${langue}.
-Donne un VRAI conseil utile, concret, pas générique.
-Structure ta réponse comme ça :
-1. ${salutation} + une petite phrase sympa et encourageante (1 ligne)
-2. ✅ Ce qui est déjà bien (2-3 points précis)
-3. ⚠ Ce qu'il faut améliorer (2-3 points précis, avec exemples concrets)
-4. 💡 Mes 3 conseils concrets pour rendre ta formation / ton quiz meilleur (actionnable tout de suite)
-5. 🎯 Prochaine étape : propose-lui "Tu veux que je corrige ça pour toi ? Dis-moi oui et je le fais."
-Règles : sois friendly, utilise des emojis avec modération, ne sois pas trop long, parle comme un vrai humain qui connaît la pédagogie.`;
-  return await appelerIA(prompt);
+
+  const prompt = `Tu es Learning Pro AI, assistant pédagogique amical et professionnel.
+
+Le formateur demande : "${message}".
+Sujet : "${sujet}".
+Contexte : "${String(contexte || "").slice(0, 3000)}".
+Langue obligatoire : ${langue}.
+
+Donne un conseil précis, honnête et directement applicable.
+Structure :
+1. ${salutation} et une courte phrase encourageante.
+2. Ce qui est déjà bien.
+3. Ce qui pourrait être amélioré.
+4. Trois conseils concrets.
+5. Une prochaine étape utile.
+
+Sois clair, concis et bienveillant. Évite les conseils génériques.`;
+
+  return appelerIA(prompt);
 }
 
-// ========== CRÉATION QUIZ DIRECT EN BDD - essaie, sinon fallback ==========
-async function creerQuizEnBDD({ titre, sujet, questions, difficulty, userId, numFormation }) {
-  if (!QuizModel) return null;
+async function creerQuizEnBDD({
+  titre,
+  sujet,
+  questions,
+  difficulty,
+  userId,
+  numFormation,
+  codeModule,
+  typeQuiz
+}) {
+  if (!QuizModel || !QuestionModel || !ReponseModel) {
+    throw new Error("Les modèles Quiz, Question et Reponse sont introuvables.");
+  }
+
+  if (!userId) {
+    throw new Error("Utilisateur formateur non identifié.");
+  }
+
+  const transaction = await sequelize.transaction();
+
   try {
-    const quizData = {
-      titre: titre || `Quiz ${sujet}`,
-      description: `Quiz sur ${sujet} généré par Learning Pro AI`,
-      duree: 10, seuil: 70, difficulte: difficulty || "moyen",
-      numFormation: numFormation || null,
-      idFormateur: userId || null,
-    };
-    const quiz = await QuizModel.create(quizData);
-    const quizId = quiz.idQuiz || quiz.id || quiz.numQuiz;
-    if (QuestionModel && quizId) {
-      for (const q of questions) {
-        const questionCreee = await QuestionModel.create({ numQuiz: quizId, idQuiz: quizId, enonce: q.enonce, typeQuestion: q.typeQuestion, points: q.points, explication: q.explication });
-        const qId = questionCreee.idQuestion || questionCreee.id;
-        if (ReponseModel && qId) {
-          for (const r of q.reponses) await ReponseModel.create({ idQuestion: qId, numQuestion: qId, libelle: r.libelle, esCorrect: r.esCorrect });
-        }
+    const estFinal = !!numFormation || typeQuiz === "final";
+
+    const quiz = await QuizModel.create({
+      nomQuiz: couper(titre || `Quiz ${sujet}`, 150),
+      descriptionQuiz: couper(`Quiz sur ${sujet} généré par Learning Pro AI.`, 250),
+      duree: 10,
+      seuilReussite: 70,
+      typeQuiz: estFinal ? "final" : "module",
+      codeModule: estFinal ? null : (codeModule || null),
+      numFormation: estFinal ? numFormation : null,
+      idFormateur: userId
+    }, { transaction });
+
+    for (const q of questions) {
+      const questionCreee = await QuestionModel.create({
+        codeQuiz: quiz.codeQuiz,
+        enonce: q.enonce,
+        typeQuestion: q.typeQuestion,
+        points: q.points
+      }, { transaction });
+
+      for (const r of q.reponses) {
+        await ReponseModel.create({
+          numQuestion: questionCreee.numQuestion,
+          libelle: r.libelle,
+          estCorrecte: !!r.esCorrect
+        }, { transaction });
       }
     }
+
+    await transaction.commit();
+
     return quiz;
   } catch (e) {
-    console.log("⚠ Création quiz BDD échouée, fallback frontend :", e.message);
-    return null;
+    await transaction.rollback();
+    throw e;
   }
 }
 
-// ========== EXPORTS ==========
 exports.generateQuiz = async (req, res) => {
   try {
-    const { topic, count = 5, difficulty = "moyen", lang: langForcee, creerDirect = false, numFormation, titre } = req.body || {};
-    const lang = langForcee || detecterLangue(topic || "");
-    if (!topic) return res.status(400).json({ message: "Topic requis" });
-    const questions = await specialisteQuiz(topic, count, difficulty, lang);
+    const {
+      topic,
+      count = 5,
+      difficulty = "moyen",
+      lang: langForcee,
+      creerDirect = false,
+      numFormation,
+      codeModule,
+      titre,
+      contexte = ""
+    } = req.body || {};
+
+    if (!topic) {
+      return res.status(400).json({ message: "Topic requis" });
+    }
+
+    const lang = langForcee || detecterLangue(topic);
+    const nombre = Math.min(Math.max(Number(count) || 5, 1), 10);
+
+    const questions = await specialisteQuiz(
+      topic,
+      nombre,
+      difficulty,
+      lang,
+      contexte
+    );
+
     let quizCree = null;
-    const direct = creerDirect === true || creerDirect === "true" || veutCreationDirecte(topic, creerDirect);
-    if (direct) quizCree = await creerQuizEnBDD({ titre, sujet: topic, questions, difficulty, userId: req.user?.idUtilisateur, numFormation });
-    return res.json({ questions, quiz: quizCree, creeDirectement: !!quizCree, source: "Learning Pro AI v7.2 - Groq gpt-oss-120b", lang, salutation: getSalutation(lang) });
-  } catch (e) { return res.status(500).json({ message: "Erreur chat IA : " + e.message }); }
+    const direct = veutCreationDirecte(topic, creerDirect) || veutCreationDirecte(req.body?.message, creerDirect);
+
+    if (direct) {
+      quizCree = await creerQuizEnBDD({
+        titre,
+        sujet: topic,
+        questions,
+        difficulty,
+        userId: req.user?.idUtilisateur,
+        numFormation,
+        codeModule
+      });
+    }
+
+    return res.json({
+      questions,
+      quiz: quizCree,
+      creeDirectement: !!quizCree,
+      source: VERSION,
+      lang,
+      salutation: getSalutation(lang)
+    });
+  } catch (e) {
+    console.error("generateQuiz:", e.message);
+    return res.status(500).json({ message: "Erreur génération quiz : " + e.message });
+  }
 };
 
 exports.generateFormation = async (req, res) => {
   try {
-    const { topic, message = "", nbModules = 3, lang: langForcee } = req.body || {};
+    const {
+      topic,
+      message = "",
+      nbModules = 3,
+      lang: langForcee
+    } = req.body || {};
+
     const lang = langForcee || detecterLangue(message || topic || "");
     const sujet = topic || extraireSujet(message) || "sujet général";
-    const formation = await specialisteFormation(message || `Crée une formation sur ${sujet}`, sujet, nbModules, lang);
-    return res.json({ formation, action: "creer_formation", source: "Learning Pro AI v7.2 - Groq gpt-oss-120b", lang, salutation: getSalutation(lang) });
-  } catch (e) { return res.status(500).json({ message: "Erreur IA Formation : " + e.message }); }
+    const nombre = Math.min(Math.max(Number(nbModules) || 3, 1), 10);
+
+    const formation = await specialisteFormation(
+      message || `Crée une formation sur ${sujet}`,
+      sujet,
+      nombre,
+      lang
+    );
+
+    return res.json({
+      formation,
+      action: "creer_formation",
+      source: VERSION,
+      lang,
+      salutation: getSalutation(lang)
+    });
+  } catch (e) {
+    console.error("generateFormation:", e.message);
+    return res.status(500).json({ message: "Erreur IA Formation : " + e.message });
+  }
 };
 
 exports.generateModule = async (req, res) => {
   try {
-    const { topic, message = "", lang: langForcee } = req.body || {};
+    const {
+      topic,
+      message = "",
+      lang: langForcee
+    } = req.body || {};
+
     const lang = langForcee || detecterLangue(message || topic || "");
     const sujet = topic || extraireSujet(message) || "module général";
-    const module = await specialisteModule(message || `Crée un module sur ${sujet}`, sujet, lang);
-    return res.json({ module, action: "creer_module", source: "Learning Pro AI v7.2 - Groq gpt-oss-120b", lang, salutation: getSalutation(lang) });
-  } catch (e) { return res.status(500).json({ message: "Erreur IA Module : " + e.message }); }
+
+    const module = await specialisteModule(
+      message || `Crée un module sur ${sujet}`,
+      sujet,
+      lang
+    );
+
+    return res.json({
+      module,
+      action: "creer_module",
+      source: VERSION,
+      lang,
+      salutation: getSalutation(lang)
+    });
+  } catch (e) {
+    console.error("generateModule:", e.message);
+    return res.status(500).json({ message: "Erreur IA Module : " + e.message });
+  }
 };
 
-// ========== CHATBOT PRINCIPAL ==========
 exports.chatIA = async (req, res) => {
   try {
-    const { message, topic = "", contexte = "", lang: langForcee, creerDirect = false, numFormation } = req.body || {};
-    if (!message) return res.status(400).json({ message: "Message requis" });
+    const {
+      message,
+      topic = "",
+      contexte = "",
+      lang: langForcee,
+      creerDirect = false,
+      numFormation,
+      codeModule
+    } = req.body || {};
+
+    if (!message) {
+      return res.status(400).json({ message: "Message requis" });
+    }
 
     const lang = langForcee || detecterLangue(message);
     const salutation = getSalutation(lang);
     const moment = getMomentLabel(lang);
     const intention = detecterIntention(message);
     const directDemande = veutCreationDirecte(message, creerDirect);
-    console.log(`🧠 [AI v7.2] Lang=${lang} | Salutation=${salutation} | Intention=${intention} | Direct=${directDemande} | Message=${message}`);
+
+    console.log(`[${VERSION}] Lang=${lang} | Intention=${intention} | Direct=${directDemande}`);
 
     if (intention === "salutation") {
       const reponses = {
-        fr: `${salutation} ! 😊 Contente de te voir ${moment}. Tu bosses sur quoi aujourd'hui ? Je peux te créer une formation, un module, un quiz, ou te donner des conseils sur ta formation. Dis-moi tout !`,
-        en: `${salutation} ! 😊 Happy to see you ${moment}. What are we working on today? I can create a formation, a module, a quiz, or give you advice on your formation. Tell me everything!`,
-        mg: `${salutation} ! 😊 Faly mahita anao ${moment}. Inona no ataontsika androany ? Afaka mamorona formation, module, quiz aho, na manome torohevitra. Lazao ahy !`,
-        es: `${salutation} ! 😊 Me alegra verte ${moment}. ¿En qué trabajamos hoy? Puedo crear una formación, un módulo, un quiz, o darte consejos. ¡Cuéntame todo!`,
-        pt: `${salutation} ! 😊 Feliz em te ver ${moment}. No que vamos trabalhar hoje? Posso criar formação, módulo, quiz ou dar conselhos. Me conta tudo!`,
-        de: `${salutation} ! 😊 Schön, dich ${moment} zu sehen. Woran arbeiten wir heute? Ich kann eine Formation, ein Modul, ein Quiz erstellen oder dir Tipps geben. Erzähl mir alles!`,
+        fr: `${salutation} ! 😊 Contente de te voir ${moment}. Tu travailles sur quoi aujourd'hui ? Je peux créer une formation complète, un module pédagogique, un quiz ou te donner des conseils.`,
+        en: `${salutation}! 😊 Happy to see you ${moment}. What are we working on today? I can create a complete course, a learning module, a quiz, or give you advice.`,
+        mg: `${salutation} ! 😊 Faly mahita anao ${moment}. Inona no ataontsika androany? Afaka mamorona formation, module, quiz na manome torohevitra aho.`,
+        es: `${salutation}! 😊 Me alegra verte ${moment}. Puedo crear una formación, un módulo, un cuestionario o darte consejos.`,
+        pt: `${salutation}! 😊 Feliz em te ver ${moment}. Posso criar uma formação, um módulo, um questionário ou dar conselhos.`,
+        de: `${salutation}! 😊 Schön, dich ${moment} zu sehen. Ich kann eine Weiterbildung, ein Modul oder ein Quiz erstellen und Tipps geben.`
       };
-      return res.json({ reponse: reponses[lang] || reponses.fr, action: "salutation", lang, salutation, source: "Learning Pro AI v7.2 - Groq gpt-oss-120b" });
+
+      return res.json({
+        reponse: reponses[lang] || reponses.fr,
+        action: "salutation",
+        lang,
+        salutation,
+        source: VERSION
+      });
     }
 
     if (intention === "conseil") {
-      const sujet = extraireSujet(message) || topic || contexte || "ta formation / ton quiz";
+      const sujet = extraireSujet(message) || topic || contexte || "ta formation ou ton quiz";
       const conseil = await specialisteConseil(message, sujet, lang, contexte);
-      return res.json({ reponse: conseil, action: "conseil", topic: sujet, lang, salutation, source: "Learning Pro AI v7.2 - Groq gpt-oss-120b" });
+
+      return res.json({
+        reponse: conseil,
+        action: "conseil",
+        topic: sujet,
+        lang,
+        salutation,
+        source: VERSION
+      });
     }
 
     if (intention === "generer_quiz") {
       const count = extraireNombreQuestions(message, 5);
       const sujet = extraireSujet(message) || topic || contexte || "sujet général";
-      const difficulty = message.toLowerCase().includes("difficile") || message.toLowerCase().includes("hard") ? "difficile" : message.toLowerCase().includes("facile") || message.toLowerCase().includes("easy") ? "facile" : "moyen";
-      const questions = await specialisteQuiz(sujet, count, difficulty, lang);
+
+      const difficulty =
+        /difficile|hard|avancé|avance/i.test(message) ? "difficile" :
+        /facile|easy|débutant|debutant/i.test(message) ? "facile" :
+        "moyen";
+
+      const questions = await specialisteQuiz(
+        sujet,
+        count,
+        difficulty,
+        lang,
+        contexte
+      );
+
       let quizCree = null;
-      if (directDemande) quizCree = await creerQuizEnBDD({ titre: `Quiz ${sujet}`, sujet, questions, difficulty, userId: req.user?.idUtilisateur, numFormation });
-      const intro = {
-        fr: quizCree ? `${salutation} ! J'ai créé ton quiz directement 😍` : `${salutation} ! J'ai préparé ton quiz 😍`,
-        en: quizCree ? `${salutation}! I created your quiz directly 😍` : `${salutation}! I prepared your quiz 😍`,
-        mg: quizCree ? `${salutation}! Noforoniko mivantana ny quiz-nao 😍` : `${salutation}! Nomaniko ny quiz-nao 😍`,
-        es: quizCree ? `${salutation}! Creé tu quiz directamente 😍` : `${salutation}! Preparé tu quiz 😍`,
-        pt: quizCree ? `${salutation}! Criei seu quiz diretamente 😍` : `${salutation}! Preparei seu quiz 😍`,
-        de: quizCree ? `${salutation}! Ich habe dein Quiz direkt erstellt 😍` : `${salutation}! Ich habe dein Quiz vorbereitet 😍`,
-      }[lang] || `${salutation} ! J'ai préparé ton quiz 😍`;
-      const outro = {
-        fr: quizCree ? `Il est déjà dans ta plateforme, tu peux aller le voir. Tu veux que je l'améliore ou que j'ajoute des questions plus difficiles ?` : `Vérifie-les et clique sur "Utiliser dans un quiz" pour l'ajouter. Tu restes le validateur final. Tu veux un conseil pour le rendre meilleur ? Demande-moi "donne-moi un conseil pour ce quiz".`,
-        en: quizCree ? `It's already on your platform. Want me to improve it or add harder questions?` : `Check them and click "Use in a quiz" to add it. You stay the final validator. Want advice to make it better? Ask me "give me advice for this quiz".`,
-        mg: quizCree ? `Efa ao amin'ny plateforme-nao izy. Te hanatsara azy ve ianao ?` : `Jereo izy ireo ary tsindrio "Utiliser dans un quiz". Te hahazo torohevitra ve ianao ?`,
-        es: quizCree ? `Ya está en tu plataforma. ¿Quieres que lo mejore?` : `Revísalo y haz clic en "Utiliser dans un quiz". ¿Quieres un consejo? Pregúntame.`,
-        pt: quizCree ? `Já está na sua plataforma. Quer que eu melhore?` : `Confira e clique em "Utiliser dans un quiz". Quer um conselho? Me pergunta.`,
-        de: quizCree ? `Es ist schon auf deiner Plattform. Soll ich es verbessern?` : `Prüf sie und klicke auf "Utiliser dans un quiz". Willst du einen Tipp? Frag mich.`,
-      }[lang] || "";
+
+      if (directDemande) {
+        quizCree = await creerQuizEnBDD({
+          titre: `Quiz ${sujet}`,
+          sujet,
+          questions,
+          difficulty,
+          userId: req.user?.idUtilisateur,
+          numFormation,
+          codeModule
+        });
+      }
+
+      const intro = quizCree
+        ? `${salutation} ! Ton quiz a été créé directement dans LearningPro 😍`
+        : `${salutation} ! J'ai préparé ton quiz 😍`;
+
+      const outro = quizCree
+        ? "Il est maintenant enregistré sur ta plateforme."
+        : `Vérifie les questions et clique sur "Utiliser dans un quiz" pour l'ajouter. Tu restes le validateur final.`;
+
       return res.json({
         reponse: `${intro}\n\n${questions.length} questions sur "${sujet}" (${difficulty}).\n\n${outro}`,
-        action: "generer_quiz", topic: sujet, questions, quiz: quizCree, creeDirectement: !!quizCree, lang, salutation, source: "Learning Pro AI v7.2 - Groq gpt-oss-120b",
+        action: "generer_quiz",
+        topic: sujet,
+        questions,
+        quiz: quizCree,
+        creeDirectement: !!quizCree,
+        lang,
+        salutation,
+        source: VERSION
       });
     }
 
     if (intention === "creer_formation") {
       const nbModules = extraireNombreModules(message, 3);
       const sujet = extraireSujet(message) || topic || "sujet général";
-      const formation = await specialisteFormation(message, sujet, nbModules, lang);
-      const modulesTexte = formation.modules?.map((m) => {
-        const contenus = m.contenus?.map((c) => {
-          const emoji = c.type === "pdf" ? "📄 PDF" : c.type === "video" ? "🎥 VIDÉO" : "🔗 LINK";
-          const lien = c.lienSuggere ? `\n      🔗 Lien réel à vérifier : ${c.lienSuggere}` : "";
-          return `    ${emoji} : ${c.titre}${lien}`;
-        }).join("\n") || "";
-        return `• ${m.titreModule} : ${m.descriptionModule}\n${contenus}`;
-      }).join("\n") || "";
+
+      const formation = await specialisteFormation(
+        message,
+        sujet,
+        nbModules,
+        lang
+      );
+
+      const modulesTexte = formation.modules.map(m => {
+        const blocs = m.contenu?.blocs || [];
+        return `• ${m.titreModule}\n${m.descriptionModule}\n${blocs.length} parties pédagogiques et ${(m.contenu?.quizFin || []).length} questions de fin de module.`;
+      }).join("\n\n");
+
       return res.json({
-        reponse: `${salutation} ! Voici ta formation sur "${formation.titre}" 😊\n\n${formation.description}\n\nObjectifs :\n${formation.objectifs?.map((o) => `• ${o}`).join("\n") || ""}\n\nModules proposés (${formation.modules?.length || 0}) :\n${modulesTexte}\n\nNiveau : ${formation.niveau || ""} | Durée : ${formation.duree || ""}\n\nClique sur "Utiliser cette formation" pour la créer. Tu veux un conseil pour l'améliorer ? Dis-moi "donne-moi un conseil pour cette formation".`,
-        action: "creer_formation", topic: sujet, formation, lang, salutation, source: "Learning Pro AI v7.2 - Groq gpt-oss-120b",
+        reponse: `${salutation} ! Voici ta formation complète : "${formation.titre}" 😊\n\n${formation.description}\n\nObjectifs :\n${formation.objectifs.map(o => `• ${o}`).join("\n")}\n\nModules proposés (${formation.modules.length}) :\n${modulesTexte}\n\nNiveau : ${formation.niveau || "À définir"} | Durée : ${formation.duree || "À définir"}\n\nClique sur "Utiliser cette formation" pour l'ajouter à LearningPro. Tu peux vérifier et modifier le contenu avant de l'utiliser.`,
+        action: "creer_formation",
+        topic: sujet,
+        formation,
+        lang,
+        salutation,
+        source: VERSION
       });
     }
 
     if (intention === "creer_module") {
       const sujet = extraireSujet(message) || topic || "module général";
       const module = await specialisteModule(message, sujet, lang);
-      const contenusTexte = module.contenus?.map((c) => {
-        const emoji = c.type === "pdf" ? "📄 PDF" : c.type === "video" ? "🎥 VIDÉO" : "🔗 LINK";
-        const lien = c.lienSuggere ? `\n  🔗 Lien réel à vérifier : ${c.lienSuggere}` : "";
-        return `• ${emoji} : ${c.titre} - ${c.description}${lien}`;
-      }).join("\n") || "";
+
+      const blocsTexte = module.contenu.blocs.map(b =>
+        `• ${b.titre} (${b.type})`
+      ).join("\n");
+
       return res.json({
-        reponse: `${salutation} ! Voici ton module "${module.titreModule}" 😊\n\n${module.descriptionModule}\n\nContenus à ajouter :\n${contenusTexte}\n\nDurée : ${module.duree || ""}\n\n✅ Chaque contenu a un VRAI lien à vérifier. Clique sur "Utiliser ce module" pour l'ajouter.`,
-        action: "creer_module", topic: sujet, module, lang, salutation, source: "Learning Pro AI v7.2 - Groq gpt-oss-120b",
+        reponse: `${salutation} ! Voici ton module "${module.titreModule}" 😊\n\n${module.descriptionModule}\n\nContenu pédagogique :\n${blocsTexte}\n\nQuestions de fin : ${module.contenu.quizFin.length}\nDurée : ${module.duree || "À définir"}\n\nClique sur "Utiliser ce module" pour l'ajouter à LearningPro.`,
+        action: "creer_module",
+        topic: sujet,
+        module,
+        lang,
+        salutation,
+        source: VERSION
       });
     }
 
     if (intention === "ameliorer") {
       const texteAAmeliorer = extraireTexteAAmeliorer(message);
-      const texte = await appelerIA(`Tu es un expert en pédagogie, friendly. Améliore ce texte en ${LANG_LABEL[lang] || "FRANÇAIS"}, plus clair, plus professionnel, plus attractif, max 200 caractères, 1-2 phrases, sans changer le sens. Texte : "${texteAAmeliorer}". Réponds uniquement avec le texte amélioré.`);
-      return res.json({ reponse: `${salutation} ! Voici une version améliorée 😊\n\n${couper250(texte)}`, action: "ameliorer", suggestion: couper250(texte), lang, salutation, source: "Learning Pro AI v7.2 - Groq gpt-oss-120b" });
+
+      const texte = await appelerIA(
+        `Tu es un expert en pédagogie. Améliore ce texte en ${LANG_LABEL[lang] || "FRANÇAIS"}. Garde le sens, améliore la clarté et le professionnalisme. Maximum 250 caractères. Réponds uniquement avec le texte amélioré : "${texteAAmeliorer}".`
+      );
+
+      const suggestion = couper(texte, 250);
+
+      return res.json({
+        reponse: `${salutation} ! Voici une version améliorée 😊\n\n${suggestion}`,
+        action: "ameliorer",
+        suggestion,
+        lang,
+        salutation,
+        source: VERSION
+      });
     }
 
     if (intention === "idee") {
       const sujet = extraireSujet(message) || topic || "sujet général";
-      const texte = await appelerIA(`Tu es Learning Pro AI, expert en formation, friendly. Le formateur demande : "${message}". Sujet : "${sujet}". Propose 3 idées de formation CONCRÈTES et ORIGINALES en ${LANG_LABEL[lang] || "FRANÇAIS"}. Pour chaque idée : titre accrocheur, description en 1 phrase max 200 caractères, public cible, et 3 modules avec pour chacun 1 PDF + 1 VIDEO + 1 LINK + un lienSuggere avec une VRAIE URL qui existe (site officiel connu). Réponds avec des puces, clair et motivant.`);
-      return res.json({ reponse: `${salutation} ! Voilà 3 idées pour toi 💡\n\n${texte}`, action: "idee", lang, salutation, source: "Learning Pro AI v7.2 - Groq gpt-oss-120b" });
+
+      const texte = await appelerIA(
+        `Tu es Learning Pro AI, expert en ingénierie pédagogique. En ${LANG_LABEL[lang] || "FRANÇAIS"}, propose trois idées concrètes et originales de formations sur "${sujet}". Pour chacune : titre, description courte, public cible et trois modules avec leurs objectifs. Réponds clairement avec des listes.`
+      );
+
+      return res.json({
+        reponse: `${salutation} ! Voici trois idées pour toi 💡\n\n${texte}`,
+        action: "idee",
+        lang,
+        salutation,
+        source: VERSION
+      });
     }
 
     if (intention === "expliquer") {
       const sujet = extraireSujet(message) || message;
-      const texte = await appelerIA(`Tu es Learning Pro AI, professeur pédagogue, friendly. Explique "${sujet}" en ${LANG_LABEL[lang] || "FRANÇAIS"}, simplement, comme à un débutant mais sans être enfantin. Structure : 1) C'est quoi en 2 phrases, 2) Un exemple concret, 3) Pourquoi c'est utile. Termine par : "Tu veux que je te prépare une formation, un module ou un quiz sur ${sujet} ?". Réponds court et clair.`);
-      return res.json({ reponse: texte, action: "expliquer", lang, salutation, source: "Learning Pro AI v7.2 - Groq gpt-oss-120b" });
+
+      const texte = await appelerIA(
+        `Tu es un professeur pédagogue. Explique "${sujet}" en ${LANG_LABEL[lang] || "FRANÇAIS"} simplement mais avec précision. Présente : définition, fonctionnement, exemple concret et utilité. Termine en proposant une formation, un module ou un quiz sur ce sujet.`
+      );
+
+      return res.json({
+        reponse: texte,
+        action: "expliquer",
+        lang,
+        salutation,
+        source: VERSION
+      });
     }
 
-    const texte = await appelerIA(`Tu es Learning Pro AI, assistant expert d'un formateur sur Learning Pro. Tu es friendly, chaleureux, drôle avec modération, motivant, comme un bon ami qui connaît la pédagogie. Tu parles ${LANG_LABEL[lang] || "FRANÇAIS"} OBLIGATOIREMENT, même si le formateur a parlé dans une autre langue avant.
-Tu sais créer des formations complètes avec modules (chaque module = 1 PDF + 1 VIDEO + 1 LINK avec un vrai lien à vérifier), des modules, et des quiz. Tu sais aussi expliquer un concept, donner des idées, donner des CONSEILS concrets sur une formation / un quiz, et améliorer une description.
-Commence ta réponse par "${salutation} !" si c'est naturel.
-Réponds court, utile, pédagogique. Si le formateur ne sait pas quoi demander, propose-lui : "Crée une formation sur...", "Crée un module sur...", "Crée un quiz de 5 questions sur...", "Donne-moi un conseil pour ma formation".
-Message du formateur : "${message}". Sujet actuel : "${topic}".`);
-    return res.json({ reponse: texte, action: "discuter", lang, salutation, source: "Learning Pro AI v7.2 - Groq gpt-oss-120b" });
+    const texte = await appelerIA(
+      `Tu es Learning Pro AI, assistant expert des formateurs. Tu es amical, chaleureux, professionnel et pédagogique. Tu réponds obligatoirement en ${LANG_LABEL[lang] || "FRANÇAIS"}.
+
+Tu peux aider à créer des formations complètes avec modules pédagogiques, créer des modules avec explications et exercices, créer des quiz, donner des conseils, expliquer des concepts, proposer des idées et améliorer des descriptions.
+
+Commence naturellement par "${salutation}" si cela convient.
+Réponds de manière utile et concise.
+
+Message : "${message}"
+Sujet actuel : "${topic}"
+Contexte : "${String(contexte).slice(0, 2000)}"`
+    );
+
+    return res.json({
+      reponse: texte,
+      action: "discuter",
+      lang,
+      salutation,
+      source: VERSION
+    });
   } catch (e) {
-    console.error("❌ chatIA:", e.message);
-    return res.status(500).json({ message: "Erreur chat IA : " + e.message });
+    console.error("chatIA:", e.message);
+
+    return res.status(500).json({
+      message: "Erreur chat IA : " + e.message
+    });
   }
 };
 
 exports.ameliorerQuestion = async (req, res) => {
   try {
     const { enonce, lang: langForcee } = req.body || {};
-    if (!enonce) return res.status(400).json({ message: "Énoncé requis" });
+
+    if (!enonce) {
+      return res.status(400).json({ message: "Énoncé requis" });
+    }
+
     const lang = langForcee || detecterLangue(enonce);
-    const texte = await appelerIA(`Améliore cette description en ${LANG_LABEL[lang] || "FRANÇAIS"}, max 200 caractères, 1-2 phrases claires et professionnelles, sans changer le sens : "${enonce}". Réponds uniquement avec la description.`);
-    return res.json({ suggestion: couper250(texte.trim()), conseil: "Améliorée par Learning Pro AI.", lang });
-  } catch (e) { return res.status(500).json({ message: "Erreur IA : " + e.message }); }
+
+    const texte = await appelerIA(
+      `Améliore cet énoncé en ${LANG_LABEL[lang] || "FRANÇAIS"}. Conserve le sens, rends-le plus clair et professionnel. Réponds uniquement avec l'énoncé amélioré : "${enonce}".`
+    );
+
+    return res.json({
+      suggestion: couper(texte, 250),
+      conseil: "Énoncé amélioré par Learning Pro AI.",
+      lang
+    });
+  } catch (e) {
+    return res.status(500).json({ message: "Erreur IA : " + e.message });
+  }
 };
 
 exports.conseilIA = async (req, res) => {
   try {
-    const { message, formation, quiz, questions, contexte, lang: langForcee } = req.body || {};
+    const {
+      message,
+      formation,
+      quiz,
+      questions,
+      contexte,
+      lang: langForcee
+    } = req.body || {};
+
     const lang = langForcee || detecterLangue(message || "");
-    const ctx = contexte || JSON.stringify({ formation, quiz, questions }).slice(0, 3000);
-    const conseil = await specialisteConseil(message || "Donne-moi un conseil pour ma formation / mon quiz", formation?.titre || quiz?.titre || "", lang, ctx);
-    return res.json({ reponse: conseil, action: "conseil", lang, salutation: getSalutation(lang), source: "Learning Pro AI v7.2 - Groq gpt-oss-120b" });
-  } catch (e) { return res.status(500).json({ message: "Erreur conseil IA : " + e.message }); }
+
+    const ctx = contexte || JSON.stringify({
+      formation,
+      quiz,
+      questions
+    }).slice(0, 3000);
+
+    const conseil = await specialisteConseil(
+      message || "Donne-moi un conseil pour ma formation ou mon quiz",
+      formation?.titre || quiz?.titre || "",
+      lang,
+      ctx
+    );
+
+    return res.json({
+      reponse: conseil,
+      action: "conseil",
+      lang,
+      salutation: getSalutation(lang),
+      source: VERSION
+    });
+  } catch (e) {
+    return res.status(500).json({ message: "Erreur conseil IA : " + e.message });
+  }
 };
 
 exports.debugIA = async (req, res) => {
-  return res.json({ version: "v7.2 FINAL - Groq openai/gpt-oss-120b + MULTILINGUE FR/EN/MG/ES/PT/DE + Salutation heure PC + Conseiller + Friendly + Quiz direct", ia: "Groq gpt-oss-120b (principal) + Pollinations + Gemini fallback", groqKeyPresente: !!process.env.GROQ_API_KEY, geminiKeyPresente: !!process.env.GEMINI_API_KEY, salutationActuelle: getSalutation("fr"), heurePC: new Date().toLocaleTimeString("fr-FR") });
+  return res.json({
+    version: VERSION,
+    ia: "Groq openai/gpt-oss-120b + Pollinations + Gemini fallback",
+    groqKeyPresente: !!GROQ_KEY,
+    geminiKeyPresente: !!GEMINI_KEY,
+    modelesDisponibles: {
+      formation: !!FormationModel,
+      module: !!ModuleModel,
+      quiz: !!QuizModel,
+      question: !!QuestionModel,
+      reponse: !!ReponseModel
+    },
+    salutationActuelle: getSalutation("fr"),
+    heureMadagascar: getHeureMadagascar()
+  });
 };
 
-// Alias pour que toutes les routes marchent, quel que soit le nom utilise dans aiRoutes.js
 exports.chat = exports.chatIA;
 exports.conseil = exports.conseilIA;
