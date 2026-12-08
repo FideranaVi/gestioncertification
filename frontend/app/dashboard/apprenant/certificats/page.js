@@ -15,6 +15,9 @@ export default function CertificatsPage() {
   const [erreur, setErreur] = useState("");
   const [succes, setSucces] = useState("");
   const [telechargement, setTelechargement] = useState(null);
+  const [certificatOuvert, setCertificatOuvert] = useState(null);
+  const [lienCopie, setLienCopie] = useState(false);
+  const [telechargementImage, setTelechargementImage] = useState(false);
 
   const chargerCertificats = useCallback(async () => {
     try {
@@ -51,6 +54,15 @@ export default function CertificatsPage() {
     return () => window.clearTimeout(timer);
   }, [chargerCertificats]);
 
+  useEffect(() => {
+    if (!certificatOuvert) return;
+    const onKey = (e) => {
+      if (e.key === "Escape") setCertificatOuvert(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [certificatOuvert]);
+
   const formaterDate = (date) => {
     if (!date) return "Date non disponible";
     const valeur = new Date(date);
@@ -73,7 +85,6 @@ export default function CertificatsPage() {
     );
   };
 
-  // ✅ CORRIGÉ — NOM avant Prénom, prénom multi-mots : DIARY Miotisoa Laetitia
   const obtenirNomComplet = (utilisateur) => {
     if (!utilisateur) return "Non renseigné";
     const nom = (utilisateur.nom || "").trim().toUpperCase();
@@ -93,6 +104,12 @@ export default function CertificatsPage() {
     if (statut === "validee") return "Validé";
     if (statut === "annulee") return "Refusé par le formateur";
     return "En attente de validation";
+  };
+
+  const obtenirLienVerification = (item) => {
+    const ref = item.numeroCertificat || item.idCertificat || "";
+    if (typeof window === "undefined" || !ref) return "";
+    return `${window.location.origin}/verify/${ref}`;
   };
 
   const reprendreQuiz = (item) => {
@@ -165,6 +182,119 @@ export default function CertificatsPage() {
     } finally {
       setTelechargement(null);
     }
+  };
+
+  // ===== CORRIGE : Download image en CANVAS, zero SVG, zero template literal fragile =====
+  const telechargerImage = async () => {
+    if (!certificatOuvert) return;
+    try {
+      setErreur("");
+      setTelechargementImage(true);
+      const titre = obtenirTitre(certificatOuvert);
+      const nomApprenant = obtenirNomComplet(certificatOuvert.apprenant || certificatOuvert.Apprenant || certificatOuvert.utilisateur);
+      const nomFormateur = obtenirNomComplet(certificatOuvert.formateur || certificatOuvert.Formateur);
+      const dateTexte = formaterDate(certificatOuvert.dateObtention);
+      const ref = certificatOuvert.numeroCertificat || certificatOuvert.idCertificat || "";
+
+      const canvas = document.createElement("canvas");
+      canvas.width = 1200;
+      canvas.height = 800;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) throw new Error("Canvas non supporté.");
+
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, 1200, 800);
+      ctx.fillStyle = "#e0f2fe";
+      ctx.fillRect(0, 0, 1200, 220);
+      ctx.fillStyle = "#bae6fd";
+      ctx.fillRect(0, 680, 1200, 120);
+
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#64748b";
+      ctx.font = "700 20px Arial, sans-serif";
+      ctx.fillText("COURSE CERTIFICATE", 600, 90);
+
+      ctx.fillStyle = "#64748b";
+      ctx.font = "400 20px Arial, sans-serif";
+      ctx.fillText("This is to certify that", 600, 240);
+
+      ctx.fillStyle = "#0f172a";
+      ctx.font = "700 48px Georgia, serif";
+      ctx.fillText(nomApprenant, 600, 310);
+
+      ctx.fillStyle = "#64748b";
+      ctx.font = "400 18px Arial, sans-serif";
+      ctx.fillText("has successfully completed the course by demonstrating", 600, 360);
+      ctx.fillText("theoretical and practical understanding of", 600, 388);
+
+      ctx.fillStyle = "#0f172a";
+      ctx.font = "700 36px Georgia, serif";
+      ctx.fillText(titre, 600, 450);
+
+      // Sceau
+      ctx.beginPath();
+      ctx.arc(230, 600, 62, 0, Math.PI * 2);
+      ctx.fillStyle = "#fbbf24";
+      ctx.fill();
+      ctx.fillStyle = "#92400e";
+      ctx.font = "800 16px Arial, sans-serif";
+      ctx.fillText("LEARNING", 230, 595);
+      ctx.fillText("PRO", 230, 618);
+
+      // Signature formateur
+      ctx.fillStyle = "#0f172a";
+      ctx.font = "italic 28px Georgia, serif";
+      ctx.fillText(nomFormateur, 880, 600);
+      ctx.fillStyle = "#64748b";
+      ctx.font = "400 14px Arial, sans-serif";
+      ctx.fillText("Formateur", 880, 628);
+
+      ctx.fillStyle = "#64748b";
+      ctx.font = "400 16px Arial, sans-serif";
+      ctx.fillText("Delivered on " + dateTexte + "  -  Ref : " + ref, 600, 720);
+      ctx.fillText("LearningPro Academy", 600, 750);
+
+      canvas.toBlob((blob) => {
+        if (!blob) {
+          setErreur("Impossible de générer l'image.");
+          setTelechargementImage(false);
+          return;
+        }
+        const url = window.URL.createObjectURL(blob);
+        const lien = document.createElement("a");
+        lien.href = url;
+        lien.download = "Certificat-LearningPro-" + (certificatOuvert.idCertificat || "certificat") + ".png";
+        document.body.appendChild(lien);
+        lien.click();
+        lien.remove();
+        window.setTimeout(() => window.URL.revokeObjectURL(url), 1000);
+        setSucces("Votre certificat a été téléchargé en image !");
+        setTelechargementImage(false);
+      }, "image/png");
+    } catch (error) {
+      setErreur(error.message || "Impossible de générer l'image.");
+      setTelechargementImage(false);
+    }
+  };
+
+  const copierLien = async () => {
+    if (!certificatOuvert) return;
+    const lien = obtenirLienVerification(certificatOuvert);
+    if (!lien) return;
+    try {
+      await navigator.clipboard.writeText(lien);
+      setLienCopie(true);
+      window.setTimeout(() => setLienCopie(false), 2000);
+    } catch {
+      setErreur("Impossible de copier le lien. Copiez-le manuellement.");
+    }
+  };
+
+  const ouvrirApercu = (item) => {
+    setErreur("");
+    setSucces("");
+    setLienCopie(false);
+    setCertificatOuvert(item);
   };
 
   const retournerDashboard = () => {
@@ -297,7 +427,7 @@ export default function CertificatsPage() {
               </button>
             </div>
           ) : (
-            <>
+            <div>
               {certificatsAffiches.length > 0 && (
                 <div className={styles.certificateGrid}>
                   {certificatsAffiches.map((item, index) => {
@@ -309,7 +439,6 @@ export default function CertificatsPage() {
                       item.formateur || item.Formateur
                     );
                     const statut = obtenirStatut(item);
-                    const enTelechargement = telechargement === item.idCertificat;
                     const peutTelecharger = statut === "validee";
 
                     return (
@@ -372,26 +501,16 @@ export default function CertificatsPage() {
                           <button
                             type="button"
                             className={styles.downloadButton}
-                            onClick={() => telechargerCertificat(item.idCertificat, statut)}
-                            disabled={enTelechargement || !peutTelecharger}
+                            onClick={() => ouvrirApercu(item)}
                           >
-                            {enTelechargement ? (
-                              <>
-                                <span className={styles.buttonSpinner}></span>
-                                Préparation du PDF...
-                              </>
-                            ) : peutTelecharger ? (
-                              <>↓ Télécharger mon certificat PDF</>
-                            ) : (
-                              <>⏳ En attente de validation du formateur</>
-                            )}
+                            {peutTelecharger ? "👁 Voir le certificat" : "👁 Voir l'aperçu"}
                           </button>
 
                           <p className={styles.downloadHint}>
                             {peutTelecharger ? (
-                              <>✓ Document PDF téléchargeable — QR scannable sur le PDF</>
+                              <span>✓ Cliquez pour voir, copier le lien, télécharger en image ou en PDF</span>
                             ) : (
-                              <>⏳ Le téléchargement sera disponible après validation par votre formateur</>
+                              <span>⏳ Le téléchargement sera disponible après validation par votre formateur</span>
                             )}
                           </p>
                         </div>
@@ -446,7 +565,7 @@ export default function CertificatsPage() {
                   })}
                 </div>
               )}
-            </>
+            </div>
           )}
         </section>
 
@@ -471,6 +590,99 @@ export default function CertificatsPage() {
           © {new Date().getFullYear()} LearningPro Academy. Tous droits réservés.
         </div>
       </div>
+
+      {certificatOuvert && (
+        <div
+          className={styles.modalOverlay}
+          onClick={() => setCertificatOuvert(null)}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Aperçu du certificat"
+        >
+          <div
+            className={styles.modal}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              className={styles.modalClose}
+              onClick={() => setCertificatOuvert(null)}
+              aria-label="Fermer"
+            >
+              ✕
+            </button>
+
+            <div className={styles.modalPreview}>
+              <span className={styles.modalPreviewEyebrow}>COURSE CERTIFICATE</span>
+              <p className={styles.modalPreviewSmall}>This is to certify that</p>
+              <h3 className={styles.modalPreviewName}>
+                {obtenirNomComplet(certificatOuvert.apprenant || certificatOuvert.Apprenant || certificatOuvert.utilisateur)}
+              </h3>
+              <p className={styles.modalPreviewSmall}>
+                has successfully completed the course by demonstrating<br />
+                theoretical and practical understanding of
+              </p>
+              <h4 className={styles.modalPreviewCourse}>{obtenirTitre(certificatOuvert)}</h4>
+              <div className={styles.modalPreviewBottom}>
+                <div className={styles.modalSeal}>
+                  <span>LEARNING</span>
+                  <span>PRO</span>
+                </div>
+                <div className={styles.modalSign}>
+                  <span className={styles.modalSignature}>
+                    {obtenirNomComplet(certificatOuvert.formateur || certificatOuvert.Formateur)}
+                  </span>
+                  <span>Formateur</span>
+                  <span>{formaterDate(certificatOuvert.dateObtention)}</span>
+                </div>
+              </div>
+              <p className={styles.modalPreviewRef}>
+                Réf : {certificatOuvert.numeroCertificat || certificatOuvert.idCertificat || "—"}
+              </p>
+            </div>
+
+            {obtenirStatut(certificatOuvert) === "validee" ? (
+              <div>
+                <div className={styles.modalLinkRow}>
+                  <span className={styles.modalLinkIcon}>🔗</span>
+                  <input
+                    className={styles.modalLinkInput}
+                    value={obtenirLienVerification(certificatOuvert)}
+                    readOnly
+                    onFocus={(e) => e.target.select()}
+                  />
+                  <button type="button" className={styles.modalCopyBtn} onClick={copierLien}>
+                    {lienCopie ? "Copié ✓" : "Copy"}
+                  </button>
+                </div>
+                <div className={styles.modalActions}>
+                  <button
+                    type="button"
+                    className={styles.modalDownloadBtn}
+                    onClick={telechargerImage}
+                    disabled={telechargementImage}
+                  >
+                    {telechargementImage ? "Génération..." : "Download image"}
+                  </button>
+                  <button
+                    type="button"
+                    className={styles.modalDownloadBtn}
+                    onClick={() => telechargerCertificat(certificatOuvert.idCertificat, obtenirStatut(certificatOuvert))}
+                    disabled={telechargement === certificatOuvert.idCertificat}
+                  >
+                    {telechargement === certificatOuvert.idCertificat ? "Préparation..." : "Download PDF"}
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className={styles.modalPending}>
+                ⏳ Ce certificat est en attente de validation par le formateur.
+                Le lien et le téléchargement seront disponibles après validation.
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </main>
   );
 }
