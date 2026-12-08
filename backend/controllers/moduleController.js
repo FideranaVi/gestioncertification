@@ -11,7 +11,7 @@ const TYPES_CONTENU_VALIDES = ["texte", "video", "pdf", "url"];
 function parseContenu(contenu) {
   if (!contenu) return null;
   if (typeof contenu === "string") {
-    try { return JSON.parse(contenu); } catch { return null; }
+    try { return JSON.parse(contenu); } catch { return { type: "texte", texte: contenu, blocs: [], quizFin: [] }; }
   }
   if (typeof contenu === "object") return contenu;
   return null;
@@ -68,7 +68,7 @@ function validerContenu(contenu) {
     return { ok: false, message: "Type de contenu invalide." };
   }
 
-  // --- Texte SoloLearn ---
+  // --- Texte ---
   if (type === "texte") {
     const blocs = nettoyerBlocs(contenu.blocs);
     if (!blocs.length) {
@@ -125,7 +125,7 @@ function validerContenu(contenu) {
     };
   }
 
-  // --- Video / PDF / URL (ancien fonctionnement, gardé tel quel) ---
+  // --- Video / PDF / URL ---
   if (!String(contenu.url || "").trim()) {
     return { ok: false, message: "Le lien du contenu est obligatoire." };
   }
@@ -138,10 +138,28 @@ function formaterModule(m) {
   return { ...obj, contenu, blocs: contenu?.blocs || [], quizFin: contenu?.quizFin || [] };
 }
 
+function getIdUtilisateur(req) {
+  return req.utilisateur?.idUtilisateur || req.utilisateur?.id || req.user?.idUtilisateur || req.user?.id;
+}
+
+// FIX : cherche par PK, sinon par numModule / codeModule
+async function trouverModule(id) {
+  let m = null;
+  try { m = await Module.findByPk(id); } catch {}
+  if (m) return m;
+  // Fallback si la PK n'est pas numModule
+  m = await Module.findOne({ where: { [Op.or]: [{ numModule: id }, { codeModule: id }] } }).catch(() => null);
+  return m;
+}
+
+function getCleModule(m) {
+  return String(m.numModule ?? m.codeModule ?? m.id ?? "");
+}
+
 async function verifierFormationFormateur(numFormation, idUtilisateur) {
   const formation = await Formation.findOne({ where: { numFormation } });
   if (!formation) return { erreur: "Formation introuvable.", statut: 404 };
-  if (formation.idFormateur && String(formation.idFormateur) !== String(idUtilisateur)) {
+  if (formation.idFormateur && idUtilisateur && String(formation.idFormateur) !== String(idUtilisateur)) {
     return { erreur: "Vous n'avez pas accès à cette formation.", statut: 403 };
   }
   return { formation };
@@ -149,10 +167,9 @@ async function verifierFormationFormateur(numFormation, idUtilisateur) {
 
 /* ================= CONTROLLERS ================= */
 
-// GET /api/.../modules/formations — formations du formateur pour le select
 exports.obtenirFormationsModules = async (req, res) => {
   try {
-    const idUtilisateur = req.utilisateur?.idUtilisateur || req.user?.idUtilisateur || req.utilisateur?.id;
+    const idUtilisateur = getIdUtilisateur(req);
     const formations = await Formation.findAll({
       where: idUtilisateur ? { idFormateur: idUtilisateur } : {},
       order: [["numFormation", "DESC"]],
@@ -160,14 +177,13 @@ exports.obtenirFormationsModules = async (req, res) => {
     return res.json(formations);
   } catch (e) {
     console.error("obtenirFormationsModules:", e);
-    return res.status(500).json({ message: "Erreur serveur." });
+    return res.status(500).json({ message: "Erreur serveur: " + e.message });
   }
 };
 
-// GET /api/.../modules/statistiques
 exports.obtenirStatistiquesModules = async (req, res) => {
   try {
-    const idUtilisateur = req.utilisateur?.idUtilisateur || req.user?.idUtilisateur || req.utilisateur?.id;
+    const idUtilisateur = getIdUtilisateur(req);
     const whereFormation = idUtilisateur ? { idFormateur: idUtilisateur } : {};
     const formations = await Formation.findAll({ where: whereFormation, attributes: ["numFormation"] });
     const ids = formations.map((f) => f.numFormation);
@@ -175,11 +191,10 @@ exports.obtenirStatistiquesModules = async (req, res) => {
     return res.json({ total, totalModules: total, totalFormations: ids.length });
   } catch (e) {
     console.error("obtenirStatistiquesModules:", e);
-    return res.status(500).json({ message: "Erreur serveur." });
+    return res.status(500).json({ message: "Erreur serveur: " + e.message });
   }
 };
 
-// GET /api/.../modules?numFormation=...
 exports.obtenirModules = async (req, res) => {
   try {
     const { numFormation } = req.query;
@@ -189,26 +204,24 @@ exports.obtenirModules = async (req, res) => {
     return res.json(modules.map(formaterModule));
   } catch (e) {
     console.error("obtenirModules:", e);
-    return res.status(500).json({ message: "Erreur serveur." });
+    return res.status(500).json({ message: "Erreur serveur: " + e.message });
   }
 };
 
-// GET /api/.../modules/:id
 exports.obtenirModule = async (req, res) => {
   try {
-    const module = await Module.findByPk(req.params.id);
+    const module = await trouverModule(req.params.id);
     if (!module) return res.status(404).json({ message: "Module introuvable." });
     return res.json(formaterModule(module));
   } catch (e) {
     console.error("obtenirModule:", e);
-    return res.status(500).json({ message: "Erreur serveur." });
+    return res.status(500).json({ message: "Erreur serveur: " + e.message });
   }
 };
 
-// POST /api/.../modules
 exports.ajouterModule = async (req, res) => {
   try {
-    const idUtilisateur = req.utilisateur?.idUtilisateur || req.user?.idUtilisateur || req.utilisateur?.id;
+    const idUtilisateur = getIdUtilisateur(req);
     const { titreModule, descriptionModule, ordre, numFormation, contenu } = req.body;
 
     if (!titreModule?.trim()) return res.status(400).json({ message: "Le titre du module est obligatoire." });
@@ -238,15 +251,14 @@ exports.ajouterModule = async (req, res) => {
     return res.status(201).json(formaterModule(nouveau));
   } catch (e) {
     console.error("ajouterModule:", e);
-    return res.status(500).json({ message: "Erreur serveur." });
+    return res.status(500).json({ message: "Erreur serveur: " + e.message });
   }
 };
 
-// PUT /api/.../modules/:id
 exports.modifierModule = async (req, res) => {
   try {
-    const idUtilisateur = req.utilisateur?.idUtilisateur || req.user?.idUtilisateur || req.utilisateur?.id;
-    const module = await Module.findByPk(req.params.id);
+    const idUtilisateur = getIdUtilisateur(req);
+    const module = await trouverModule(req.params.id);
     if (!module) return res.status(404).json({ message: "Module introuvable." });
 
     const check = await verifierFormationFormateur(module.numFormation, idUtilisateur);
@@ -272,18 +284,14 @@ exports.modifierModule = async (req, res) => {
       if (!Number.isInteger(ordreNum) || ordreNum < 1) {
         return res.status(400).json({ message: "L'ordre doit être un entier positif." });
       }
-      const existe = await Module.findOne({
-        where: {
-          numFormation: numFormation || module.numFormation,
-          ordre: ordreNum,
-          [Op.not]: { numModule: module.numModule, codeModule: module.codeModule, id: module.id },
-        },
-      });
-      // Fallback simple si numModule/codeModule/id ne correspondent pas au modèle
-      const existeSimple = existe || (await Module.findOne({
+      // FIX 500 : plus de [Op.not] avec 3 colonnes qui n'existent pas
+      // On cherche juste le conflit, puis on compare la clé du module
+      const conflit = await Module.findOne({
         where: { numFormation: numFormation || module.numFormation, ordre: ordreNum },
-      }).then((m) => (m && String(m.numModule || m.codeModule || m.id) !== String(module.numModule || module.codeModule || module.id) ? m : null)));
-      if (existeSimple) return res.status(400).json({ message: "Cet ordre existe déjà dans cette formation." });
+      });
+      if (conflit && getCleModule(conflit) !== getCleModule(module)) {
+        return res.status(400).json({ message: "Cet ordre existe déjà dans cette formation." });
+      }
       module.ordre = ordreNum;
     }
 
@@ -296,15 +304,14 @@ exports.modifierModule = async (req, res) => {
     return res.json(formaterModule(module));
   } catch (e) {
     console.error("modifierModule:", e);
-    return res.status(500).json({ message: "Erreur serveur." });
+    return res.status(500).json({ message: "Erreur serveur: " + e.message });
   }
 };
 
-// DELETE /api/.../modules/:id
 exports.supprimerModule = async (req, res) => {
   try {
-    const idUtilisateur = req.utilisateur?.idUtilisateur || req.user?.idUtilisateur || req.utilisateur?.id;
-    const module = await Module.findByPk(req.params.id);
+    const idUtilisateur = getIdUtilisateur(req);
+    const module = await trouverModule(req.params.id);
     if (!module) return res.status(404).json({ message: "Module introuvable." });
 
     const check = await verifierFormationFormateur(module.numFormation, idUtilisateur);
@@ -314,6 +321,6 @@ exports.supprimerModule = async (req, res) => {
     return res.json({ message: "Module supprimé." });
   } catch (e) {
     console.error("supprimerModule:", e);
-    return res.status(500).json({ message: "Erreur serveur." });
+    return res.status(500).json({ message: "Erreur serveur: " + e.message });
   }
 };
