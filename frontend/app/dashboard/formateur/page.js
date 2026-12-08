@@ -25,13 +25,32 @@ import {
   Bell,
   ShieldAlert,
   Users,
-  Bot,
-  Sparkles,
   Send,
   AlertTriangle,
-  MessageSquare,
 } from "lucide-react";
 import styles from "./formateur.module.css";
+
+/* Icône « Assistant IA » : bulle de discussion + étincelles */
+function IconeIA({ size = 22 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path
+        d="M5 4.5h10A3.5 3.5 0 0 1 18.5 8v5a3.5 3.5 0 0 1-3.5 3.5h-4.1l-3.5 3a.6.6 0 0 1-1-.46V16.5H5A3.5 3.5 0 0 1 1.5 13V8A3.5 3.5 0 0 1 5 4.5Z"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M10 7.4l.95 2.25 2.25.95-2.25.95L10 13.8l-.95-2.25-2.25-.95 2.25-.95L10 7.4Z"
+        fill="currentColor"
+      />
+      <path
+        d="M20.2 1.4l.6 1.4 1.4.6-1.4.6-.6 1.4-.6-1.4-1.4-.6 1.4-.6.6-1.4Z"
+        fill="currentColor"
+      />
+    </svg>
+  );
+}
 
 function obtenirBaseApi() {
   const base = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api";
@@ -238,7 +257,7 @@ function normaliserModulesIA(formationIA) {
 export default function FormateurDashboard() {
   const router = useRouter();
   const pathname = usePathname();
-  // FIX NAV : le lien actif = la vraie URL, pas toujours "Tableau de bord"
+  // Le lien actif correspond à la vraie URL
   const estActifLien = (href) => pathname === href ? styles.active : "";
   const [formations, setFormations] = useState([]);
   const [modules, setModules] = useState([]);
@@ -578,105 +597,9 @@ export default function FormateurDashboard() {
 
   return (
     <div className={styles.dashboard}>
-      <div ref={notifRef} style={{ position: "fixed", top: "12px", right: "12px", zIndex: 9999 }}>
-        <button
-          type="button"
-          onClick={basculerNotifications}
-          aria-label="Notifications"
-          title="Notifications"
-          style={{
-            position: "relative",
-            width: "44px",
-            height: "44px",
-            borderRadius: "50%",
-            border: "2px solid #fff",
-            cursor: "pointer",
-            background: showNotifications ? "#1877f2" : "#e4e6eb",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            boxShadow: "0 2px 10px rgba(0,0,0,0.25)",
-          }}
-        >
-          <Bell size={22} color={showNotifications ? "#fff" : "#111"} strokeWidth={2.2} />
-          {badgeNotifications && (
-            <span style={{
-              position: "absolute",
-              top: "-6px",
-              right: "-6px",
-              background: "#e11d48",
-              color: "#fff",
-              borderRadius: "999px",
-              minWidth: "22px",
-              height: "22px",
-              padding: "0 5px",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              fontSize: "12px",
-              fontWeight: "800",
-              border: "2px solid #fff",
-            }}>
-              {badgeNotifications}
-            </span>
-          )}
-        </button>
-        {showNotifications && (
-          <div style={{
-            position: "fixed",
-            top: "64px",
-            right: "12px",
-            width: "360px",
-            maxWidth: "calc(100vw - 24px)",
-            maxHeight: "480px",
-            overflowY: "auto",
-            background: "#fff",
-            borderRadius: "12px",
-            boxShadow: "0 8px 30px rgba(0,0,0,0.25)",
-            zIndex: 9999,
-            padding: "12px",
-          }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "10px" }}>
-              <strong style={{ fontSize: "18px", color: "#111" }}>Notifications</strong>
-              <button type="button" onClick={() => setShowNotifications(false)} style={{ border: "none", background: "transparent", cursor: "pointer" }}><X size={18} color="#111" /></button>
-            </div>
-            {notifications.length === 0 ? (
-              <p style={{ color: "#65676b", fontSize: "14px" }}>Aucune notification pour le moment.</p>
-            ) : (
-              notifications.map((n) => (
-                <Link
-                  key={n.id}
-                  href={n.lien}
-                  onClick={() => setShowNotifications(false)}
-                  style={{ display: "flex", gap: "10px", textDecoration: "none", color: "#111", padding: "10px 8px", borderRadius: "8px", background: notificationsVues.includes(n.id) ? "#fff" : "#f0f2f5" }}
-                >
-                  <span style={{
-                    width: "36px",
-                    height: "36px",
-                    minWidth: "36px",
-                    borderRadius: "50%",
-                    background: n.type === "desactivee" ? "#fee2e2" : n.type === "inscription" ? "#dbeafe" : "#fef3c7",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                  }}>
-                    {n.type === "desactivee" ? <ShieldAlert size={18} color="#dc2626" /> : n.type === "inscription" ? <Users size={18} color="#1877f2" /> : <Award size={18} color="#d97706" />}
-                  </span>
-                  <span>
-                    <span style={{ display: "block", fontWeight: "600", fontSize: "14px" }}>{n.titre}</span>
-                    <span style={{ display: "block", fontSize: "13px", color: "#65676b" }}>{n.texte}</span>
-                    <span style={{ display: "block", fontSize: "13px", color: "#1877f2", marginTop: "4px" }}>{n.lienTexte}</span>
-                  </span>
-                </Link>
-              ))
-            )}
-          </div>
-        )}
-      </div>
-
       <aside className={styles.sidebar}>
         <Link href="/dashboard/formateur" className={styles.logo}><span className={styles.logoIcon}>L</span><span>LEARNING <strong>PRO</strong></span></Link>
-        <div className={styles.sidebarLabel}>MENU PRINCIPAL</div>
+        <div className={styles.sidebarLabel}>Menu principal</div>
         <nav className={styles.navigation}>
           <Link href="/dashboard/formateur" className={`${styles.navLink} ${estActifLien("/dashboard/formateur")}`}><LayoutDashboard size={20} /> Tableau de bord</Link>
           <Link href="/dashboard/formateur/formations" className={`${styles.navLink} ${estActifLien("/dashboard/formateur/formations")}`}><BookOpen size={20} /> Mes formations</Link>
@@ -685,7 +608,7 @@ export default function FormateurDashboard() {
           <Link href="/dashboard/formateur/tentatives" className={`${styles.navLink} ${estActifLien("/dashboard/formateur/tentatives")}`}><Clock size={20} /> Tentatives des apprenants</Link>
           <Link href="/dashboard/formateur/certificats" className={`${styles.navLink} ${estActifLien("/dashboard/formateur/certificats")}`}><Trophy size={20} /> Certifications</Link>
           <Link href="/dashboard/formateur/profil" className={`${styles.navLink} ${estActifLien("/dashboard/formateur/profil")}`}><User size={20} /> Mon profil</Link>
-          <button type="button" className={`${styles.navLink} ${styles.navAssistant}`} onClick={() => setChatOuvert(true)}><Bot size={20} /> Assistant IA<span className={styles.navAssistantDot} /></button>
+          <button type="button" className={`${styles.navLink} ${styles.navAssistant}`} onClick={() => setChatOuvert(true)}><IconeIA size={20} /> Assistant IA<span className={styles.navAssistantDot} /></button>
         </nav>
         <div className={styles.sidebarBottom}>
           <button type="button" className={styles.profileMiniButton} onClick={() => setShowProfil(true)}>
@@ -700,9 +623,52 @@ export default function FormateurDashboard() {
 
       <main className={styles.main}>
         <header className={styles.topbar}>
-          <div><span className={styles.topbarSubtitle}>VOTRE ESPACE DE TRAVAIL</span><h1>Tableau de bord</h1></div>
+          <div><span className={styles.topbarSubtitle}>Votre espace de travail</span><h1>Tableau de bord</h1></div>
           <div style={{ display: "flex", gap: "10px", alignItems: "center" }}>
-            <button type="button" className={styles.topAssistantButton} onClick={() => setChatOuvert(true)}><Bot size={18} /> Assistant IA<span className={styles.assistantDot} /></button>
+            {/* Notifications */}
+            <div ref={notifRef} className={styles.notifWrap}>
+              <button
+                type="button"
+                onClick={basculerNotifications}
+                aria-label="Notifications"
+                title="Notifications"
+                className={`${styles.notifButton} ${showNotifications ? styles.notifButtonOpen : ""}`}
+              >
+                <Bell size={20} strokeWidth={2.1} />
+                {badgeNotifications && <span className={styles.notifBadge}>{badgeNotifications}</span>}
+              </button>
+              {showNotifications && (
+                <div className={styles.notifPanel}>
+                  <div className={styles.notifHead}>
+                    <strong>Notifications</strong>
+                    <button type="button" className={styles.notifClose} onClick={() => setShowNotifications(false)} aria-label="Fermer"><X size={18} /></button>
+                  </div>
+                  {notifications.length === 0 ? (
+                    <p className={styles.notifEmpty}>Aucune notification pour le moment.</p>
+                  ) : (
+                    notifications.map((n) => (
+                      <Link
+                        key={n.id}
+                        href={n.lien}
+                        onClick={() => setShowNotifications(false)}
+                        className={`${styles.notifItem} ${notificationsVues.includes(n.id) ? "" : styles.notifItemNew}`}
+                      >
+                        <span className={`${styles.notifIcon} ${n.type === "desactivee" ? styles.notifIconDesactivee : n.type === "inscription" ? styles.notifIconInscription : styles.notifIconCertificat}`}>
+                          {n.type === "desactivee" ? <ShieldAlert size={18} /> : n.type === "inscription" ? <Users size={18} /> : <Award size={18} />}
+                        </span>
+                        <span>
+                          <span className={styles.notifTitle}>{n.titre}</span>
+                          <span className={styles.notifText}>{n.texte}</span>
+                          <span className={styles.notifLink}>{n.lienTexte}</span>
+                        </span>
+                      </Link>
+                    ))
+                  )}
+                </div>
+              )}
+            </div>
+
+            <button type="button" className={styles.topAssistantButton} onClick={() => setChatOuvert(true)}><IconeIA size={18} /> Assistant IA<span className={styles.assistantDot} /></button>
             <button type="button" className={styles.topProfileButton} onClick={() => setShowProfil(true)}>
               <div className={styles.topbarUser}>
                 {photoAffichee ? <img src={photoAffichee} alt="Profil" className={styles.avatarImg} /> : <div className={styles.avatarSmall}>{initiale}</div>}
@@ -715,12 +681,12 @@ export default function FormateurDashboard() {
         <div className={styles.content}>
           <section className={styles.welcome}>
             <div className={styles.welcomeText}>
-              <span className={styles.welcomeTag}>ESPACE FORMATEUR</span>
+              <span className={styles.welcomeTag}>Espace formateur</span>
               <h2>Créez vos formations.</h2>
               <p>Créez vos formations, organisez vos modules, suivez les évaluations et validez les certificats de vos apprenants.</p>
               <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
                 <button type="button" className={styles.welcomeButton} onClick={ouvrirFormulaireFormation}><Plus size={18} /> Créer une formation</button>
-                <button type="button" className={styles.welcomeAssistantButton} onClick={() => setChatOuvert(true)}><Sparkles size={18} /> Demander à l&apos;assistant IA</button>
+                <button type="button" className={styles.welcomeAssistantButton} onClick={() => setChatOuvert(true)}><IconeIA size={18} /> Demander à l&apos;assistant IA</button>
               </div>
             </div>
             <div className={styles.welcomeDecoration}>
@@ -760,20 +726,20 @@ export default function FormateurDashboard() {
           )}
 
           <section className={styles.quickSection}>
-            <div className={styles.sectionHeading}><div><span className={styles.sectionEyebrow}>ACCÈS RAPIDE</span><h2>Gérer mes activités</h2></div></div>
+            <div className={styles.sectionHeading}><div><span className={styles.sectionEyebrow}>Accès rapide</span><h2>Gérer mes activités</h2></div></div>
             <div className={styles.quickGrid}>
               <Link href="/dashboard/formateur/formations" className={styles.quickCard}><div className={styles.quickIcon}><BookOpen size={22} /></div><div><strong>Mes formations</strong><span>{formations.length} formation(s) — créer, voir, modifier</span></div><span className={styles.quickArrow}><ArrowRight size={18} /></span></Link>
               <Link href="/dashboard/formateur/modules" className={styles.quickCard}><div className={styles.quickIcon}><Layers size={22} /></div><div><strong>Gérer les modules</strong><span>Organiser les contenus de vos formations</span></div><span className={styles.quickArrow}><ArrowRight size={18} /></span></Link>
               <Link href="/dashboard/formateur/quiz" className={styles.quickCard}><div className={styles.quickIcon}><FileText size={22} /></div><div><strong>Créer un quiz</strong><span>Préparer des évaluations pour les apprenants</span></div><span className={styles.quickArrow}><ArrowRight size={18} /></span></Link>
               <Link href="/dashboard/formateur/tentatives" className={styles.quickCard}><div className={styles.quickIcon}><Clock size={22} /></div><div><strong>Suivre les tentatives</strong><span>Voir qui a passé les quiz et combien de fois — résultats inclus</span></div><span className={styles.quickArrow}><ArrowRight size={18} /></span></Link>
               <Link href="/dashboard/formateur/certificats" className={styles.quickCard}><div className={styles.quickIcon}><Trophy size={22} /></div><div><strong>Certifications</strong><span>{certificatsEnAttente.length} en attente · {certificatsValides.length} validé(s)</span></div><span className={styles.quickArrow}><ArrowRight size={18} /></span></Link>
-              <button type="button" className={styles.quickCard} onClick={() => setChatOuvert(true)}><div className={styles.quickIcon}><Bot size={22} /></div><div><strong>Assistant IA</strong><span>Générer une formation, un module ou un quiz</span></div><span className={styles.quickArrow}><ArrowRight size={18} /></span></button>
+              <button type="button" className={styles.quickCard} onClick={() => setChatOuvert(true)}><div className={styles.quickIcon}><IconeIA size={22} /></div><div><strong>Assistant IA</strong><span>Générer une formation, un module ou un quiz</span></div><span className={styles.quickArrow}><ArrowRight size={18} /></span></button>
             </div>
           </section>
 
           <section className={styles.formationsSection}>
             <div className={styles.sectionHeading}>
-              <div><span className={styles.sectionEyebrow}>VOTRE CONTENU</span><h2>Aperçu de mes formations</h2><p>Les 3 dernières. La liste complète est sur la page Formations.</p></div>
+              <div><span className={styles.sectionEyebrow}>Votre contenu</span><h2>Aperçu de mes formations</h2><p>Les 3 dernières. La liste complète est sur la page Formations.</p></div>
               <Link href="/dashboard/formateur/formations" className={styles.primaryButton}>Tout voir →</Link>
             </div>
             <div className={styles.listToolbar}>
@@ -810,7 +776,7 @@ export default function FormateurDashboard() {
           </section>
 
           <section className={styles.formationsSection}>
-            <div className={styles.sectionHeading}><div><span className={styles.sectionEyebrow}>SUIVI DES APPRENANTS</span><h2>Dernières tentatives</h2><p>{nombreEnLigne} en ligne · {nombreHorsLigne} hors ligne — mise à jour toutes les 5 secondes</p></div><Link href="/dashboard/formateur/tentatives" className={styles.primaryButton}>Tout voir →</Link></div>
+            <div className={styles.sectionHeading}><div><span className={styles.sectionEyebrow}>Suivi des apprenants</span><h2>Dernières tentatives</h2><p>{nombreEnLigne} en ligne · {nombreHorsLigne} hors ligne — mise à jour toutes les 5 secondes</p></div><Link href="/dashboard/formateur/tentatives" className={styles.primaryButton}>Tout voir →</Link></div>
             <div className={styles.lessonList}>
               {tentatives.length === 0 ? <div className={styles.noLessons}>Aucune tentative pour le moment.</div> : tentatives.slice(0, 3).map((t, i) => {
                 const etat = obtenirEtatTentative(t);
@@ -834,7 +800,7 @@ export default function FormateurDashboard() {
         <Link href="/dashboard/formateur/modules" className={`${styles.bottomNavLink} ${estActifLien("/dashboard/formateur/modules")}`}><Layers size={20} /><span>Modules</span></Link>
         <Link href="/dashboard/formateur/quiz" className={`${styles.bottomNavLink} ${estActifLien("/dashboard/formateur/quiz")}`}><FileText size={20} /><span>Quiz</span></Link>
         <Link href="/dashboard/formateur/certificats" className={`${styles.bottomNavLink} ${estActifLien("/dashboard/formateur/certificats")}`}><Trophy size={20} /><span>Certificats</span></Link>
-        <button type="button" className={`${styles.bottomNavLink} ${chatOuvert ? styles.active : ""}`} onClick={() => setChatOuvert(true)}><Bot size={20} /><span>Assistant</span></button>
+        <button type="button" className={`${styles.bottomNavLink} ${chatOuvert ? styles.active : ""}`} onClick={() => setChatOuvert(true)}><IconeIA size={20} /><span>Assistant</span></button>
       </nav>
 
       {showProfil && (
@@ -862,17 +828,17 @@ export default function FormateurDashboard() {
         </div>
       )}
 
-      {/* ===== ASSISTANT IA : BOUTON PILULE VISIBLE, PAS JUSTE UN EMOJI ===== */}
+      {/* ===== ASSISTANT IA ===== */}
       {!chatOuvert && (
         <button type="button" className={styles.chatFab} onClick={() => setChatOuvert(true)} title="Ouvrir l'assistant IA">
-          <Bot size={22} /><span>Assistant IA</span><span className={styles.chatFabDot} />
+          <span className={styles.aiBadge}><IconeIA size={22} /></span><span>Assistant IA</span><span className={styles.chatFabDot} />
         </button>
       )}
       {chatOuvert && (
         <div className={styles.chatBox}>
           <div className={styles.chatHeader}>
-            <div className={styles.chatHeaderTitle}><span className={styles.chatHeaderIcon}><Bot size={20} /></span><div><strong>Assistant IA</strong><small>Formation • Module • Quiz</small></div></div>
-            <button type="button" onClick={() => setChatOuvert(false)} className={styles.chatClose}><X size={18} /></button>
+            <div className={styles.chatHeaderTitle}><span className={styles.chatHeaderIcon}><IconeIA size={22} /></span><div><strong>Assistant IA</strong><small>Formation • Module • Quiz</small></div></div>
+            <button type="button" onClick={() => setChatOuvert(false)} className={styles.chatClose} aria-label="Fermer l'assistant"><X size={18} /></button>
           </div>
           <div className={styles.chatMessages}>
             {messages.map((m, i) => (
