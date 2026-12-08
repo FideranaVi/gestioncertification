@@ -1,21 +1,13 @@
-// Learning Pro AI v7.1 FINAL - GROQ - VRAIE IA Spécialiste Formateur
-// BASE = ton v7.0 exact, PAS de changement page / design / style / logique frontend
-// SEUL FIX v7.1 :
-// - Creation directe detectee dans le MESSAGE lui-meme ("cree directement", "cree le quiz", "mets en ligne", "oui cree")
-//   parce que ta page envoie juste { message }, pas creerDirect
-// - 1er choix : GROQ avec openai/gpt-oss-120b (gratuit, rapide, stable)
+// Learning Pro AI v7.2 FINAL - GROQ - VRAIE IA Spécialiste Formateur
+// FIX v7.2 : PLUS de "Africa/Antananarivo" - on utilise l'heure du PC de la personne (new Date())
+// Ca corrige : "Invalid time zone specified: Africa/Antananarivo"
+// Ta page : TOUCHE A RIEN. Tes routes : TOUCHE A RIEN. Que ce fichier.
+// - 1er choix : GROQ avec openai/gpt-oss-120b
 // - 2eme choix : Pollinations (sans clé)
 // - 3eme choix : Gemini (si GEMINI_API_KEY)
-// - MULTILINGUE : detecte FR / EN / MG / ES / PT / DE et repond dans la meme langue
-// - SALUTATION INTELLIGENTE : Bonjour / Bon apres-midi / Bonsoir / Bonne nuit selon l'heure a Madagascar
-// - CONSEILLER : donne des conseils concrets sur formation / module / quiz
-// - FRIENDLY : ton amical, motivant, pas robot
-// - QUIZ DIRECT : essaie de creer le quiz en BDD, sinon renvoie questions pretes
-// Dans ce projet :
-// - Formation = titre + description + modules
-// - Module BDD = codeModule / titreModule / descriptionModule / ordre / numFormation / contenu (TEXT)
-// - Module IA = titreModule + descriptionModule + contenus PDF / VIDEO / LINK avec lienSuggere = VRAIE URL
-// - Quiz = questions choix_multiple / vrai_faux
+// - MULTILINGUE : FR / EN / MG / ES / PT / DE
+// - SALUTATION : Bonjour / Bon apres-midi / Bonsoir / Bonne nuit selon l'heure du PC
+// - CONSEILLER + FRIENDLY + QUIZ DIRECT depuis le message ("cree directement")
 
 const GROQ_KEY = process.env.GROQ_API_KEY;
 const GEMINI_KEY = process.env.GEMINI_API_KEY;
@@ -25,27 +17,23 @@ let QuizModel = null, QuestionModel = null, ReponseModel = null;
 try { QuizModel = require("../models/Quiz"); } catch {}
 try { QuestionModel = require("../models/Question"); } catch {}
 try { ReponseModel = require("../models/Reponse"); } catch {}
-// Certains projets nomment les modèles différemment
 if (!QuizModel) { try { QuizModel = require("../models/QuizModel"); } catch {} }
 
 // ========== 🌍 MULTILINGUE ==========
 function detecterLangue(message) {
   const m = (message || "").toLowerCase();
-  // Changement explicite
   if (/parle.*anglais|speak.*english|in english|en anglais/.test(m)) return "en";
   if (/parle.*fran|in french|en fran/.test(m)) return "fr";
   if (/parle.*malagasy|malagasy|teny gasy|mg/.test(m)) return "mg";
   if (/parle.*espagnol|speak.*spanish|en espa/.test(m)) return "es";
   if (/parle.*portugais|in portuguese/.test(m)) return "pt";
   if (/parle.*allemand|in german/.test(m)) return "de";
-
-  // Mots typiques
   if (/\b(hello|hi|please|create|make|give me|what is|how to|can you|quiz|lesson)\b/.test(m)) return "en";
   if (/\b(salama|manao ahoana|azafady|mamorona|inona|mba|ahoana)\b/.test(m)) return "mg";
   if (/\b(hola|crear|por favor|dime|explica|cuestionario)\b/.test(m)) return "es";
   if (/\b(ola|criar|por favor|me explica|questionario)\b/.test(m)) return "pt";
-  if (/\b(hallo|erstelle|bitte|erklaere|erklaere|quiz)\b/.test(m)) return "de";
-  return "fr"; // par défaut : français comme ton projet
+  if (/\b(hallo|erstelle|bitte|erklaere|quiz)\b/.test(m)) return "de";
+  return "fr";
 }
 
 const LANG_LABEL = {
@@ -66,29 +54,26 @@ const GREETINGS = {
   de: { matin: "Guten Morgen", apresMidi: "Guten Tag", soir: "Guten Abend", nuit: "Gute Nacht" },
 };
 
-// ========== 🕐 SALUTATION SELON L'HEURE - MADAGASCAR ==========
+// ========== 🕐 SALUTATION SELON L'HEURE DU PC - FIX v7.2 ==========
+// AVANT : new Date().toLocaleString(..., { timeZone: "Africa/Antananarivo" }) -> plantait
+// MAINTENANT : new Date() tout simple = heure du PC / du serveur, jamais d'erreur timezone
 function getSalutation(lang = "fr") {
-  // Heure à Antananarivo
-  const now = new Date(new Date().toLocaleString("en-US", { timeZone: "Africa/Antananarivo" }));
-  const h = now.getHours();
+  const h = new Date().getHours();
   const g = GREETINGS[lang] || GREETINGS.fr;
-  if (h >= 5 && h < 12) return g.matin;       // 05h - 11h59 : Bonjour
-  if (h >= 12 && h < 18) return g.apresMidi;  // 12h - 17h59 : Bon après-midi
-  if (h >= 18 && h < 22) return g.soir;       // 18h - 21h59 : Bonsoir
-  return g.nuit;                              // 22h - 04h59 : Bonne nuit
+  if (h >= 5 && h < 12) return g.matin;
+  if (h >= 12 && h < 18) return g.apresMidi;
+  if (h >= 18 && h < 22) return g.soir;
+  return g.nuit;
 }
 
 function getMomentLabel(lang = "fr") {
-  const now = new Date(new Date().toLocaleString("en-US", { timeZone: "Africa/Antananarivo" }));
-  const h = now.getHours();
+  const h = new Date().getHours();
   if (lang === "en") return h < 12 ? "this morning" : h < 18 ? "this afternoon" : h < 22 ? "this evening" : "tonight";
   if (lang === "mg") return h < 12 ? "maraina" : h < 18 ? "tolakandro" : h < 22 ? "hariva" : "alina";
   return h < 12 ? "ce matin" : h < 18 ? "cet après-midi" : h < 22 ? "ce soir" : "cette nuit";
 }
 
-// ========== ⚡ NOUVEAU v7.1 : CREATION DIRECTE DETECTEE DANS LE MESSAGE ==========
-// Ta page envoie juste { message }, donc on ne peut pas compter sur creerDirect du frontend.
-// On lit l'intention directement dans ce que tu ecris.
+// ========== ⚡ CREATION DIRECTE DETECTEE DANS LE MESSAGE ==========
 function veutCreationDirecte(message, creerDirectForce) {
   if (creerDirectForce === true || creerDirectForce === "true" || creerDirectForce === 1) return true;
   const m = String(message || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
@@ -236,7 +221,6 @@ function extraireJSON(texte) {
 // ========== COMPRENDRE LE FORMATEUR ==========
 function detecterIntention(message) {
   const m = message.toLowerCase();
-  // CONSEIL en premier - sinon "conseil pour mon quiz" part en generer_quiz
   if (m.includes("conseil") || m.includes("advice") || m.includes("tips") || m.includes("torohevitra") || m.includes("consejo") || m.includes("que penses") || m.includes("what do you think") || m.includes("c'est bien") || m.includes("est-ce que ma") || m.includes("est ce que ma") || m.includes("améliorer ma formation") || m.includes("ameliorer ma") || m.includes("comment améliorer") || m.includes("how to improve") || m.includes("avis") || m.includes("évalue") || m.includes("evalue")) return "conseil";
   if (m.includes("quiz") || m.includes("question") || m.includes("qcm") || m.includes("évaluation") || m.includes("evaluation") || m.includes("examen") || m.includes("test")) return "generer_quiz";
   if (m.includes("module") || m.includes("leçon") || m.includes("lecon") || m.includes("chapitre") || m.includes("pdf") || m.includes("vidéo") || m.includes("video") || m.includes("link") || m.includes("lien")) return "creer_module";
@@ -416,16 +400,14 @@ Le formateur te demande un CONSEIL : "${message}".
 Sujet / formation / quiz concerné : "${sujet}".
 Contexte supplémentaire fourni par le formateur (sa formation / son quiz / ses questions, si dispo) : "${(contexte || "").slice(0, 2000)}".
 Langue de réponse OBLIGATOIRE : ${langue}.
-
 Donne un VRAI conseil utile, concret, pas générique.
 Structure ta réponse comme ça :
 1. ${salutation} + une petite phrase sympa et encourageante (1 ligne)
 2. ✅ Ce qui est déjà bien (2-3 points précis)
 3. ⚠ Ce qu'il faut améliorer (2-3 points précis, avec exemples concrets)
-4. 💡 Mes 3 conseils concrets pour rendre ta formation / ton quiz meilleur (actionnable tout de suite : ex "ajoute 2 questions difficiles", "raccourcis ta description", "ajoute un exemple concret")
+4. 💡 Mes 3 conseils concrets pour rendre ta formation / ton quiz meilleur (actionnable tout de suite)
 5. 🎯 Prochaine étape : propose-lui "Tu veux que je corrige ça pour toi ? Dis-moi oui et je le fais."
-
-Règles : sois friendly, utilise des emojis avec modération, ne sois pas trop long, parle comme un vrai humain qui connaît la pédagogie. Si le formateur n'a pas donné de détails, donne des conseils généraux mais concrets sur comment faire une bonne formation / un bon quiz (durée, difficulté, variété des questions, progression).`;
+Règles : sois friendly, utilise des emojis avec modération, ne sois pas trop long, parle comme un vrai humain qui connaît la pédagogie.`;
   return await appelerIA(prompt);
 }
 
@@ -440,7 +422,6 @@ async function creerQuizEnBDD({ titre, sujet, questions, difficulty, userId, num
       numFormation: numFormation || null,
       idFormateur: userId || null,
     };
-    // On ne garde que les champs qui existent vraiment dans ton modèle
     const quiz = await QuizModel.create(quizData);
     const quizId = quiz.idQuiz || quiz.id || quiz.numQuiz;
     if (QuestionModel && quizId) {
@@ -467,10 +448,9 @@ exports.generateQuiz = async (req, res) => {
     if (!topic) return res.status(400).json({ message: "Topic requis" });
     const questions = await specialisteQuiz(topic, count, difficulty, lang);
     let quizCree = null;
-    // v7.1 : creerDirect peut venir du body OU du texte, on gere les 2 ici aussi
     const direct = creerDirect === true || creerDirect === "true" || veutCreationDirecte(topic, creerDirect);
     if (direct) quizCree = await creerQuizEnBDD({ titre, sujet: topic, questions, difficulty, userId: req.user?.idUtilisateur, numFormation });
-    return res.json({ questions, quiz: quizCree, creeDirectement: !!quizCree, source: "Learning Pro AI v7.1 - Groq gpt-oss-120b", lang, salutation: getSalutation(lang) });
+    return res.json({ questions, quiz: quizCree, creeDirectement: !!quizCree, source: "Learning Pro AI v7.2 - Groq gpt-oss-120b", lang, salutation: getSalutation(lang) });
   } catch (e) { return res.status(500).json({ message: "Erreur chat IA : " + e.message }); }
 };
 
@@ -480,7 +460,7 @@ exports.generateFormation = async (req, res) => {
     const lang = langForcee || detecterLangue(message || topic || "");
     const sujet = topic || extraireSujet(message) || "sujet général";
     const formation = await specialisteFormation(message || `Crée une formation sur ${sujet}`, sujet, nbModules, lang);
-    return res.json({ formation, action: "creer_formation", source: "Learning Pro AI v7.1 - Groq gpt-oss-120b", lang, salutation: getSalutation(lang) });
+    return res.json({ formation, action: "creer_formation", source: "Learning Pro AI v7.2 - Groq gpt-oss-120b", lang, salutation: getSalutation(lang) });
   } catch (e) { return res.status(500).json({ message: "Erreur IA Formation : " + e.message }); }
 };
 
@@ -490,7 +470,7 @@ exports.generateModule = async (req, res) => {
     const lang = langForcee || detecterLangue(message || topic || "");
     const sujet = topic || extraireSujet(message) || "module général";
     const module = await specialisteModule(message || `Crée un module sur ${sujet}`, sujet, lang);
-    return res.json({ module, action: "creer_module", source: "Learning Pro AI v7.1 - Groq gpt-oss-120b", lang, salutation: getSalutation(lang) });
+    return res.json({ module, action: "creer_module", source: "Learning Pro AI v7.2 - Groq gpt-oss-120b", lang, salutation: getSalutation(lang) });
   } catch (e) { return res.status(500).json({ message: "Erreur IA Module : " + e.message }); }
 };
 
@@ -504,11 +484,9 @@ exports.chatIA = async (req, res) => {
     const salutation = getSalutation(lang);
     const moment = getMomentLabel(lang);
     const intention = detecterIntention(message);
-    // v7.1 : detection directe dans le message
     const directDemande = veutCreationDirecte(message, creerDirect);
-    console.log(`🧠 [AI v7.1] Lang=${lang} | Salutation=${salutation} | Intention=${intention} | Direct=${directDemande} | Message=${message}`);
+    console.log(`🧠 [AI v7.2] Lang=${lang} | Salutation=${salutation} | Intention=${intention} | Direct=${directDemande} | Message=${message}`);
 
-    // 👋 SALUTATION INTELLIGENTE
     if (intention === "salutation") {
       const reponses = {
         fr: `${salutation} ! 😊 Contente de te voir ${moment}. Tu bosses sur quoi aujourd'hui ? Je peux te créer une formation, un module, un quiz, ou te donner des conseils sur ta formation. Dis-moi tout !`,
@@ -518,14 +496,13 @@ exports.chatIA = async (req, res) => {
         pt: `${salutation} ! 😊 Feliz em te ver ${moment}. No que vamos trabalhar hoje? Posso criar formação, módulo, quiz ou dar conselhos. Me conta tudo!`,
         de: `${salutation} ! 😊 Schön, dich ${moment} zu sehen. Woran arbeiten wir heute? Ich kann eine Formation, ein Modul, ein Quiz erstellen oder dir Tipps geben. Erzähl mir alles!`,
       };
-      return res.json({ reponse: reponses[lang] || reponses.fr, action: "salutation", lang, salutation, source: "Learning Pro AI v7.1 - Groq gpt-oss-120b" });
+      return res.json({ reponse: reponses[lang] || reponses.fr, action: "salutation", lang, salutation, source: "Learning Pro AI v7.2 - Groq gpt-oss-120b" });
     }
 
-    // 💡 CONSEILLER
     if (intention === "conseil") {
       const sujet = extraireSujet(message) || topic || contexte || "ta formation / ton quiz";
       const conseil = await specialisteConseil(message, sujet, lang, contexte);
-      return res.json({ reponse: conseil, action: "conseil", topic: sujet, lang, salutation, source: "Learning Pro AI v7.1 - Groq gpt-oss-120b" });
+      return res.json({ reponse: conseil, action: "conseil", topic: sujet, lang, salutation, source: "Learning Pro AI v7.2 - Groq gpt-oss-120b" });
     }
 
     if (intention === "generer_quiz") {
@@ -533,11 +510,8 @@ exports.chatIA = async (req, res) => {
       const sujet = extraireSujet(message) || topic || contexte || "sujet général";
       const difficulty = message.toLowerCase().includes("difficile") || message.toLowerCase().includes("hard") ? "difficile" : message.toLowerCase().includes("facile") || message.toLowerCase().includes("easy") ? "facile" : "moyen";
       const questions = await specialisteQuiz(sujet, count, difficulty, lang);
-
-      // v7.1 : Essaie de créer DIRECTEMENT en BDD si tu l'as demandé en parlant
       let quizCree = null;
       if (directDemande) quizCree = await creerQuizEnBDD({ titre: `Quiz ${sujet}`, sujet, questions, difficulty, userId: req.user?.idUtilisateur, numFormation });
-
       const intro = {
         fr: quizCree ? `${salutation} ! J'ai créé ton quiz directement 😍` : `${salutation} ! J'ai préparé ton quiz 😍`,
         en: quizCree ? `${salutation}! I created your quiz directly 😍` : `${salutation}! I prepared your quiz 😍`,
@@ -546,7 +520,6 @@ exports.chatIA = async (req, res) => {
         pt: quizCree ? `${salutation}! Criei seu quiz diretamente 😍` : `${salutation}! Preparei seu quiz 😍`,
         de: quizCree ? `${salutation}! Ich habe dein Quiz direkt erstellt 😍` : `${salutation}! Ich habe dein Quiz vorbereitet 😍`,
       }[lang] || `${salutation} ! J'ai préparé ton quiz 😍`;
-
       const outro = {
         fr: quizCree ? `Il est déjà dans ta plateforme, tu peux aller le voir. Tu veux que je l'améliore ou que j'ajoute des questions plus difficiles ?` : `Vérifie-les et clique sur "Utiliser dans un quiz" pour l'ajouter. Tu restes le validateur final. Tu veux un conseil pour le rendre meilleur ? Demande-moi "donne-moi un conseil pour ce quiz".`,
         en: quizCree ? `It's already on your platform. Want me to improve it or add harder questions?` : `Check them and click "Use in a quiz" to add it. You stay the final validator. Want advice to make it better? Ask me "give me advice for this quiz".`,
@@ -555,10 +528,9 @@ exports.chatIA = async (req, res) => {
         pt: quizCree ? `Já está na sua plataforma. Quer que eu melhore?` : `Confira e clique em "Utiliser dans un quiz". Quer um conselho? Me pergunta.`,
         de: quizCree ? `Es ist schon auf deiner Plattform. Soll ich es verbessern?` : `Prüf sie und klicke auf "Utiliser dans un quiz". Willst du einen Tipp? Frag mich.`,
       }[lang] || "";
-
       return res.json({
         reponse: `${intro}\n\n${questions.length} questions sur "${sujet}" (${difficulty}).\n\n${outro}`,
-        action: "generer_quiz", topic: sujet, questions, quiz: quizCree, creeDirectement: !!quizCree, lang, salutation, source: "Learning Pro AI v7.1 - Groq gpt-oss-120b",
+        action: "generer_quiz", topic: sujet, questions, quiz: quizCree, creeDirectement: !!quizCree, lang, salutation, source: "Learning Pro AI v7.2 - Groq gpt-oss-120b",
       });
     }
 
@@ -576,7 +548,7 @@ exports.chatIA = async (req, res) => {
       }).join("\n") || "";
       return res.json({
         reponse: `${salutation} ! Voici ta formation sur "${formation.titre}" 😊\n\n${formation.description}\n\nObjectifs :\n${formation.objectifs?.map((o) => `• ${o}`).join("\n") || ""}\n\nModules proposés (${formation.modules?.length || 0}) :\n${modulesTexte}\n\nNiveau : ${formation.niveau || ""} | Durée : ${formation.duree || ""}\n\nClique sur "Utiliser cette formation" pour la créer. Tu veux un conseil pour l'améliorer ? Dis-moi "donne-moi un conseil pour cette formation".`,
-        action: "creer_formation", topic: sujet, formation, lang, salutation, source: "Learning Pro AI v7.1 - Groq gpt-oss-120b",
+        action: "creer_formation", topic: sujet, formation, lang, salutation, source: "Learning Pro AI v7.2 - Groq gpt-oss-120b",
       });
     }
 
@@ -590,35 +562,34 @@ exports.chatIA = async (req, res) => {
       }).join("\n") || "";
       return res.json({
         reponse: `${salutation} ! Voici ton module "${module.titreModule}" 😊\n\n${module.descriptionModule}\n\nContenus à ajouter :\n${contenusTexte}\n\nDurée : ${module.duree || ""}\n\n✅ Chaque contenu a un VRAI lien à vérifier. Clique sur "Utiliser ce module" pour l'ajouter.`,
-        action: "creer_module", topic: sujet, module, lang, salutation, source: "Learning Pro AI v7.1 - Groq gpt-oss-120b",
+        action: "creer_module", topic: sujet, module, lang, salutation, source: "Learning Pro AI v7.2 - Groq gpt-oss-120b",
       });
     }
 
     if (intention === "ameliorer") {
       const texteAAmeliorer = extraireTexteAAmeliorer(message);
       const texte = await appelerIA(`Tu es un expert en pédagogie, friendly. Améliore ce texte en ${LANG_LABEL[lang] || "FRANÇAIS"}, plus clair, plus professionnel, plus attractif, max 200 caractères, 1-2 phrases, sans changer le sens. Texte : "${texteAAmeliorer}". Réponds uniquement avec le texte amélioré.`);
-      return res.json({ reponse: `${salutation} ! Voici une version améliorée 😊\n\n${couper250(texte)}`, action: "ameliorer", suggestion: couper250(texte), lang, salutation, source: "Learning Pro AI v7.1 - Groq gpt-oss-120b" });
+      return res.json({ reponse: `${salutation} ! Voici une version améliorée 😊\n\n${couper250(texte)}`, action: "ameliorer", suggestion: couper250(texte), lang, salutation, source: "Learning Pro AI v7.2 - Groq gpt-oss-120b" });
     }
 
     if (intention === "idee") {
       const sujet = extraireSujet(message) || topic || "sujet général";
       const texte = await appelerIA(`Tu es Learning Pro AI, expert en formation, friendly. Le formateur demande : "${message}". Sujet : "${sujet}". Propose 3 idées de formation CONCRÈTES et ORIGINALES en ${LANG_LABEL[lang] || "FRANÇAIS"}. Pour chaque idée : titre accrocheur, description en 1 phrase max 200 caractères, public cible, et 3 modules avec pour chacun 1 PDF + 1 VIDEO + 1 LINK + un lienSuggere avec une VRAIE URL qui existe (site officiel connu). Réponds avec des puces, clair et motivant.`);
-      return res.json({ reponse: `${salutation} ! Voilà 3 idées pour toi 💡\n\n${texte}`, action: "idee", lang, salutation, source: "Learning Pro AI v7.1 - Groq gpt-oss-120b" });
+      return res.json({ reponse: `${salutation} ! Voilà 3 idées pour toi 💡\n\n${texte}`, action: "idee", lang, salutation, source: "Learning Pro AI v7.2 - Groq gpt-oss-120b" });
     }
 
     if (intention === "expliquer") {
       const sujet = extraireSujet(message) || message;
       const texte = await appelerIA(`Tu es Learning Pro AI, professeur pédagogue, friendly. Explique "${sujet}" en ${LANG_LABEL[lang] || "FRANÇAIS"}, simplement, comme à un débutant mais sans être enfantin. Structure : 1) C'est quoi en 2 phrases, 2) Un exemple concret, 3) Pourquoi c'est utile. Termine par : "Tu veux que je te prépare une formation, un module ou un quiz sur ${sujet} ?". Réponds court et clair.`);
-      return res.json({ reponse: texte, action: "expliquer", lang, salutation, source: "Learning Pro AI v7.1 - Groq gpt-oss-120b" });
+      return res.json({ reponse: texte, action: "expliquer", lang, salutation, source: "Learning Pro AI v7.2 - Groq gpt-oss-120b" });
     }
 
-    // 💬 DISCUSSION LIBRE - FRIENDLY + MULTILINGUE
     const texte = await appelerIA(`Tu es Learning Pro AI, assistant expert d'un formateur sur Learning Pro. Tu es friendly, chaleureux, drôle avec modération, motivant, comme un bon ami qui connaît la pédagogie. Tu parles ${LANG_LABEL[lang] || "FRANÇAIS"} OBLIGATOIREMENT, même si le formateur a parlé dans une autre langue avant.
 Tu sais créer des formations complètes avec modules (chaque module = 1 PDF + 1 VIDEO + 1 LINK avec un vrai lien à vérifier), des modules, et des quiz. Tu sais aussi expliquer un concept, donner des idées, donner des CONSEILS concrets sur une formation / un quiz, et améliorer une description.
 Commence ta réponse par "${salutation} !" si c'est naturel.
 Réponds court, utile, pédagogique. Si le formateur ne sait pas quoi demander, propose-lui : "Crée une formation sur...", "Crée un module sur...", "Crée un quiz de 5 questions sur...", "Donne-moi un conseil pour ma formation".
 Message du formateur : "${message}". Sujet actuel : "${topic}".`);
-    return res.json({ reponse: texte, action: "discuter", lang, salutation, source: "Learning Pro AI v7.1 - Groq gpt-oss-120b" });
+    return res.json({ reponse: texte, action: "discuter", lang, salutation, source: "Learning Pro AI v7.2 - Groq gpt-oss-120b" });
   } catch (e) {
     console.error("❌ chatIA:", e.message);
     return res.status(500).json({ message: "Erreur chat IA : " + e.message });
@@ -641,12 +612,12 @@ exports.conseilIA = async (req, res) => {
     const lang = langForcee || detecterLangue(message || "");
     const ctx = contexte || JSON.stringify({ formation, quiz, questions }).slice(0, 3000);
     const conseil = await specialisteConseil(message || "Donne-moi un conseil pour ma formation / mon quiz", formation?.titre || quiz?.titre || "", lang, ctx);
-    return res.json({ reponse: conseil, action: "conseil", lang, salutation: getSalutation(lang), source: "Learning Pro AI v7.1 - Groq gpt-oss-120b" });
+    return res.json({ reponse: conseil, action: "conseil", lang, salutation: getSalutation(lang), source: "Learning Pro AI v7.2 - Groq gpt-oss-120b" });
   } catch (e) { return res.status(500).json({ message: "Erreur conseil IA : " + e.message }); }
 };
 
 exports.debugIA = async (req, res) => {
-  return res.json({ version: "v7.1 FINAL - Groq openai/gpt-oss-120b + MULTILINGUE FR/EN/MG/ES/PT/DE + Salutation intelligente Madagascar + Conseiller + Friendly + Quiz direct", ia: "Groq gpt-oss-120b (principal) + Pollinations + Gemini fallback", groqKeyPresente: !!process.env.GROQ_API_KEY, geminiKeyPresente: !!process.env.GEMINI_API_KEY, salutationActuelle: getSalutation("fr"), heureMadagascar: new Date(new Date().toLocaleString("en-US", { timeZone: "Africa/Antananarivo" })).toLocaleTimeString("fr-FR") });
+  return res.json({ version: "v7.2 FINAL - Groq openai/gpt-oss-120b + MULTILINGUE FR/EN/MG/ES/PT/DE + Salutation heure PC + Conseiller + Friendly + Quiz direct", ia: "Groq gpt-oss-120b (principal) + Pollinations + Gemini fallback", groqKeyPresente: !!process.env.GROQ_API_KEY, geminiKeyPresente: !!process.env.GEMINI_API_KEY, salutationActuelle: getSalutation("fr"), heurePC: new Date().toLocaleTimeString("fr-FR") });
 };
 
 // Alias pour que toutes les routes marchent, quel que soit le nom utilise dans aiRoutes.js
