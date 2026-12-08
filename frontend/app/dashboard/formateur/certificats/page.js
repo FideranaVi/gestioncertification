@@ -3,6 +3,20 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import {
+  ArrowLeft,
+  RefreshCw,
+  Search,
+  AlertTriangle,
+  CheckCircle2,
+  Check,
+  ChevronDown,
+  ChevronUp,
+  LayoutDashboard,
+  BookOpen,
+  Trophy,
+  User,
+} from "lucide-react";
 import styles from "./certificats.module.css";
 import { obtenirApiFormateur } from "@/lib/api";
 
@@ -198,21 +212,21 @@ export default function CertificatsFormateurPage() {
   return (
     <main className={styles.page}>
       <div className={styles.topBar}>
-        <button type="button" className={styles.backButton} onClick={() => router.push("/dashboard/formateur")}>← Retour</button>
+        <button type="button" className={styles.backButton} onClick={() => router.push("/dashboard/formateur")}><ArrowLeft size={17} /> Retour</button>
         <span className={styles.pageTitle}>Certificats</span>
         <span className={styles.topBarSpacer} />
       </div>
       <div className={styles.container}>
         <header className={styles.header}>
           <div>
-            <span className={styles.eyebrow}>LEARNING PRO / ESPACE FORMATEUR</span>
+            <span className={styles.eyebrow}>Learning Pro / Espace formateur</span>
             <h1>Validation des <span>certificats</span></h1>
             <p>Apprenants qui ont passé votre quiz. Vérifiez score + tentative, puis validez ou refusez — même si l&apos;apprenant a réussi.</p>
           </div>
-          <button type="button" className={styles.refreshButton} onClick={recharger}>Actualiser</button>
+          <button type="button" className={styles.refreshButton} onClick={recharger}><RefreshCw size={16} /> Actualiser</button>
         </header>
-        {erreur && <div className={styles.error}><span>!</span>{erreur}</div>}
-        {succes && <div className={styles.success}><span>✓</span>{succes}</div>}
+        {erreur && <div className={styles.error}><AlertTriangle size={18} />{erreur}</div>}
+        {succes && <div className={styles.success}><CheckCircle2 size={18} />{succes}</div>}
 
         <section className={styles.summary}>
           <div className={styles.summaryStat}><span>Apprenants</span><strong>{lignes.length}</strong></div>
@@ -232,7 +246,7 @@ export default function CertificatsFormateurPage() {
             <button type="button" className={filtre === "annulee" ? styles.filterActive : styles.filterButton} onClick={() => setFiltre("annulee")}>Refusés ({nbRefuses})</button>
           </div>
           <div className={styles.rechercheLigne}>
-            <div className={styles.searchWrap}><span>🔍</span><input type="search" value={recherche} onChange={(e) => { setRecherche(e.target.value); setAfficherTout(false); }} placeholder="Rechercher apprenant, formation, quiz..." className={styles.searchInput} /></div>
+            <div className={styles.searchWrap}><Search size={17} /><input type="search" value={recherche} onChange={(e) => { setRecherche(e.target.value); setAfficherTout(false); }} placeholder="Rechercher apprenant, formation, quiz..." className={styles.searchInput} /></div>
             <label className={styles.dateLabel}>Du <input type="date" value={dateDebut} onChange={(e) => { setDateDebut(e.target.value); setAfficherTout(false); }} className={styles.dateInput} /></label>
             <label className={styles.dateLabel}>Au <input type="date" value={dateFin} onChange={(e) => { setDateFin(e.target.value); setAfficherTout(false); }} className={styles.dateInput} /></label>
             <button type="button" className={styles.resetButton} onClick={reinitialiserFiltres}>Effacer</button>
@@ -258,7 +272,7 @@ export default function CertificatsFormateurPage() {
                       <td>{ligne.nbSorties}</td>
                       <td><span className={`${styles.verifiedBadge} ${ligne.statutCertificat === "validee" ? styles.badgeValide : ligne.statutCertificat === "annulee" ? styles.badgeRefuse : styles.badgeAttente}`}>{libelleStatut(ligne.statutCertificat)}</span></td>
                       <td><div className={styles.tableActions}>
-                        <button type="button" className={styles.validateButton} disabled={enCours} onClick={() => traiter(ligne, "valider")}>{enCours ? "..." : "✓ Valider"}</button>
+                        <button type="button" className={styles.validateButton} disabled={enCours} onClick={() => traiter(ligne, "valider")}>{enCours ? "..." : <><Check size={15} /> Valider</>}</button>
                         <button type="button" className={styles.refuseButton} disabled={enCours} onClick={() => traiter(ligne, "refuser")}>Refuser</button>
                       </div></td>
                     </tr>
@@ -273,16 +287,16 @@ export default function CertificatsFormateurPage() {
           <p className={styles.tableHint}>Affichage de {affichees.length} sur {filtrees.length} résultat(s). Même si réussi, c&apos;est le formateur qui décide.</p>
           {filtrees.length > 5 && (
             <button type="button" className={styles.voirToutButton} onClick={() => setAfficherTout(!afficherTout)}>
-              {afficherTout ? "Voir moins ↑" : `Voir tout (${filtrees.length}) ↓`}
+              {afficherTout ? <>Voir moins <ChevronUp size={16} /></> : <>{`Voir tout (${filtrees.length})`} <ChevronDown size={16} /></>}
             </button>
           )}
         </div>
       </div>
       <nav className={styles.bottomNav}>
-        <Link href="/dashboard/formateur" className={styles.bottomNavLink}>Tableau de bord</Link>
-        <Link href="/dashboard/formateur/formations" className={styles.bottomNavLink}>Formations</Link>
-        <Link href="/dashboard/formateur/certificats" className={`${styles.bottomNavLink} ${styles.bottomNavActive}`}>Certificats</Link>
-        <Link href="/dashboard/formateur/profil" className={styles.bottomNavLink}>Profil</Link>
+        <Link href="/dashboard/formateur" className={styles.bottomNavLink}><LayoutDashboard size={18} />Tableau de bord</Link>
+        <Link href="/dashboard/formateur/formations" className={styles.bottomNavLink}><BookOpen size={18} />Formations</Link>
+        <Link href="/dashboard/formateur/certificats" className={`${styles.bottomNavLink} ${styles.bottomNavActive}`}><Trophy size={18} />Certificats</Link>
+        <Link href="/dashboard/formateur/profil" className={styles.bottomNavLink}><User size={18} />Profil</Link>
       </nav>
     </main>
   );

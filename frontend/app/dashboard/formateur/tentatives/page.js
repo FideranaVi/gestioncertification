@@ -2,6 +2,21 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import {
+  ArrowLeft,
+  RefreshCw,
+  Check,
+  ChevronDown,
+  ChevronUp,
+  LayoutDashboard,
+  BookOpen,
+  Layers,
+  Clock,
+  FileText,
+  ClipboardCheck,
+  Trophy,
+  User,
+} from "lucide-react";
 import styles from "./tentatives.module.css";
 import { obtenirApiFormateur } from "@/lib/api";
 
@@ -242,12 +257,12 @@ export default function TentativesFormateurPage() {
       {/* ===== TOP BAR ===== */}
       <div className={styles.topBar}>
         <div className={styles.topBarInner}>
-          <Link href="/dashboard/formateur" className={styles.retour}>← Dashboard</Link>
+          <Link href="/dashboard/formateur" className={styles.retour}><ArrowLeft size={17} /> Dashboard</Link>
           <div className={styles.topBarTitre}>
-            <span className={styles.eyebrow}>ESPACE FORMATEUR</span>
+            <span className={styles.eyebrow}>Espace formateur</span>
             <h1>Suivi des tentatives</h1>
           </div>
-          <button type="button" className={styles.boutonActualiser} onClick={recharger} disabled={chargement}>Actualiser</button>
+          <button type="button" className={styles.boutonActualiser} onClick={recharger} disabled={chargement}><RefreshCw size={16} /> Actualiser</button>
         </div>
         <p className={styles.sousTitre}>Qui fait le quiz en ce moment, qui est hors écran, qui a changé d&apos;onglet.</p>
       </div>
@@ -403,7 +418,7 @@ export default function TentativesFormateurPage() {
                   </div>
                   {!certValide && !certRefuse && (
                     <div className={styles.actionsCertificat}>
-                      <button type="button" className={styles.boutonValiderCertificat} onClick={() => validerCertificat(t, "valider")} disabled={Boolean(validationsEnCours[id])}>{validationsEnCours[id] ? "Traitement..." : "Valider le certificat"}</button>
+                      <button type="button" className={styles.boutonValiderCertificat} onClick={() => validerCertificat(t, "valider")} disabled={Boolean(validationsEnCours[id])}>{validationsEnCours[id] ? "Traitement..." : <><Check size={16} /> Valider le certificat</>}</button>
                       <button type="button" className={styles.boutonRefuserCertificat} onClick={() => validerCertificat(t, "refuser")} disabled={Boolean(validationsEnCours[id])}>Refuser</button>
                     </div>
                   )}
@@ -418,7 +433,7 @@ export default function TentativesFormateurPage() {
                 </div>
               )}
 
-              <button type="button" className={styles.boutonDetails} onClick={() => toggleDetails(id)} aria-expanded={ouvert}>{ouvert ? "Masquer les activités" : "Voir les activités"}</button>
+              <button type="button" className={styles.boutonDetails} onClick={() => toggleDetails(id)} aria-expanded={ouvert}>{ouvert ? <>Masquer les activités <ChevronUp size={16} /></> : <>Voir les activités <ChevronDown size={16} /></>}</button>
 
               {ouvert && (
                 <div className={styles.details}>
@@ -456,14 +471,14 @@ export default function TentativesFormateurPage() {
 
       {/* ===== BOTTOM NAV ===== */}
       <nav className={styles.bottomBar}>
-        <Link href="/dashboard/formateur" className={styles.bottomLink}>Dashboard</Link>
-        <Link href="/dashboard/formateur/formations" className={styles.bottomLink}>Formations</Link>
-        <Link href="/dashboard/formateur/modules" className={styles.bottomLink}>Modules</Link>
-        <Link href="/dashboard/formateur/tentatives" className={`${styles.bottomLink} ${styles.bottomLinkActif}`}>Tentatives</Link>
-        <Link href="/dashboard/formateur/quiz" className={styles.bottomLink}>Quiz</Link>
-        <Link href="/dashboard/formateur/evaluations" className={styles.bottomLink}>Évaluations</Link>
-        <Link href="/dashboard/formateur/certificats" className={styles.bottomLink}>Certificats</Link>
-        <Link href="/dashboard/formateur/profil" className={styles.bottomLink}>Profil</Link>
+        <Link href="/dashboard/formateur" className={styles.bottomLink} title="Dashboard"><LayoutDashboard size={18} /><span>Dashboard</span></Link>
+        <Link href="/dashboard/formateur/formations" className={styles.bottomLink} title="Formations"><BookOpen size={18} /><span>Formations</span></Link>
+        <Link href="/dashboard/formateur/modules" className={styles.bottomLink} title="Modules"><Layers size={18} /><span>Modules</span></Link>
+        <Link href="/dashboard/formateur/tentatives" className={`${styles.bottomLink} ${styles.bottomLinkActif}`} title="Tentatives"><Clock size={18} /><span>Tentatives</span></Link>
+        <Link href="/dashboard/formateur/quiz" className={styles.bottomLink} title="Quiz"><FileText size={18} /><span>Quiz</span></Link>
+        <Link href="/dashboard/formateur/evaluations" className={styles.bottomLink} title="Évaluations"><ClipboardCheck size={18} /><span>Évaluations</span></Link>
+        <Link href="/dashboard/formateur/certificats" className={styles.bottomLink} title="Certificats"><Trophy size={18} /><span>Certificats</span></Link>
+        <Link href="/dashboard/formateur/profil" className={styles.bottomLink} title="Profil"><User size={18} /><span>Profil</span></Link>
       </nav>
     </div>
   );
