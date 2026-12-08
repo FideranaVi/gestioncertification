@@ -168,8 +168,6 @@ function FormulaireCreation() {
 
     let contenu;
     if (isTexte) {
-      // 1. Nettoyage des blocs : type en minuscule, champs trimés
-      // On ne garde que les blocs qui ont VRAIMENT du contenu (pas juste un titre)
       const nettoyes = blocs
         .map((b) => ({
           type: String(b.type || "texte").toLowerCase().trim(),
@@ -195,7 +193,6 @@ function FormulaireCreation() {
 
       if (!nettoyes.length) return setErreur("Ajoute au moins une leçon.");
 
-      // 2. Validation bloc par bloc, avec le numéro de leçon
       for (let idx = 0; idx < nettoyes.length; idx++) {
         const b = nettoyes[idx];
         const n = idx + 1;
@@ -208,11 +205,6 @@ function FormulaireCreation() {
         if (b.type === "resume" && !b.points.length) return setErreur(`Leçon ${n} (Résumé) : ajoute au moins 1 point à retenir.`);
       }
 
-      // 3. Quiz de fin : normalisé EXACTEMENT comme le backend l'attend
-      // - question trimée
-      // - 4 options trimées
-      // - bonneReponse en NOMBRE 0-3
-      // - on ignore les questions totalement vides
       const quizValide = quizFin
         .map((q) => ({
           question: String(q.question || "").trim(),
@@ -262,7 +254,7 @@ function FormulaireCreation() {
   if (chargement) return (<main className={styles.page}><div className={styles.container}><div className={styles.emptyLessons}>Chargement des formations...</div></div></main>);
 
   const TYPE_CONTENU = [
-    { v: "texte", Icon: Type, t: "Texte SoloLearn", d: "Texte + Code + Exercice + Quiz" },
+    { v: "texte", Icon: Type, t: "Cours texte", d: "Texte + Code + Exercice + Quiz" },
     { v: "video", Icon: Video, t: "Vidéo", d: "YouTube / lien vidéo" },
     { v: "pdf", Icon: FileText, t: "PDF", d: "Document PDF" },
     { v: "url", Icon: Link2, t: "Lien externe", d: "Site / ressource" },
@@ -428,7 +420,7 @@ function FormulaireCreation() {
                       </label>
                     )}
                     {bloc.type === "code" && (
-                      <>
+                      <div>
                         <label className={styles.field}><span>Explication (optionnel)</span>
                           <textarea rows="2" placeholder="Explique ce que fait le code..." value={bloc.texte} onChange={(e) => modifierBloc(i, "texte", e.target.value)} />
                         </label>
@@ -441,10 +433,10 @@ function FormulaireCreation() {
                             <textarea className={styles.codeInput} rows="6" placeholder="Écris ton code / ta formule ici..." value={bloc.code} onChange={(e) => modifierBloc(i, "code", e.target.value)} />
                           </label>
                         </div>
-                      </>
+                      </div>
                     )}
                     {bloc.type === "exercice" && (
-                      <>
+                      <div>
                         <label className={styles.field}><span>Consigne <b>*</b></span>
                           <textarea rows="2" placeholder="Écris la consigne..." value={bloc.consigne} onChange={(e) => modifierBloc(i, "consigne", e.target.value)} />
                         </label>
@@ -473,10 +465,10 @@ function FormulaireCreation() {
                           </select>
                         </label>
                         <div className={styles.blocHint}><span>Aperçu apprenant : <b>{bloc.codeAvant} ____ {bloc.codeApres}</b> + boutons [{(bloc.options || []).filter(Boolean).join(" / ")}]</span></div>
-                      </>
+                      </div>
                     )}
                     {bloc.type === "resume" && (
-                      <>
+                      <div>
                         <label className={styles.field}><span>Points à retenir <b>*</b></span>
                           {(bloc.points || []).map((pt, pi) => (
                             <div key={pi} className={styles.optionRow} style={{ marginBottom: 6 }}>
@@ -490,7 +482,7 @@ function FormulaireCreation() {
                         <label className={styles.field}><span>Dans la prochaine leçon...</span>
                           <textarea rows="2" placeholder="Écris ce que l'apprenant verra après..." value={bloc.prochaineLecon || ""} onChange={(e) => modifierBloc(i, "prochaineLecon", e.target.value)} />
                         </label>
-                      </>
+                      </div>
                     )}
                   </div>
                 ))}
@@ -532,7 +524,7 @@ function FormulaireCreation() {
                     ))}
                   </div>
                   {q.question.trim() && q.options.some((o) => !String(o || "").trim()) && (
-                    <small style={{ color: "#d93025" }}>⚠️ Remplis les 4 options pour que cette question soit acceptée.</small>
+                    <small style={{ color: "#d93025" }}>⚠ Remplis les 4 options pour que cette question soit acceptée.</small>
                   )}
                 </div>
               ))}
