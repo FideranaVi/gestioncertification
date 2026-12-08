@@ -90,7 +90,7 @@
 .moduleOpenButton{width:32px;height:32px;border:1px solid #e4e6eb;border-radius:8px;background:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;color:#65676b;flex-shrink:0}
 .moduleOpenButton:hover{background:#f0f2f5;color:#1877f2}
 
-/* ===== MODULE VERROUILLE — SoloLearn path ===== */
+/* ===== MODULE VERROUILLE ===== */
 .moduleLocked{opacity:.65}
 .moduleLocked .moduleNumber{background:#e4e6eb;color:#65676b}
 .moduleLocked .moduleOpenButton{cursor:not-allowed;color:#b0b3b8}
@@ -138,7 +138,27 @@
 .completionPanel p{margin:4px 0 0;font-size:13px;color:#65676b}
 .completedButton{display:inline-flex;align-items:center;gap:8px;padding:11px 16px;border-radius:8px;background:#f0f2f5;color:#65676b;border:1px solid #e4e6eb;font-size:13px;font-weight:600;cursor:not-allowed}
 
-/* ===== LECONS SOLOLEARN — texte / code / exercice ===== */
+/* ===== LECTEUR LECON PAR LECON - texte / code / exercice ===== */
+.lessonReader{background:#fff;border:1px solid #e4e6eb;border-radius:16px;overflow:hidden;box-shadow:0 4px 24px rgba(0,0,0,.06);margin-bottom:14px}
+.lessonTopBar{display:flex;align-items:center;gap:14px;padding:18px 22px 0}
+.lessonNavBtn{border:none;background:transparent;cursor:pointer;color:#64748b;font-size:26px;line-height:1;padding:0 2px}
+.lessonNavBtn:disabled{opacity:.25;cursor:default}
+.lessonProgressTrack{flex:1;height:8px;background:#e5e7eb;border-radius:999px;overflow:hidden}
+.lessonProgressFill{height:100%;background:#16a34a;border-radius:999px;transition:width .35s ease}
+.lessonBody{padding:28px 22px 22px;max-width:680px;margin:0 auto}
+.lessonBadge{display:inline-flex;align-items:center;gap:6px;background:#eff6ff;color:#1877f2;font-size:12px;font-weight:700;padding:6px 10px;border-radius:999px;text-transform:uppercase;letter-spacing:.04em}
+.lessonTitle{font-size:26px;font-weight:800;color:#0f172a;margin:16px 0 12px;line-height:1.25}
+.lessonText{font-size:16px;line-height:1.75;color:#334155;white-space:pre-line;margin:0}
+.lessonConsigne{font-size:16px;line-height:1.7;color:#334155;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:14px;margin:0}
+.lessonCodeWrap{background:#0f172a;border-radius:12px;overflow:hidden;margin-top:16px}
+.lessonCodeHead{padding:10px 14px;font-size:12px;color:#94a3b8;border-bottom:1px solid #1e293b;text-transform:uppercase;letter-spacing:.08em;font-weight:600}
+.lessonCode{margin:0;padding:16px;font-size:14px;line-height:1.6;color:#e2e8f0;overflow-x:auto;white-space:pre-wrap;font-family:Consolas,monospace}
+.lessonFooter{border-top:1px solid #e4e6eb;padding:16px 22px;display:flex;justify-content:center;background:#fff;position:sticky;bottom:0}
+.lessonContinueBtn{background:#0093dd;color:#fff;border:none;border-radius:8px;padding:13px 42px;font-size:15px;font-weight:700;cursor:pointer;min-width:180px}
+.lessonContinueBtn:hover{background:#0080c4}
+.lessonContinueBtn:disabled{background:#e4e6eb;color:#65676b;cursor:not-allowed}
+
+/* Anciennes classes gardees pour compatibilite */
 .leconCard{border:1px solid #e4e6eb;border-radius:10px;padding:14px;margin-top:12px;background:#fff}
 .leconCard:first-of-type{margin-top:0}
 .leconBadge{display:inline-block;padding:5px 10px;border-radius:999px;background:#f0f2f5;color:#1877f2;font-size:11px;font-weight:700;letter-spacing:.3px;margin-bottom:8px}
@@ -147,7 +167,7 @@
 .leconCodeHead{display:flex;justify-content:space-between;align-items:center;background:#1c1e21;color:#fff;padding:8px 12px;border-radius:8px 8px 0 0;font-size:12px;font-weight:600;margin-top:10px}
 .leconCode{margin:0;background:#1c1e21;color:#fff;padding:14px;border-radius:0 0 8px 8px;font-size:13px;line-height:1.6;overflow-x:auto;font-family:Consolas,monospace;white-space:pre}
 
-/* ===== QUIZ DE FIN DE MODULE — pas note, illimite ===== */
+/* ===== QUIZ DE FIN DE MODULE - pas note, illimite ===== */
 .quizQuestion{border-top:1px solid #e4e6eb;padding:14px 0}
 .quizQuestion:first-of-type{border-top:none}
 .quizQuestion strong{display:block;font-size:14px;margin-bottom:10px}
@@ -176,4 +196,8 @@
 .completionPanel{flex-direction:column;align-items:flex-start}
 .completionPanel .primaryButton,.completionPanel .completedButton{width:100%}
 .mediaContainer iframe,.pdfContainer iframe{height:300px}
+.lessonBody{padding:22px 16px}
+.lessonTopBar{padding:16px 16px 0}
+.lessonTitle{font-size:22px}
+.lessonContinueBtn{width:100%;min-width:0}
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useCallback, useEffect, useState } from "react";
+import { Suspense, createElement, useCallback, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import styles from "./formations.module.css";
@@ -9,70 +9,65 @@ import { obtenirApiApprenant } from "@/lib/api";
 const API = obtenirApiApprenant();
 const SERVEUR = "";
 
+/* ---------- ICÔNES PRO SVG - SANS JSX, donc plus d'erreur de parsing ---------- */
 function Icon({ name, size = 18 }) {
-  let emoji = "📚";
-  if (name === "search") emoji = "🔍";
-  if (name === "calendar") emoji = "📅";
-  if (name === "clock") emoji = "🕐";
-  if (name === "check") emoji = "✔️";
-  if (name === "lock") emoji = "🔒";
-  if (name === "play") emoji = "▶️";
-  if (name === "file") emoji = "📄";
-  if (name === "video") emoji = "🎬";
-  if (name === "link") emoji = "🔗";
-  if (name === "arrow") emoji = "➡️";
-  if (name === "back") emoji = "⬅️";
-  if (name === "chevron") emoji = "›";
-  if (name === "close") emoji = "✖️";
-  if (name === "award") emoji = "🏆";
-  if (name === "layers") emoji = "📚";
-  if (name === "refresh") emoji = "🔄";
-  if (name === "graduation") emoji = "🎓";
-  if (name === "checkCircle") emoji = "✅";
-  if (name === "alert") emoji = "⚠️";
-  return (
-    <span style={{ fontSize: size, lineHeight: 1 }}>{emoji}</span>
+  const formes = {
+    search: [["circle", { cx: "11", cy: "11", r: "7" }], ["path", { d: "m20 20-3.5-3.5" }]],
+    calendar: [["rect", { x: "3", y: "5", width: "18", height: "16", rx: "2" }], ["path", { d: "M8 3v4M16 3v4M3 10h18" }]],
+    clock: [["circle", { cx: "12", cy: "12", r: "9" }], ["path", { d: "M12 7v5l3 2" }]],
+    check: [["path", { d: "m4 12.5 5 5L20 6.5" }]],
+    lock: [["rect", { x: "4", y: "11", width: "16", height: "9", rx: "2" }], ["path", { d: "M8 11V8a4 4 0 0 1 8 0v3" }]],
+    play: [["path", { d: "m7 4 13 8-13 8V4Z", fill: "currentColor", stroke: "none" }]],
+    file: [["path", { d: "M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z" }], ["path", { d: "M14 3v5h5M9 13h6M9 17h6" }]],
+    video: [["rect", { x: "3", y: "6", width: "13", height: "12", rx: "2" }], ["path", { d: "m16 10 5-3v10l-5-3" }]],
+    link: [["path", { d: "M10 14a5 5 0 0 0 7.5.5l2-2a5 5 0 0 0-7-7l-1.5 1.5" }], ["path", { d: "M14 10a5 5 0 0 0-7.5-.5l-2 2a5 5 0 0 0 7 7l1.5-1.5" }]],
+    arrow: [["path", { d: "M4 12h15M13 6l6 6-6 6" }]],
+    back: [["path", { d: "M20 12H5M11 18l-6-6 6-6" }]],
+    chevron: [["path", { d: "m9 6 6 6-6 6" }]],
+    close: [["path", { d: "M6 6l12 12M18 6 6 18" }]],
+    award: [["circle", { cx: "12", cy: "9", r: "6" }], ["path", { d: "M8.5 14 7 22l5-3 5 3-1.5-8" }]],
+    layers: [["path", { d: "m12 3 9 5-9 5-9-5 9-5Z" }], ["path", { d: "m3 13 9 5 9-5" }]],
+    refresh: [["path", { d: "M20 12a8 8 0 1 1-2.34-5.66" }], ["path", { d: "M20 3v4h-4" }]],
+    graduation: [["path", { d: "m2 9 10-5 10 5-10 5L2 9Z" }], ["path", { d: "M6 11.5V16a6 3 0 0 0 12 0v-4.5" }], ["path", { d: "M22 9v5" }]],
+    checkCircle: [["circle", { cx: "12", cy: "12", r: "9" }], ["path", { d: "m8.5 12 2.5 2.5 5-5" }]],
+    alert: [["path", { d: "M12 3 2 20h20L12 3Z" }], ["path", { d: "M12 10v4M12 17.5v.5" }]],
+    code: [["path", { d: "m8 8-4 4 4 4M16 8l4 4-4 4" }]],
+    edit: [["path", { d: "M12 20h9" }], ["path", { d: "M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z" }]],
+    book: [["path", { d: "M4 19.5A2.5 2.5 0 0 1 6.5 17H20" }], ["path", { d: "M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z" }]],
+  };
+  const listeFormes = formes[name] || formes.book;
+  const enfants = listeFormes.map((item, i) => createElement(item[0], { key: i, ...item[1] }));
+  return createElement(
+    "svg",
+    {
+      width: size,
+      height: size,
+      viewBox: "0 0 24 24",
+      fill: "none",
+      stroke: "currentColor",
+      strokeWidth: 1.9,
+      strokeLinecap: "round",
+      strokeLinejoin: "round",
+      style: { display: "block", flexShrink: 0 },
+    },
+    enfants
   );
 }
 
 function obtenirToken() {
   if (typeof window === "undefined") return "";
-  return (
-    sessionStorage.getItem("token") ||
-    localStorage.getItem("token") ||
-    ""
-  );
+  return sessionStorage.getItem("token") || localStorage.getItem("token") || "";
 }
 
 async function requete(url, options = {}) {
   const token = obtenirToken();
-  const headers = {
-    ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    ...options.headers
-  };
-  if (
-    typeof FormData === "undefined" ||
-    !(options.body instanceof FormData)
-  ) {
-    headers["Content-Type"] = "application/json";
-  }
-  const response = await fetch(`${API}${url}`, {
-    ...options,
-    headers,
-    cache: "no-store"
-  });
+  const headers = { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...options.headers };
+  if (typeof FormData === "undefined" || !(options.body instanceof FormData)) headers["Content-Type"] = "application/json";
+  const response = await fetch(`${API}${url}`, { ...options, headers, cache: "no-store" });
   const texte = await response.text();
   let data = {};
-  try {
-    data = texte ? JSON.parse(texte) : {};
-  } catch {
-    data = { message: texte };
-  }
-  if (!response.ok) {
-    throw new Error(
-      data.message || data.erreur || "Une erreur est survenue."
-    );
-  }
+  try { data = texte ? JSON.parse(texte) : {}; } catch { data = { message: texte }; }
+  if (!response.ok) throw new Error(data.message || data.erreur || "Une erreur est survenue.");
   return data;
 }
 
@@ -88,35 +83,17 @@ function liste(data, cle) {
 function obtenirUrl(url) {
   if (!url) return "";
   const valeur = String(url).trim();
-  if (
-    valeur.startsWith("http://") ||
-    valeur.startsWith("https://") ||
-    valeur.startsWith("blob:")
-  ) {
-    return valeur;
-  }
+  if (valeur.startsWith("http://") || valeur.startsWith("https://") || valeur.startsWith("blob:")) return valeur;
   return `${SERVEUR}/${valeur.replace(/^\/+/, "")}`;
 }
 
 function lireContenuModule(module) {
-  let raw =
-    module?.contenu ??
-    module?.urlContenu ??
-    module?.cheminFichier ??
-    module?.fichier ??
-    module?.mediaUrl ??
-    "";
+  let raw = module?.contenu ?? module?.urlContenu ?? module?.cheminFichier ?? module?.fichier ?? module?.mediaUrl ?? "";
   if (typeof raw === "object" && raw !== null) return raw;
   if (typeof raw === "string" && raw.trim().startsWith("{")) {
-    try {
-      return JSON.parse(raw);
-    } catch {
-      return { type: "url", url: raw };
-    }
+    try { return JSON.parse(raw); } catch { return { type: "url", url: raw }; }
   }
-  if (typeof raw === "string" && raw.trim()) {
-    return { type: "url", url: raw.trim() };
-  }
+  if (typeof raw === "string" && raw.trim()) return { type: "url", url: raw.trim() };
   return { type: "", url: "" };
 }
 
@@ -132,26 +109,11 @@ function obtenirType(module, url) {
   if (t === "texte" || t === "code" || t === "exercice") return "texte";
   if (t.includes("pdf")) return "pdf";
   if (t.includes("video")) return "video";
-  if (t.includes("lien") || t.includes("link") || t.includes("url")) {
-    return "lien";
-  }
+  if (t.includes("lien") || t.includes("link") || t.includes("url")) return "lien";
   const chemin = String(url || "").split("?")[0].toLowerCase();
   if (chemin.endsWith(".pdf")) return "pdf";
-  if (
-    chemin.endsWith(".mp4") ||
-    chemin.endsWith(".webm") ||
-    chemin.endsWith(".ogg") ||
-    chemin.endsWith(".mov")
-  ) {
-    return "video";
-  }
-  if (
-    url?.includes("youtube.com") ||
-    url?.includes("youtu.be") ||
-    url?.includes("vimeo.com")
-  ) {
-    return "video";
-  }
+  if (chemin.endsWith(".mp4") || chemin.endsWith(".webm") || chemin.endsWith(".ogg") || chemin.endsWith(".mov")) return "video";
+  if (url?.includes("youtube.com") || url?.includes("youtu.be") || url?.includes("vimeo.com")) return "video";
   return "lien";
 }
 
@@ -159,16 +121,7 @@ function obtenirBlocs(module) {
   const c = lireContenuModule(module);
   if (Array.isArray(c.blocs) && c.blocs.length) return c.blocs;
   if (c.type === "texte" || c.type === "code" || c.type === "exercice") {
-    return [
-      {
-        type: c.type,
-        titre: c.titre || "",
-        texte: c.texte || "",
-        code: c.code || "",
-        langage: c.langage || "javascript",
-        consigne: c.consigne || ""
-      }
-    ];
+    return [{ type: c.type, titre: c.titre || "", texte: c.texte || "", code: c.code || "", langage: c.langage || "javascript", consigne: c.consigne || "" }];
   }
   return [];
 }
@@ -183,19 +136,11 @@ function obtenirYoutubeEmbed(url) {
   try {
     const parsed = new URL(url);
     let id = "";
-    if (parsed.hostname.includes("youtu.be")) {
-      id = parsed.pathname.split("/").filter(Boolean)[0];
-    }
-    if (parsed.hostname.includes("youtube.com")) {
-      id =
-        parsed.searchParams.get("v") ||
-        parsed.pathname.split("/").filter(Boolean).pop();
-    }
+    if (parsed.hostname.includes("youtu.be")) id = parsed.pathname.split("/").filter(Boolean)[0];
+    if (parsed.hostname.includes("youtube.com")) id = parsed.searchParams.get("v") || parsed.pathname.split("/").filter(Boolean).pop();
     if (id) return `https://www.youtube.com/embed/${id}`;
     return "";
-  } catch {
-    return "";
-  }
+  } catch { return ""; }
 }
 
 function obtenirVimeoEmbed(url) {
@@ -215,21 +160,12 @@ function obtenirNomFormation(formation) {
 }
 
 function estTermine(module) {
-  return (
-    module?.termine === true ||
-    module?.statut === "terminee" ||
-    module?.suiviModule?.statut === "terminee"
-  );
+  return module?.termine === true || module?.statut === "terminee" || module?.suiviModule?.statut === "terminee";
 }
 
 function obtenirStatut(module) {
   if (estTermine(module)) return "terminee";
-  if (
-    module?.statut === "en_cours" ||
-    module?.suiviModule?.statut === "en_cours"
-  ) {
-    return "en_cours";
-  }
+  if (module?.statut === "en_cours" || module?.suiviModule?.statut === "en_cours") return "en_cours";
   return "non_commence";
 }
 
@@ -245,13 +181,12 @@ function estVerrouille(listeModulesTries, index) {
   return !estTermine(listeModulesTries[index - 1]);
 }
 
+/* ---------- QUIZ DE FIN DE MODULE ---------- */
 function QuizModule({ quiz, onReussi }) {
   const [reponses, setReponses] = useState({});
   const [resultat, setResultat] = useState(null);
   const [reussi, setReussi] = useState(false);
-
   if (!quiz.length) return null;
-
   const verifier = () => {
     let bon = 0;
     quiz.forEach((q, i) => {
@@ -262,7 +197,6 @@ function QuizModule({ quiz, onReussi }) {
     setReussi(ok);
     if (ok && onReussi) onReussi();
   };
-
   return (
     <section className={styles.contentCard}>
       <div className={styles.contentHeading}>
@@ -271,13 +205,9 @@ function QuizModule({ quiz, onReussi }) {
         </span>
         <div>
           <h2>Quiz de fin de module</h2>
-          <p>
-            Reussis toutes les questions pour terminer ce module. Tu peux
-            reessayer sans limite, ce quiz n&apos;est pas note.
-          </p>
+          <p>Réussis toutes les questions pour terminer ce module. Tu peux réessayer sans limite, ce quiz n&apos;est pas noté.</p>
         </div>
       </div>
-
       {quiz.map((q, qi) => (
         <div key={qi} className={styles.quizQuestion}>
           <strong>
@@ -286,12 +216,8 @@ function QuizModule({ quiz, onReussi }) {
           <div className={styles.quizOptions}>
             {(q.options || []).map((opt, oi) => {
               const estChoisie = Number(reponses[qi]) === oi;
-              const estBonne =
-                resultat && Number(q.bonneReponse) === oi;
-              const estFausse =
-                resultat &&
-                estChoisie &&
-                Number(reponses[qi]) !== Number(q.bonneReponse);
+              const estBonne = resultat && Number(q.bonneReponse) === oi;
+              const estFausse = resultat && estChoisie && Number(reponses[qi]) !== Number(q.bonneReponse);
               let classeOption = styles.quizOption;
               if (estChoisie) classeOption += " " + styles.quizOptionActive;
               if (estBonne) classeOption += " " + styles.quizOptionCorrect;
@@ -314,19 +240,13 @@ function QuizModule({ quiz, onReussi }) {
           </div>
         </div>
       ))}
-
       {resultat ? (
-        <div
-          className={
-            resultat.reussi ? styles.messageSuccess : styles.messageError
-          }
-        >
+        <div className={resultat.reussi ? styles.messageSuccess : styles.messageError}>
           {resultat.reussi
             ? `Bravo ! ${resultat.score}/${resultat.total} - Tu peux terminer le module.`
-            : `${resultat.score}/${resultat.total} - Reessaie, tu peux y arriver !`}
+            : `${resultat.score}/${resultat.total} - Réessaie, tu peux y arriver !`}
         </div>
       ) : null}
-
       {!reussi ? (
         <button
           type="button"
@@ -335,16 +255,96 @@ function QuizModule({ quiz, onReussi }) {
           disabled={Object.keys(reponses).length < quiz.length}
         >
           {Object.keys(reponses).length < quiz.length
-            ? `Reponds a toutes les questions (${Object.keys(reponses).length}/${quiz.length})`
-            : "Verifier mes reponses"}
+            ? `Réponds à toutes les questions (${Object.keys(reponses).length}/${quiz.length})`
+            : "Vérifier mes réponses"}
         </button>
       ) : (
         <div className={styles.messageSuccess}>
-          <Icon name="checkCircle" />
-          Quiz reussi - passe a Terminer le module
+          <Icon name="checkCircle" /> Quiz réussi - passe à Terminer le module
         </div>
       )}
     </section>
+  );
+}
+
+/* ---------- LECTEUR LECON PAR LECON (CLASSES CSS) ---------- */
+function LecteurLecons({ blocs, quizFin, onQuizReussi }) {
+  const [etape, setEtape] = useState(0);
+  const total = blocs.length + (quizFin.length ? 1 : 0);
+  const estQuiz = quizFin.length > 0 && etape === blocs.length;
+  const bloc = !estQuiz ? blocs[etape] : null;
+  const progress = total > 0 ? ((etape + 1) / total) * 100 : 0;
+  if (!total) return null;
+  return (
+    <div className={styles.lessonReader}>
+      <div className={styles.lessonTopBar}>
+        <button
+          type="button"
+          className={styles.lessonNavBtn}
+          onClick={() => setEtape((p) => Math.max(0, p - 1))}
+          disabled={etape === 0}
+          aria-label="Leçon précédente"
+        >
+          ‹
+        </button>
+        <div className={styles.lessonProgressTrack}>
+          <div className={styles.lessonProgressFill} style={{ width: `${progress}%` }} />
+        </div>
+        <button
+          type="button"
+          className={styles.lessonNavBtn}
+          onClick={() => setEtape((p) => Math.min(total - 1, p + 1))}
+          disabled={etape === total - 1}
+          aria-label="Leçon suivante"
+        >
+          ›
+        </button>
+      </div>
+      <div className={styles.lessonBody}>
+        {estQuiz ? (
+          <QuizModule quiz={quizFin} onReussi={onQuizReussi} />
+        ) : (
+          <div>
+            <span className={styles.lessonBadge}>
+              <Icon name={bloc.type === "code" ? "code" : bloc.type === "exercice" ? "edit" : "book"} size={14} />
+              {bloc.type === "code" ? "Code" : bloc.type === "exercice" ? "Exercice" : "Leçon"} • {etape + 1}/{blocs.length}
+            </span>
+            {bloc.titre ? <h2 className={styles.lessonTitle}>{bloc.titre}</h2> : null}
+            {bloc.type === "texte" && bloc.texte ? <p className={styles.lessonText}>{bloc.texte}</p> : null}
+            {bloc.type === "code" ? (
+              <div>
+                {bloc.texte ? <p className={styles.lessonText}>{bloc.texte}</p> : null}
+                <div className={styles.lessonCodeWrap}>
+                  <div className={styles.lessonCodeHead}>{bloc.langage || "code"}</div>
+                  <pre className={styles.lessonCode}>{bloc.code}</pre>
+                </div>
+              </div>
+            ) : null}
+            {bloc.type === "exercice" ? (
+              <div>
+                {bloc.consigne ? (
+                  <p className={styles.lessonConsigne}>
+                    <strong>Consigne :</strong> {bloc.consigne}
+                  </p>
+                ) : null}
+                {bloc.texte ? <p className={styles.lessonText} style={{ marginTop: 12 }}>{bloc.texte}</p> : null}
+              </div>
+            ) : null}
+          </div>
+        )}
+      </div>
+      {!estQuiz && (
+        <div className={styles.lessonFooter}>
+          <button
+            type="button"
+            className={styles.lessonContinueBtn}
+            onClick={() => setEtape((p) => Math.min(total - 1, p + 1))}
+          >
+            {etape === total - 1 ? "Terminer la leçon" : "Continuer"}
+          </button>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -362,66 +362,11 @@ function ModuleContenu({ module, onQuizReussi }) {
             <Icon name="file" size={28} />
           </span>
           <h3>Contenu indisponible</h3>
-          <p>Ce module ne contient pas encore de lecon.</p>
+          <p>Ce module ne contient pas encore de leçon.</p>
         </div>
       );
     }
-    return (
-      <div>
-        <section className={styles.contentCard}>
-          <div className={styles.contentHeading}>
-            <span className={styles.contentIcon}>
-              <Icon name="book" />
-            </span>
-            <div>
-              <h2>Lecons du module</h2>
-              <p>Lis les lecons dans l&apos;ordre, comme sur SoloLearn.</p>
-            </div>
-          </div>
-          {blocs.map((b, i) => (
-            <article key={i} className={styles.leconCard}>
-              <span className={styles.leconBadge}>
-                {b.type === "code"
-                  ? "Code"
-                  : b.type === "exercice"
-                    ? "Exercice"
-                    : "Texte"}
-                {" - Lecon "}
-                {i + 1}
-              </span>
-              {b.titre ? <h3>{b.titre}</h3> : null}
-              {b.type === "texte" && b.texte ? (
-                <p className={styles.leconTexte}>{b.texte}</p>
-              ) : null}
-              {b.type === "code" ? (
-                <div>
-                  {b.texte ? (
-                    <p className={styles.leconTexte}>{b.texte}</p>
-                  ) : null}
-                  <div className={styles.leconCodeHead}>
-                    <span>{b.langage || "code"}</span>
-                  </div>
-                  <pre className={styles.leconCode}>{b.code}</pre>
-                </div>
-              ) : null}
-              {b.type === "exercice" ? (
-                <div>
-                  {b.consigne ? (
-                    <p className={styles.leconTexte}>
-                      <strong>Consigne :</strong> {b.consigne}
-                    </p>
-                  ) : null}
-                  {b.texte ? (
-                    <p className={styles.leconTexte}>{b.texte}</p>
-                  ) : null}
-                </div>
-              ) : null}
-            </article>
-          ))}
-        </section>
-        <QuizModule quiz={quizFin} onReussi={onQuizReussi} />
-      </div>
-    );
+    return <LecteurLecons blocs={blocs} quizFin={quizFin} onQuizReussi={onQuizReussi} />;
   }
 
   if (!url) {
@@ -431,9 +376,7 @@ function ModuleContenu({ module, onQuizReussi }) {
           <Icon name="file" size={28} />
         </span>
         <h3>Contenu indisponible</h3>
-        <p>
-          Ce module ne contient pas encore de document ou de ressource.
-        </p>
+        <p>Ce module ne contient pas encore de document ou de ressource.</p>
       </div>
     );
   }
@@ -481,12 +424,7 @@ function ModuleContenu({ module, onQuizReussi }) {
           <source src={url} />
           Votre navigateur ne prend pas en charge la lecture vidéo.
         </video>
-        <a
-          href={url}
-          target="_blank"
-          rel="noopener noreferrer"
-          className={styles.resourceLink}
-        >
+        <a href={url} target="_blank" rel="noopener noreferrer" className={styles.resourceLink}>
           Ouvrir la vidéo dans un nouvel onglet
           <Icon name="arrow" size={16} />
         </a>
@@ -509,12 +447,7 @@ function ModuleContenu({ module, onQuizReussi }) {
         <div className={styles.pdfContainer}>
           <iframe src={url} title={module.titreModule || "Document PDF"} />
         </div>
-        <a
-          href={url}
-          target="_blank"
-          rel="noopener noreferrer"
-          className={styles.resourceLink}
-        >
+        <a href={url} target="_blank" rel="noopener noreferrer" className={styles.resourceLink}>
           Ouvrir ou télécharger le PDF
           <Icon name="arrow" size={16} />
         </a>
@@ -533,12 +466,7 @@ function ModuleContenu({ module, onQuizReussi }) {
           <p>Consultez cette ressource pour apprendre le contenu du module.</p>
         </div>
       </div>
-      <a
-        href={url}
-        target="_blank"
-        rel="noopener noreferrer"
-        className={styles.resourceLink}
-      >
+      <a href={url} target="_blank" rel="noopener noreferrer" className={styles.resourceLink}>
         Consulter la ressource
         <Icon name="arrow" size={16} />
       </a>
@@ -561,44 +489,29 @@ function ModuleDetail({ moduleId }) {
     let annule = false;
     async function chargerModule() {
       try {
-        const [modulesData, formationsData] = await Promise.all([
-          requete("/modules"),
-          requete("/formations")
-        ]);
+        const [modulesData, formationsData] = await Promise.all([requete("/modules"), requete("/formations")]);
         if (annule) return;
         const modules = liste(modulesData, "modules");
         const formations = liste(formationsData, "formations");
         const resultat = modules.find(
-          (item) =>
-            String(item.codeModule ?? item.idModule ?? item.id) ===
-            String(moduleId)
+          (item) => String(item.codeModule ?? item.idModule ?? item.id) === String(moduleId)
         );
-        if (!resultat) {
-          throw new Error("Module introuvable ou non accessible.");
-        }
+        if (!resultat) throw new Error("Module introuvable ou non accessible.");
         const formationAssociee = formations.find(
-          (item) =>
-            String(item.numFormation) === String(resultat.numFormation)
+          (item) => String(item.numFormation) === String(resultat.numFormation)
         );
         const modulesDeLaFormation = modules
-          .filter(
-            (m) => String(m.numFormation) === String(resultat.numFormation)
-          )
-          .sort(
-            (a, b) => (Number(a.ordre) || 0) - (Number(b.ordre) || 0)
-          );
+          .filter((m) => String(m.numFormation) === String(resultat.numFormation))
+          .sort((a, b) => (Number(a.ordre) || 0) - (Number(b.ordre) || 0));
         let moduleCharge = resultat;
         if (estTermine(resultat)) setQuizReussi(true);
         if (!estTermine(resultat)) {
-          const debut = await requete(
-            `/modules/${encodeURIComponent(moduleId)}/commencer`,
-            { method: "POST" }
-          );
+          const debut = await requete(`/modules/${encodeURIComponent(moduleId)}/commencer`, { method: "POST" });
           moduleCharge = {
             ...resultat,
             ...(debut.module || {}),
             suiviModule: debut.suiviModule || resultat.suiviModule,
-            statut: debut.suiviModule?.statut || "en_cours"
+            statut: debut.suiviModule?.statut || "en_cours",
           };
         }
         if (annule) return;
@@ -620,36 +533,26 @@ function ModuleDetail({ moduleId }) {
   const terminerModule = async () => {
     if (!module || terminaison || estTermine(module)) return;
     if (obtenirQuizFin(module).length > 0 && !quizReussi) {
-      setErreur(
-        "Reussis d'abord le quiz de fin de module pour terminer ce module."
-      );
+      setErreur("Réussis d'abord le quiz de fin de module pour terminer ce module.");
       return;
     }
     setErreur("");
     setMessage("");
     setTerminaison(true);
     try {
-      const resultat = await requete(
-        `/modules/${encodeURIComponent(moduleId)}/terminer`,
-        { method: "PUT" }
-      );
+      const resultat = await requete(`/modules/${encodeURIComponent(moduleId)}/terminer`, { method: "PUT" });
       setModule((current) => ({
         ...current,
         statut: "terminee",
         termine: true,
         suiviModule: resultat.suiviModule || {
           ...(current.suiviModule || {}),
-          statut: "terminee"
-        }
+          statut: "terminee",
+        },
       }));
-      setMessage(
-        resultat.message ||
-          "Module terminé avec succès. Votre progression a été mise à jour."
-      );
+      setMessage(resultat.message || "Module terminé avec succès. Votre progression a été mise à jour.");
       if (resultat.tousModulesTermines) {
-        setMessage(
-          "Félicitations ! Tous les modules de cette formation sont terminés. Le quiz final est maintenant déverrouillé."
-        );
+        setMessage("Félicitations ! Tous les modules de cette formation sont terminés. Le quiz final est maintenant déverrouillé.");
       }
     } catch (error) {
       setErreur(error.message);
@@ -693,9 +596,7 @@ function ModuleDetail({ moduleId }) {
   const indexModule = modulesFormation.findIndex(
     (m) => String(m.codeModule ?? m.idModule ?? m.id) === String(moduleId)
   );
-  const verrouille =
-    indexModule > 0 && !estTermine(modulesFormation[indexModule - 1]);
-
+  const verrouille = indexModule > 0 && !estTermine(modulesFormation[indexModule - 1]);
   const url = obtenirContenu(module);
   const type = obtenirType(module, url);
   const termine = estTermine(module);
@@ -705,7 +606,7 @@ function ModuleDetail({ moduleId }) {
   let labelType = "Lien externe";
   if (type === "video") labelType = "Vidéo";
   if (type === "pdf") labelType = "Document PDF";
-  if (type === "texte") labelType = "Texte SoloLearn";
+  if (type === "texte") labelType = "Texte";
 
   let nomIconeType = "link";
   if (type === "video") nomIconeType = "video";
@@ -729,10 +630,7 @@ function ModuleDetail({ moduleId }) {
             <Icon name="lock" size={28} />
           </span>
           <h3>Module verrouillé</h3>
-          <p>
-            Termines d&apos;abord le module précédent pour débloquer
-            celui-ci.
-          </p>
+          <p>Termines d&apos;abord le module précédent pour débloquer celui-ci.</p>
           <button
             type="button"
             className={styles.primaryButton}
@@ -748,16 +646,10 @@ function ModuleDetail({ moduleId }) {
             <div className={styles.moduleTitleRow}>
               <div>
                 <h1>{module.titreModule || "Module sans titre"}</h1>
-                <p>
-                  {module.descriptionModule || "Aucune description disponible."}
-                </p>
+                <p>{module.descriptionModule || "Aucune description disponible."}</p>
               </div>
               <span
-                className={
-                  styles.statusBadge +
-                  " " +
-                  (termine ? styles.statusDone : styles.statusProgress)
-                }
+                className={styles.statusBadge + " " + (termine ? styles.statusDone : styles.statusProgress)}
               >
                 <Icon name={termine ? "checkCircle" : "clock"} size={15} />
                 {termine ? "Terminé" : "En cours"}
@@ -789,52 +681,39 @@ function ModuleDetail({ moduleId }) {
             </div>
           ) : null}
 
-          <ModuleContenu
-            module={module}
-            onQuizReussi={() => setQuizReussi(true)}
-          />
+          <ModuleContenu module={module} onQuizReussi={() => setQuizReussi(true)} />
 
           <section className={styles.completionPanel}>
             <div>
-              <h2>
-                {termine ? "Module validé" : "Vous avez terminé ce module ?"}
-              </h2>
+              <h2>{termine ? "Module validé" : "Vous avez terminé ce module ?"}</h2>
               <p>
                 {termine
                   ? "Votre progression a été enregistrée."
                   : doitFaireQuiz
-                    ? "Reussis d'abord le quiz de fin de module ci-dessus pour débloquer le bouton."
+                    ? "Réussis d'abord le quiz de fin de module ci-dessus pour débloquer le bouton."
                     : "Cliquez sur le bouton lorsque vous avez consulté le contenu pédagogique."}
               </p>
             </div>
             <button
               type="button"
-              className={
-                termine ? styles.completedButton : styles.primaryButton
-              }
+              className={termine ? styles.completedButton : styles.primaryButton}
               onClick={terminerModule}
               disabled={termine || terminaison || doitFaireQuiz}
             >
               {termine ? (
-                <span
-                  style={{ display: "inline-flex", alignItems: "center", gap: 8 }}
-                >
+                <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
                   <Icon name="checkCircle" />
                   Module terminé
                 </span>
               ) : terminaison ? (
                 "Enregistrement..."
               ) : doitFaireQuiz ? (
-                <span
-                  style={{ display: "inline-flex", alignItems: "center", gap: 8 }}
-                >
+                <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
                   <Icon name="lock" />
                   Quiz requis
                 </span>
               ) : (
-                <span
-                  style={{ display: "inline-flex", alignItems: "center", gap: 8 }}
-                >
+                <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
                   <Icon name="check" />
                   Terminer le module
                 </span>
@@ -850,18 +729,11 @@ function ModuleDetail({ moduleId }) {
 function fusionnerFormations(disponibles, inscrites) {
   const map = new Map();
   disponibles.forEach((formation) => {
-    map.set(String(formation.numFormation), {
-      ...formation,
-      inscrit: false
-    });
+    map.set(String(formation.numFormation), { ...formation, inscrit: false });
   });
   inscrites.forEach((formation) => {
     const id = String(formation.numFormation);
-    map.set(id, {
-      ...(map.get(id) || {}),
-      ...formation,
-      inscrit: true
-    });
+    map.set(id, { ...(map.get(id) || {}), ...formation, inscrit: true });
   });
   return Array.from(map.values());
 }
@@ -881,14 +753,9 @@ function CatalogueFormations() {
     const [disponibles, inscrites, modulesData] = await Promise.all([
       requete("/formations-disponibles"),
       requete("/formations"),
-      requete("/modules")
+      requete("/modules"),
     ]);
-    setFormations(
-      fusionnerFormations(
-        liste(disponibles, "formations"),
-        liste(inscrites, "formations")
-      )
-    );
+    setFormations(fusionnerFormations(liste(disponibles, "formations"), liste(inscrites, "formations")));
     setModules(liste(modulesData, "modules"));
   }, []);
 
@@ -899,15 +766,10 @@ function CatalogueFormations() {
         const [disponibles, inscrites, modulesData] = await Promise.all([
           requete("/formations-disponibles"),
           requete("/formations"),
-          requete("/modules")
+          requete("/modules"),
         ]);
         if (annule) return;
-        setFormations(
-          fusionnerFormations(
-            liste(disponibles, "formations"),
-            liste(inscrites, "formations")
-          )
-        );
+        setFormations(fusionnerFormations(liste(disponibles, "formations"), liste(inscrites, "formations")));
         setModules(liste(modulesData, "modules"));
       } catch (error) {
         if (!annule) setErreur(error.message);
@@ -930,10 +792,7 @@ function CatalogueFormations() {
     setErreur("");
     setActionEnCours(String(id));
     try {
-      await requete(
-        `/formations/${encodeURIComponent(id)}/inscription`,
-        { method: "POST" }
-      );
+      await requete(`/formations/${encodeURIComponent(id)}/inscription`, { method: "POST" });
       await chargerCatalogue();
     } catch (error) {
       setErreur(error.message);
@@ -948,20 +807,11 @@ function CatalogueFormations() {
       setErreur("Identifiant de formation introuvable.");
       return;
     }
-    if (
-      !window.confirm(
-        "Voulez-vous vraiment vous désinscrire de cette formation ?"
-      )
-    ) {
-      return;
-    }
+    if (!window.confirm("Voulez-vous vraiment vous désinscrire de cette formation ?")) return;
     setErreur("");
     setActionEnCours(String(id));
     try {
-      await requete(
-        `/formations/${encodeURIComponent(id)}/desinscription`,
-        { method: "DELETE" }
-      );
+      await requete(`/formations/${encodeURIComponent(id)}/desinscription`, { method: "DELETE" });
       await chargerCatalogue();
       setFormationActive(null);
     } catch (error) {
@@ -972,36 +822,23 @@ function CatalogueFormations() {
   };
 
   const modulesFormation = (formation) => {
-    const depuisFormation = Array.isArray(formation.modules)
-      ? formation.modules
-      : [];
-    const depuisApi = modules.filter(
-      (module) =>
-        String(module.numFormation) === String(formation.numFormation)
-    );
+    const depuisFormation = Array.isArray(formation.modules) ? formation.modules : [];
+    const depuisApi = modules.filter((module) => String(module.numFormation) === String(formation.numFormation));
     const map = new Map();
     [...depuisFormation, ...depuisApi].forEach((module) => {
       const id = module.codeModule ?? module.idModule ?? module.id;
       if (id !== undefined && id !== null) {
-        map.set(String(id), {
-          ...(map.get(String(id)) || {}),
-          ...module
-        });
+        map.set(String(id), { ...(map.get(String(id)) || {}), ...module });
       }
     });
-    return Array.from(map.values()).sort(
-      (a, b) => (Number(a.ordre) || 0) - (Number(b.ordre) || 0)
-    );
+    return Array.from(map.values()).sort((a, b) => (Number(a.ordre) || 0) - (Number(b.ordre) || 0));
   };
 
   const formationsFiltrees = formations.filter((formation) => {
-    const titre = String(
-      formation.titre ?? formation.nomFormation ?? ""
-    ).toLowerCase();
+    const titre = String(formation.titre ?? formation.nomFormation ?? "").toLowerCase();
     const description = String(formation.description ?? "").toLowerCase();
     const terme = recherche.toLowerCase();
-    const correspondRecherche =
-      titre.includes(terme) || description.includes(terme);
+    const correspondRecherche = titre.includes(terme) || description.includes(terme);
     const correspondFiltre =
       filtre === "toutes" ||
       (filtre === "inscrites" && formation.inscrit) ||
@@ -1025,11 +862,7 @@ function CatalogueFormations() {
   return (
     <main className={styles.container}>
       <div className={styles.topBar}>
-        <button
-          type="button"
-          className={styles.backButton}
-          onClick={() => router.push("/dashboard/apprenant")}
-        >
+        <button type="button" className={styles.backButton} onClick={() => router.push("/dashboard/apprenant")}>
           <Icon name="back" size={17} />
           Retour au tableau de bord
         </button>
@@ -1042,10 +875,7 @@ function CatalogueFormations() {
         <div>
           <span className={styles.eyebrow}>ESPACE APPRENANT</span>
           <h1>Mes formations</h1>
-          <p>
-            Découvrez les formations, suivez vos modules et mesurez votre
-            progression jusqu&apos;à la certification.
-          </p>
+          <p>Découvrez les formations, suivez vos modules et mesurez votre progression jusqu&apos;à la certification.</p>
         </div>
       </header>
 
@@ -1053,11 +883,7 @@ function CatalogueFormations() {
         <div className={styles.messageError} role="alert">
           <Icon name="alert" />
           <span>{erreur}</span>
-          <button
-            type="button"
-            onClick={() => setErreur("")}
-            aria-label="Fermer le message"
-          >
+          <button type="button" onClick={() => setErreur("")} aria-label="Fermer le message">
             <Icon name="close" size={17} />
           </button>
         </div>
@@ -1090,11 +916,7 @@ function CatalogueFormations() {
             <strong>
               {formations
                 .filter((item) => item.inscrit)
-                .reduce(
-                  (total, item) =>
-                    total + Number(item.modulesTermines || 0),
-                  0
-                )}
+                .reduce((total, item) => total + Number(item.modulesTermines || 0), 0)}
             </strong>
             <span>Modules terminés</span>
           </div>
@@ -1112,35 +934,19 @@ function CatalogueFormations() {
             aria-label="Rechercher une formation"
           />
           {recherche ? (
-            <button
-              type="button"
-              onClick={() => setRecherche("")}
-              aria-label="Effacer la recherche"
-            >
+            <button type="button" onClick={() => setRecherche("")} aria-label="Effacer la recherche">
               <Icon name="close" size={16} />
             </button>
           ) : null}
         </div>
         <div className={styles.filters}>
-          <button
-            type="button"
-            className={filtre === "toutes" ? styles.activeFilter : ""}
-            onClick={() => setFiltre("toutes")}
-          >
+          <button type="button" className={filtre === "toutes" ? styles.activeFilter : ""} onClick={() => setFiltre("toutes")}>
             Toutes
           </button>
-          <button
-            type="button"
-            className={filtre === "inscrites" ? styles.activeFilter : ""}
-            onClick={() => setFiltre("inscrites")}
-          >
+          <button type="button" className={filtre === "inscrites" ? styles.activeFilter : ""} onClick={() => setFiltre("inscrites")}>
             Mes formations
           </button>
-          <button
-            type="button"
-            className={filtre === "disponibles" ? styles.activeFilter : ""}
-            onClick={() => setFiltre("disponibles")}
-          >
+          <button type="button" className={filtre === "disponibles" ? styles.activeFilter : ""} onClick={() => setFiltre("disponibles")}>
             Disponibles
           </button>
         </div>
@@ -1160,31 +966,19 @@ function CatalogueFormations() {
             const id = formation.numFormation;
             const listeModules = modulesFormation(formation);
             const ouverte = String(formationActive) === String(id);
-            const modulesTermines = Number(
-              formation.modulesTermines ??
-                listeModules.filter(estTermine).length
-            );
-            const totalModules = Number(
-              formation.totalModules ?? listeModules.length
-            );
+            const modulesTermines = Number(formation.modulesTermines ?? listeModules.filter(estTermine).length);
+            const totalModules = Number(formation.totalModules ?? listeModules.length);
             const progression = Math.max(
               0,
               Math.min(
                 100,
-                Number(
-                  formation.progression ??
-                    (totalModules > 0
-                      ? (modulesTermines / totalModules) * 100
-                      : 0)
-                )
+                Number(formation.progression ?? (totalModules > 0 ? (modulesTermines / totalModules) * 100 : 0))
               )
             );
             const tousModulesTermines =
-              formation.tousModulesTermines === true ||
-              (totalModules > 0 && modulesTermines >= totalModules);
+              formation.tousModulesTermines === true || (totalModules > 0 && modulesTermines >= totalModules);
             const quizFinal = obtenirQuizFinal(formation);
-            const quizFinalAccessible =
-              formation.inscrit && tousModulesTermines && Boolean(quizFinal);
+            const quizFinalAccessible = formation.inscrit && tousModulesTermines && Boolean(quizFinal);
             return (
               <article className={styles.formationCard} key={id ?? index}>
                 <div className={styles.formationCardHeader}>
@@ -1192,21 +986,13 @@ function CatalogueFormations() {
                     <Icon name="book" size={23} />
                   </span>
                   <span
-                    className={
-                      styles.enrollmentBadge +
-                      " " +
-                      (formation.inscrit
-                        ? styles.enrolled
-                        : styles.available)
-                    }
+                    className={styles.enrollmentBadge + " " + (formation.inscrit ? styles.enrolled : styles.available)}
                   >
                     {formation.inscrit ? "Inscrit" : "Disponible"}
                   </span>
                 </div>
                 <h2>{obtenirNomFormation(formation)}</h2>
-                <p className={styles.formationDescription}>
-                  {formation.description || "Aucune description disponible."}
-                </p>
+                <p className={styles.formationDescription}>{formation.description || "Aucune description disponible."}</p>
                 <div className={styles.formationDates}>
                   {formation.dateDebut ? (
                     <span>
@@ -1239,10 +1025,7 @@ function CatalogueFormations() {
                       aria-valuemax={100}
                       aria-label="Progression de la formation"
                     >
-                      <div
-                        className={styles.progressFill}
-                        style={{ width: `${progression}%` }}
-                      />
+                      <div className={styles.progressFill} style={{ width: `${progression}%` }} />
                     </div>
                     <span className={styles.progressCaption}>
                       {modulesTermines} module(s) terminé(s) sur {totalModules}
@@ -1265,9 +1048,7 @@ function CatalogueFormations() {
                       disabled={actionEnCours === String(id)}
                       onClick={() => desinscription(formation)}
                     >
-                      {actionEnCours === String(id)
-                        ? "En cours..."
-                        : "Se désinscrire"}
+                      {actionEnCours === String(id) ? "En cours..." : "Se désinscrire"}
                     </button>
                   </div>
                 ) : (
@@ -1278,9 +1059,7 @@ function CatalogueFormations() {
                     onClick={() => inscription(formation)}
                   >
                     <Icon name="graduation" size={17} />
-                    {actionEnCours === String(id)
-                      ? "Inscription..."
-                      : "S'inscrire à la formation"}
+                    {actionEnCours === String(id) ? "Inscription..." : "S'inscrire à la formation"}
                   </button>
                 )}
                 {formation.inscrit && ouverte ? (
@@ -1290,34 +1069,21 @@ function CatalogueFormations() {
                         <span className={styles.eyebrow}>PROGRAMME</span>
                         <h3>Modules de la formation</h3>
                       </div>
-                      <span className={styles.moduleTotal}>
-                        {listeModules.length} module(s)
-                      </span>
+                      <span className={styles.moduleTotal}>{listeModules.length} module(s)</span>
                     </div>
                     {listeModules.length === 0 ? (
-                      <div className={styles.emptyModules}>
-                        Aucun module n&apos;a encore été ajouté à cette formation.
-                      </div>
+                      <div className={styles.emptyModules}>Aucun module n&apos;a encore été ajouté à cette formation.</div>
                     ) : (
                       <div className={styles.moduleList}>
                         {listeModules.map((module, moduleIndex) => {
-                          const moduleId =
-                            module.codeModule ??
-                            module.idModule ??
-                            module.id;
-                          const type = obtenirType(
-                            module,
-                            obtenirContenu(module)
-                          );
+                          const moduleId = module.codeModule ?? module.idModule ?? module.id;
+                          const type = obtenirType(module, obtenirContenu(module));
                           const statut = obtenirStatut(module);
-                          const verrouille = estVerrouille(
-                            listeModules,
-                            moduleIndex
-                          );
+                          const verrouille = estVerrouille(listeModules, moduleIndex);
                           let labelType = "Lien externe";
                           if (type === "video") labelType = "Vidéo";
                           if (type === "pdf") labelType = "PDF";
-                          if (type === "texte") labelType = "Texte SoloLearn";
+                          if (type === "texte") labelType = "Texte";
                           let nomIcone = "link";
                           if (type === "video") nomIcone = "video";
                           if (type === "pdf") nomIcone = "file";
@@ -1334,45 +1100,26 @@ function CatalogueFormations() {
                           return (
                             <article
                               key={moduleId ?? moduleIndex}
-                              className={
-                                styles.moduleItem +
-                                " " +
-                                (verrouille ? styles.moduleLocked : "")
-                              }
+                              className={styles.moduleItem + " " + (verrouille ? styles.moduleLocked : "")}
                             >
                               <div className={styles.moduleNumber}>
                                 {String(module.ordre || moduleIndex + 1).padStart(2, "0")}
                               </div>
                               <div className={styles.moduleInfo}>
-                                <h4>
-                                  {module.titreModule || "Module sans titre"}
-                                </h4>
-                                <p>
-                                  {module.descriptionModule ||
-                                    "Aucune description disponible."}
-                                </p>
+                                <h4>{module.titreModule || "Module sans titre"}</h4>
+                                <p>{module.descriptionModule || "Aucune description disponible."}</p>
                                 <div className={styles.moduleMeta}>
                                   <span>
                                     <Icon name={nomIcone} size={14} />
                                     {labelType}
                                   </span>
                                   {verrouille ? (
-                                    <span
-                                      className={
-                                        styles.statusBadge +
-                                        " " +
-                                        styles.statusPending
-                                      }
-                                    >
+                                    <span className={styles.statusBadge + " " + styles.statusPending}>
                                       <Icon name="lock" size={13} />
                                       Verrouillé
                                     </span>
                                   ) : (
-                                    <span
-                                      className={
-                                        styles.statusBadge + " " + classeStatut
-                                      }
-                                    >
+                                    <span className={styles.statusBadge + " " + classeStatut}>
                                       <Icon name={nomIconeStatut} size={13} />
                                       {labelStatut}
                                     </span>
@@ -1383,26 +1130,15 @@ function CatalogueFormations() {
                                 type="button"
                                 className={styles.moduleOpenButton}
                                 disabled={verrouille}
-                                title={
-                                  verrouille
-                                    ? "Termine le module précédent pour débloquer"
-                                    : "Ouvrir le module"
-                                }
+                                title={verrouille ? "Termine le module précédent pour débloquer" : "Ouvrir le module"}
                                 onClick={() => {
                                   if (!verrouille) {
-                                    router.push(
-                                      `/dashboard/apprenant/formations?id=${encodeURIComponent(
-                                        moduleId
-                                      )}`
-                                    );
+                                    router.push(`/dashboard/apprenant/formations?id=${encodeURIComponent(moduleId)}`);
                                   }
                                 }}
                                 aria-label={`Ouvrir le module ${module.titreModule || ""}`}
                               >
-                                <Icon
-                                  name={verrouille ? "lock" : "chevron"}
-                                  size={19}
-                                />
+                                <Icon name={verrouille ? "lock" : "chevron"} size={19} />
                               </button>
                             </article>
                           );
@@ -1417,20 +1153,11 @@ function CatalogueFormations() {
                         <span className={styles.eyebrow}>ÉVALUATION FINALE</span>
                         <h3>{quizFinal?.nomQuiz || "Quiz final de la formation"}</h3>
                         {quizFinalAccessible ? (
-                          <p>
-                            Tous les modules sont terminés. Vous pouvez maintenant
-                            passer le quiz final.
-                          </p>
+                          <p>Tous les modules sont terminés. Vous pouvez maintenant passer le quiz final.</p>
                         ) : !tousModulesTermines ? (
-                          <p>
-                            Terminez tous les modules pour déverrouiller cette
-                            évaluation.
-                          </p>
+                          <p>Terminez tous les modules pour déverrouiller cette évaluation.</p>
                         ) : (
-                          <p>
-                            Le quiz final n&apos;a pas encore été créé pour cette
-                            formation.
-                          </p>
+                          <p>Le quiz final n&apos;a pas encore été créé pour cette formation.</p>
                         )}
                       </div>
                       {quizFinalAccessible ? (
@@ -1438,11 +1165,7 @@ function CatalogueFormations() {
                           type="button"
                           className={styles.finalQuizButton}
                           onClick={() =>
-                            router.push(
-                              `/dashboard/apprenant/quiz?codeQuiz=${encodeURIComponent(
-                                quizFinal.codeQuiz
-                              )}`
-                            )
+                            router.push(`/dashboard/apprenant/quiz?codeQuiz=${encodeURIComponent(quizFinal.codeQuiz)}`)
                           }
                         >
                           Passer le quiz
@@ -1468,13 +1191,8 @@ function CatalogueFormations() {
 
 function PageFormations() {
   const searchParams = useSearchParams();
-  const moduleId =
-    searchParams.get("id") ||
-    searchParams.get("codeModule") ||
-    searchParams.get("module");
-  if (moduleId) {
-    return <ModuleDetail moduleId={moduleId} />;
-  }
+  const moduleId = searchParams.get("id") || searchParams.get("codeModule") || searchParams.get("module");
+  if (moduleId) return <ModuleDetail moduleId={moduleId} />;
   return <CatalogueFormations />;
 }
 
