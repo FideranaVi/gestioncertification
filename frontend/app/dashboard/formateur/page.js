@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState, useRef } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, usePathname } from "next/navigation";
 import {
   LayoutDashboard,
   BookOpen,
@@ -25,6 +25,11 @@ import {
   Bell,
   ShieldAlert,
   Users,
+  Bot,
+  Sparkles,
+  Send,
+  AlertTriangle,
+  MessageSquare,
 } from "lucide-react";
 import styles from "./formateur.module.css";
 
@@ -36,7 +41,6 @@ function obtenirBaseApi() {
 }
 const API = obtenirBaseApi();
 
-// ===== CHATBOT IA : base /api pour /api/ai/chat =====
 function obtenirBaseAi() {
   const base = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api";
   const nettoye = String(base).replace(/\/$/, "");
@@ -201,15 +205,10 @@ function lireNotificationsVues() {
   try { return JSON.parse(localStorage.getItem("notificationsVuesFormateur") || "[]"); } catch { return []; }
 }
 
-// ===== IA v6.4 : normalise les modules alignés sur le modèle Module BDD =====
-// Modèle BDD : titreModule / descriptionModule / ordre / numFormation / contenu (TEXT = JSON string des contenus)
-// L'IA renvoie aussi les alias titre / description pour compatibilité.
-// Ici on lit LES DEUX, et on garde les deux pour l'envoi.
 function normaliserModulesIA(formationIA) {
   const brut = formationIA?.modules || formationIA?.Modules || formationIA?.chapitres || formationIA?.lessons || [];
   if (!Array.isArray(brut)) return [];
   return brut.map((m, i) => {
-    // contenus : soit m.contenus (tableau), soit m.contenu (JSON string ou tableau)
     let contenusBruts = m.contenus || m.resources || m.ressources || m.liens || [];
     if (typeof m.contenu === "string" && m.contenu.trim().startsWith("[")) {
       try { contenusBruts = JSON.parse(m.contenu); } catch { contenusBruts = []; }
@@ -219,12 +218,10 @@ function normaliserModulesIA(formationIA) {
     const titreModule = String(m.titreModule || m.titre || m.nomModule || m.nom || `Module ${i + 1}`).slice(0, 150);
     const descriptionModule = String(m.descriptionModule || m.description || m.resume || "").slice(0, 250);
     return {
-      // Vrais noms BDD
       titreModule,
       descriptionModule,
       ordre: Number(m.ordre ?? m.ordreModule ?? i + 1) || i + 1,
       contenu: typeof m.contenu === "string" ? m.contenu : JSON.stringify(Array.isArray(contenusBruts) ? contenusBruts : []),
-      // Alias pour compatibilité affichage / ancien code
       titre: titreModule.slice(0, 100),
       description: descriptionModule,
       ordreModule: Number(m.ordre ?? m.ordreModule ?? i + 1) || i + 1,
@@ -240,6 +237,9 @@ function normaliserModulesIA(formationIA) {
 
 export default function FormateurDashboard() {
   const router = useRouter();
+  const pathname = usePathname();
+  // FIX NAV : le lien actif = la vraie URL, pas toujours "Tableau de bord"
+  const estActifLien = (href) => pathname === href ? styles.active : "";
   const [formations, setFormations] = useState([]);
   const [modules, setModules] = useState([]);
   const [utilisateur, setUtilisateur] = useState(null);
@@ -262,10 +262,10 @@ export default function FormateurDashboard() {
   const fileRef = useRef(null);
   const notifRef = useRef(null);
 
-  // ===== CHATBOT IA - AJOUT SEUL, RIEN D'AUTRE TOUCHÉ =====
+  // ===== CHATBOT IA =====
   const [chatOuvert, setChatOuvert] = useState(false);
   const [messages, setMessages] = useState([
-    { role: "ia", texte: "Bonjour 👋 Comment je peux t'aider ? Formation, module ou quiz ?" },
+    { role: "ia", texte: "Bonjour, comment je peux vous aider ? Formation, module ou quiz ?" },
   ]);
   const [message, setMessage] = useState("");
   const [chatLoading, setChatLoading] = useState(false);
@@ -301,15 +301,12 @@ export default function FormateurDashboard() {
       if (data.action === "creer_module" && data.module) setDernierModuleIA(data.module);
       if (data.action === "generer_quiz" && data.questions) setDernierQuizIA(data.questions);
     } catch (err) {
-      setMessages((p) => [...p, { role: "ia", texte: "❌ " + err.message }]);
+      setMessages((p) => [...p, { role: "ia", texte: "Erreur : " + err.message }]);
     } finally {
       setChatLoading(false);
     }
   }
 
-  // ===== FIX FINAL v6.4 : UTILISER CETTE FORMATION = FORMATION + MODULES BDD =====
-  // Payload EXACT du modèle Module : titreModule / descriptionModule / ordre / numFormation / contenu (TEXT)
-  // Un seul appel, pas de 4 essais qui cachent la vraie erreur.
   async function creerUnModuleIA(moduleIA, numFormation) {
     const titreModule = String(moduleIA.titreModule || moduleIA.titre || "").slice(0, 150);
     const descriptionModule = String(moduleIA.descriptionModule || moduleIA.description || "").slice(0, 250);
@@ -323,13 +320,11 @@ export default function FormateurDashboard() {
       ordre,
       numFormation,
       contenu,
-      // Alias au cas où ton controller lit encore les anciens noms
       titre: titreModule.slice(0, 100),
       description: descriptionModule,
       ordreModule: ordre,
       contenus: moduleIA.contenus || [],
     };
-    console.log("Envoi module BDD:", payload);
     return await apiRequest("/modules", { method: "POST", body: JSON.stringify(payload) });
   }
 
@@ -390,7 +385,6 @@ export default function FormateurDashboard() {
 
   function utiliserModuleIA() {
     if (!dernierModuleIA) return;
-    // On stocke le module normalisé BDD pour que la page creer le lise avec titreModule / descriptionModule / contenu
     const normalise = normaliserModulesIA({ modules: [dernierModuleIA] })[0] || dernierModuleIA;
     localStorage.setItem("moduleIA", JSON.stringify(normalise));
     router.push("/dashboard/formateur/modules/creer?ia=1");
@@ -401,7 +395,6 @@ export default function FormateurDashboard() {
     localStorage.setItem("quizIA", JSON.stringify(dernierQuizIA));
     router.push("/dashboard/formateur/quiz/creer?ia=1");
   }
-  // ===== FIN CHATBOT IA =====
 
   const changerPhoto = (e) => {
     const file = e.target.files?.[0];
@@ -585,7 +578,6 @@ export default function FormateurDashboard() {
 
   return (
     <div className={styles.dashboard}>
-      {/* CLOCHE - FIXE, TOUJOURS VISIBLE, PANNEAU JAMAIS COUPÉ */}
       <div ref={notifRef} style={{ position: "fixed", top: "12px", right: "12px", zIndex: 9999 }}>
         <button
           type="button"
@@ -686,13 +678,14 @@ export default function FormateurDashboard() {
         <Link href="/dashboard/formateur" className={styles.logo}><span className={styles.logoIcon}>L</span><span>LEARNING <strong>PRO</strong></span></Link>
         <div className={styles.sidebarLabel}>MENU PRINCIPAL</div>
         <nav className={styles.navigation}>
-          <Link href="/dashboard/formateur" className={`${styles.navLink} ${styles.active}`}><LayoutDashboard size={20} /> Tableau de bord</Link>
-          <Link href="/dashboard/formateur/formations" className={styles.navLink}><BookOpen size={20} /> Mes formations</Link>
-          <Link href="/dashboard/formateur/modules" className={styles.navLink}><Layers size={20} /> Mes modules</Link>
-          <Link href="/dashboard/formateur/quiz" className={styles.navLink}><FileText size={20} /> Quiz et évaluations</Link>
-          <Link href="/dashboard/formateur/tentatives" className={styles.navLink}><Clock size={20} /> Tentatives des apprenants</Link>
-          <Link href="/dashboard/formateur/certificats" className={styles.navLink}><Trophy size={20} /> Certifications</Link>
-          <Link href="/dashboard/formateur/profil" className={styles.navLink}><User size={20} /> Mon profil</Link>
+          <Link href="/dashboard/formateur" className={`${styles.navLink} ${estActifLien("/dashboard/formateur")}`}><LayoutDashboard size={20} /> Tableau de bord</Link>
+          <Link href="/dashboard/formateur/formations" className={`${styles.navLink} ${estActifLien("/dashboard/formateur/formations")}`}><BookOpen size={20} /> Mes formations</Link>
+          <Link href="/dashboard/formateur/modules" className={`${styles.navLink} ${estActifLien("/dashboard/formateur/modules")}`}><Layers size={20} /> Mes modules</Link>
+          <Link href="/dashboard/formateur/quiz" className={`${styles.navLink} ${estActifLien("/dashboard/formateur/quiz")}`}><FileText size={20} /> Quiz et évaluations</Link>
+          <Link href="/dashboard/formateur/tentatives" className={`${styles.navLink} ${estActifLien("/dashboard/formateur/tentatives")}`}><Clock size={20} /> Tentatives des apprenants</Link>
+          <Link href="/dashboard/formateur/certificats" className={`${styles.navLink} ${estActifLien("/dashboard/formateur/certificats")}`}><Trophy size={20} /> Certifications</Link>
+          <Link href="/dashboard/formateur/profil" className={`${styles.navLink} ${estActifLien("/dashboard/formateur/profil")}`}><User size={20} /> Mon profil</Link>
+          <button type="button" className={`${styles.navLink} ${styles.navAssistant}`} onClick={() => setChatOuvert(true)}><Bot size={20} /> Assistant IA<span className={styles.navAssistantDot} /></button>
         </nav>
         <div className={styles.sidebarBottom}>
           <button type="button" className={styles.profileMiniButton} onClick={() => setShowProfil(true)}>
@@ -709,6 +702,7 @@ export default function FormateurDashboard() {
         <header className={styles.topbar}>
           <div><span className={styles.topbarSubtitle}>VOTRE ESPACE DE TRAVAIL</span><h1>Tableau de bord</h1></div>
           <div style={{ display: "flex", gap: "10px", alignItems: "center" }}>
+            <button type="button" className={styles.topAssistantButton} onClick={() => setChatOuvert(true)}><Bot size={18} /> Assistant IA<span className={styles.assistantDot} /></button>
             <button type="button" className={styles.topProfileButton} onClick={() => setShowProfil(true)}>
               <div className={styles.topbarUser}>
                 {photoAffichee ? <img src={photoAffichee} alt="Profil" className={styles.avatarImg} /> : <div className={styles.avatarSmall}>{initiale}</div>}
@@ -722,9 +716,12 @@ export default function FormateurDashboard() {
           <section className={styles.welcome}>
             <div className={styles.welcomeText}>
               <span className={styles.welcomeTag}>ESPACE FORMATEUR</span>
-              <h2>Bonjour, {nomComplet} !</h2>
+              <h2>Créez vos formations.</h2>
               <p>Créez vos formations, organisez vos modules, suivez les évaluations et validez les certificats de vos apprenants.</p>
-              <button type="button" className={styles.welcomeButton} onClick={ouvrirFormulaireFormation}><Plus size={18} /> Créer une formation</button>
+              <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
+                <button type="button" className={styles.welcomeButton} onClick={ouvrirFormulaireFormation}><Plus size={18} /> Créer une formation</button>
+                <button type="button" className={styles.welcomeAssistantButton} onClick={() => setChatOuvert(true)}><Sparkles size={18} /> Demander à l&apos;assistant IA</button>
+              </div>
             </div>
             <div className={styles.welcomeDecoration}>
               <div className={styles.decorationCircle}><GraduationCap size={48} /></div>
@@ -732,8 +729,8 @@ export default function FormateurDashboard() {
             </div>
           </section>
 
-          {erreur && <div className={styles.errorMessage}><span>!</span>{erreur}<button type="button" onClick={() => setErreur("")}>×</button></div>}
-          {succes && <div className={styles.successMessage}><span>✓</span>{succes}<button type="button" onClick={() => setSucces("")}>×</button></div>}
+          {erreur && <div className={styles.errorMessage}><AlertTriangle size={18} />{erreur}<button type="button" onClick={() => setErreur("")}><X size={16} /></button></div>}
+          {succes && <div className={styles.successMessage}><CheckCircle2 size={18} />{succes}<button type="button" onClick={() => setSucces("")}><X size={16} /></button></div>}
 
           <section className={styles.statsGrid}>
             <article className={styles.statCard}><div className={`${styles.statIcon} ${styles.blueIcon}`}><BookOpen size={22} /></div><div><span>Mes formations</span><strong>{chargement ? "—" : formations.length}</strong><small>Formations créées</small></div></article>
@@ -751,7 +748,7 @@ export default function FormateurDashboard() {
 
           {afficherFormFormation && (
             <form className={styles.creationForm} onSubmit={creerFormation}>
-              <div className={styles.formHeading}><div><h3>Créer une formation</h3><p>Renseignez les informations de votre nouvelle formation.</p></div><button type="button" className={styles.closeButton} onClick={() => setAfficherFormFormation(false)}>×</button></div>
+              <div className={styles.formHeading}><div><h3>Créer une formation</h3><p>Renseignez les informations de votre nouvelle formation.</p></div><button type="button" className={styles.closeButton} onClick={() => setAfficherFormFormation(false)}><X size={18} /></button></div>
               <div className={styles.formGrid}>
                 <label className={styles.fullWidth}>Titre de la formation *<input type="text" value={formationEnCours.titre} onChange={(e) => setFormationEnCours((p) => ({ ...p, titre: e.target.value }))} placeholder="Ex : Développement web avec React" required /></label>
                 <label className={styles.fullWidth}>Description<textarea value={formationEnCours.description} onChange={(e) => setFormationEnCours((p) => ({ ...p, description: e.target.value }))} placeholder="Décrivez brièvement cette formation..." rows={3} /></label>
@@ -770,6 +767,7 @@ export default function FormateurDashboard() {
               <Link href="/dashboard/formateur/quiz" className={styles.quickCard}><div className={styles.quickIcon}><FileText size={22} /></div><div><strong>Créer un quiz</strong><span>Préparer des évaluations pour les apprenants</span></div><span className={styles.quickArrow}><ArrowRight size={18} /></span></Link>
               <Link href="/dashboard/formateur/tentatives" className={styles.quickCard}><div className={styles.quickIcon}><Clock size={22} /></div><div><strong>Suivre les tentatives</strong><span>Voir qui a passé les quiz et combien de fois — résultats inclus</span></div><span className={styles.quickArrow}><ArrowRight size={18} /></span></Link>
               <Link href="/dashboard/formateur/certificats" className={styles.quickCard}><div className={styles.quickIcon}><Trophy size={22} /></div><div><strong>Certifications</strong><span>{certificatsEnAttente.length} en attente · {certificatsValides.length} validé(s)</span></div><span className={styles.quickArrow}><ArrowRight size={18} /></span></Link>
+              <button type="button" className={styles.quickCard} onClick={() => setChatOuvert(true)}><div className={styles.quickIcon}><Bot size={22} /></div><div><strong>Assistant IA</strong><span>Générer une formation, un module ou un quiz</span></div><span className={styles.quickArrow}><ArrowRight size={18} /></span></button>
             </div>
           </section>
 
@@ -797,7 +795,7 @@ export default function FormateurDashboard() {
                         <div className={styles.formationTitleGroup}><div className={styles.formationIcon}><BookOpen size={20} /></div><div><h3>{formation.titre}</h3><span>Formation #{formation.numFormation}</span></div></div>
                         <span className={`${styles.statusBadge} ${!actif ? styles.statusPending : mods.length > 0 ? styles.statusReady : styles.statusPending}`}>{!actif ? "Désactivée par l'admin" : mods.length > 0 ? "Contenu disponible" : "À compléter"}</span>
                       </div>
-                      {!actif && <div className={styles.errorMessage}><span>!</span>Votre formation &quot;{formation.titre}&quot; a été désactivée par l&apos;administrateur.</div>}
+                      {!actif && <div className={styles.errorMessage}><AlertTriangle size={18} />Votre formation &quot;{formation.titre}&quot; a été désactivée par l&apos;administrateur.</div>}
                       <p className={styles.formationDescription}>{formation.description || "Aucune description renseignée."}</p>
                       <div className={styles.formationMeta}><span><strong>Début :</strong> {formaterDate(formation.dateDebut)}</span><span><strong>Fin :</strong> {formaterDate(formation.dateFin)}</span><span><strong>{mods.length}</strong> module(s)</span></div>
                       <div className={styles.formationFooter}>
@@ -831,11 +829,12 @@ export default function FormateurDashboard() {
       </main>
 
       <nav className={styles.bottomNav}>
-        <Link href="/dashboard/formateur" className={`${styles.bottomNavLink} ${styles.active}`}><LayoutDashboard size={20} /><span>Accueil</span></Link>
-        <Link href="/dashboard/formateur/formations" className={styles.bottomNavLink}><BookOpen size={20} /><span>Formations</span></Link>
-        <Link href="/dashboard/formateur/modules" className={styles.bottomNavLink}><Layers size={20} /><span>Modules</span></Link>
-        <Link href="/dashboard/formateur/quiz" className={styles.bottomNavLink}><FileText size={20} /><span>Quiz</span></Link>
-        <Link href="/dashboard/formateur/certificats" className={styles.bottomNavLink}><Trophy size={20} /><span>Certificats</span></Link>
+        <Link href="/dashboard/formateur" className={`${styles.bottomNavLink} ${estActifLien("/dashboard/formateur")}`}><LayoutDashboard size={20} /><span>Accueil</span></Link>
+        <Link href="/dashboard/formateur/formations" className={`${styles.bottomNavLink} ${estActifLien("/dashboard/formateur/formations")}`}><BookOpen size={20} /><span>Formations</span></Link>
+        <Link href="/dashboard/formateur/modules" className={`${styles.bottomNavLink} ${estActifLien("/dashboard/formateur/modules")}`}><Layers size={20} /><span>Modules</span></Link>
+        <Link href="/dashboard/formateur/quiz" className={`${styles.bottomNavLink} ${estActifLien("/dashboard/formateur/quiz")}`}><FileText size={20} /><span>Quiz</span></Link>
+        <Link href="/dashboard/formateur/certificats" className={`${styles.bottomNavLink} ${estActifLien("/dashboard/formateur/certificats")}`}><Trophy size={20} /><span>Certificats</span></Link>
+        <button type="button" className={`${styles.bottomNavLink} ${chatOuvert ? styles.active : ""}`} onClick={() => setChatOuvert(true)}><Bot size={20} /><span>Assistant</span></button>
       </nav>
 
       {showProfil && (
@@ -863,15 +862,17 @@ export default function FormateurDashboard() {
         </div>
       )}
 
-      {/* ===== CHATBOT IA : JUSTE BOUTON FLOTTANT, PAS DE SECTION ===== */}
+      {/* ===== ASSISTANT IA : BOUTON PILULE VISIBLE, PAS JUSTE UN EMOJI ===== */}
       {!chatOuvert && (
-        <button type="button" className={styles.chatFab} onClick={() => setChatOuvert(true)} title="Assistant IA">✨</button>
+        <button type="button" className={styles.chatFab} onClick={() => setChatOuvert(true)} title="Ouvrir l'assistant IA">
+          <Bot size={22} /><span>Assistant IA</span><span className={styles.chatFabDot} />
+        </button>
       )}
       {chatOuvert && (
         <div className={styles.chatBox}>
           <div className={styles.chatHeader}>
-            <div><strong>Assistant</strong><small>Formation • Module • Quiz</small></div>
-            <button type="button" onClick={() => setChatOuvert(false)} className={styles.chatClose}>✕</button>
+            <div className={styles.chatHeaderTitle}><span className={styles.chatHeaderIcon}><Bot size={20} /></span><div><strong>Assistant IA</strong><small>Formation • Module • Quiz</small></div></div>
+            <button type="button" onClick={() => setChatOuvert(false)} className={styles.chatClose}><X size={18} /></button>
           </div>
           <div className={styles.chatMessages}>
             {messages.map((m, i) => (
@@ -903,7 +904,7 @@ export default function FormateurDashboard() {
           )}
           <form onSubmit={envoyerMessageChat} className={styles.chatForm}>
             <input value={message} onChange={(e) => setMessage(e.target.value)} placeholder="Ex : Crée une formation sur Python..." />
-            <button type="submit" disabled={chatLoading}>➤</button>
+            <button type="submit" disabled={chatLoading} aria-label="Envoyer"><Send size={18} /></button>
           </form>
         </div>
       )}
