@@ -3,6 +3,21 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import {
+  ArrowLeft,
+  Plus,
+  Search,
+  BookOpen,
+  Clock,
+  Target,
+  Pencil,
+  Trash2,
+  RefreshCw,
+  ClipboardList,
+  AlertTriangle,
+  X,
+  FileText,
+} from "lucide-react";
 import styles from "./quiz.module.css";
 
 import { obtenirApiFormateur } from "@/lib/api";
@@ -96,106 +111,27 @@ function estQuiz(quiz) {
   );
 }
 
-function Icon({ name, size = 20 }) {
-  const icons = {
-    back: (
-      <g>
-        <path d="m15 18-6-6 6-6" />
-        <path d="M20 12H9" />
-      </g>
-    ),
-    plus: (
-      <g>
-        <path d="M12 5v14" />
-        <path d="M5 12h14" />
-      </g>
-    ),
-    search: (
-      <g>
-        <circle cx="11" cy="11" r="7" />
-        <path d="m20 20-4-4" />
-      </g>
-    ),
-    book: (
-      <g>
-        <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
-        <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z" />
-      </g>
-    ),
-    clock: (
-      <g>
-        <circle cx="12" cy="12" r="9" />
-        <path d="M12 7v5l3 2" />
-      </g>
-    ),
-    target: (
-      <g>
-        <circle cx="12" cy="12" r="9" />
-        <circle cx="12" cy="12" r="5" />
-        <circle cx="12" cy="12" r="1" />
-      </g>
-    ),
-    edit: (
-      <g>
-        <path d="M12 20h9" />
-        <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L8 18l-4 1 1-4Z" />
-      </g>
-    ),
-    trash: (
-      <g>
-        <path d="M3 6h18" />
-        <path d="M8 6V4h8v2" />
-        <path d="m19 6-1 14H6L5 6" />
-        <path d="M10 11v5M14 11v5" />
-      </g>
-    ),
-    refresh: (
-      <g>
-        <path d="M20 7v5h-5" />
-        <path d="M4 17v-5h5" />
-        <path d="M5.6 9a7 7 0 0 1 11.5-2L20 12M4 12l2.9 5a7 7 0 0 0 11.5-2" />
-      </g>
-    ),
-    empty: (
-      <g>
-        <rect x="3" y="4" width="18" height="16" rx="2" />
-        <path d="M8 9h8M8 13h5M8 17h3" />
-      </g>
-    ),
-    alert: (
-      <g>
-        <path d="m10.3 3.9-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.7-3.1l-8-14a2 2 0 0 0-3.4 0Z" />
-        <path d="M12 9v4M12 17h.01" />
-      </g>
-    ),
-    close: (
-      <g>
-        <path d="m18 6-12 12M6 6l12 12" />
-      </g>
-    ),
-    quiz: (
-      <g>
-        <path d="M8 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8l-5-5H8Z" />
-        <path d="M14 3v6h7M8 13h8M8 17h6" />
-      </g>
-    ),
-  };
+/* Icônes lucide-react (même style que le tableau de bord).
+   L'API reste identique : <Icon name="..." size={...} /> */
+const ICONES = {
+  back: ArrowLeft,
+  plus: Plus,
+  search: Search,
+  book: BookOpen,
+  clock: Clock,
+  target: Target,
+  edit: Pencil,
+  trash: Trash2,
+  refresh: RefreshCw,
+  empty: ClipboardList,
+  alert: AlertTriangle,
+  close: X,
+  quiz: FileText,
+};
 
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      {icons[name] || icons.quiz}
-    </svg>
-  );
+function Icon({ name, size = 20 }) {
+  const Composant = ICONES[name] || FileText;
+  return <Composant size={size} strokeWidth={2} aria-hidden="true" />;
 }
 
 export default function GestionQuizPage() {
@@ -334,7 +270,7 @@ export default function GestionQuizPage() {
           <div className={styles.headerContent}>
             <div className={styles.eyebrow}>
               <span className={styles.eyebrowDot} />
-              ESPACE FORMATEUR
+              Espace formateur
             </div>
             <h1 className={styles.title}>Gestion des quiz</h1>
             <p className={styles.subtitle}>Gérez un quiz pour chaque formation.</p>
@@ -465,11 +401,11 @@ export default function GestionQuizPage() {
           ) : (
             <div className={styles.quizGroups}>
               {formationsAvecQuiz.map((formation, groupIndex) => (
-                <section key={formation.key} className={styles.contentSection} style={{ marginBottom: "24px" }}>
+                <section key={formation.key} className={styles.contentSection}>
                   <div className={styles.sectionHeader}>
                     <div>
                       <div className={styles.moduleTag}>
-                        <Icon name="book" size={17} />
+                        <Icon name="book" size={15} />
                         <span>Formation {formation.numFormation ? `#${formation.numFormation}` : ""}</span>
                       </div>
                       <h2 className={styles.sectionTitle}>{formation.titre}</h2>
