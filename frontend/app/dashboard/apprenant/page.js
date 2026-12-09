@@ -28,6 +28,8 @@ import {
   TrendingUp,
   Sparkles,
   GraduationCap,
+  Menu,
+  PanelLeftClose,
 } from "lucide-react";
 import styles from "./apprenant.module.css";
 import { obtenirApiApprenant } from "@/lib/api";
@@ -55,7 +57,6 @@ function quizDeModule(m) {
 
 function lireNotifications() {
   if (typeof window === "undefined") return [];
-
   try {
     return JSON.parse(localStorage.getItem("apprenantNotificationsLues") || "[]");
   } catch {
@@ -74,6 +75,7 @@ export default function ApprenantDashboard() {
   const [showMenu, setShowMenu] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
   const [showProfil, setShowProfil] = useState(false);
+  const [sidebarOuverte, setSidebarOuverte] = useState(false);
   const [notificationsLues, setNotificationsLues] = useState(lireNotifications);
 
   const [photoProfil, setPhotoProfil] = useState(() => {
@@ -90,8 +92,7 @@ export default function ApprenantDashboard() {
 
     async function chargerDashboard() {
       try {
-        const token =
-          sessionStorage.getItem("token") || localStorage.getItem("token");
+        const token = sessionStorage.getItem("token") || localStorage.getItem("token");
 
         if (!token) {
           throw new Error("Veuillez vous connecter pour accéder au tableau de bord.");
@@ -112,17 +113,11 @@ export default function ApprenantDashboard() {
           throw new Error(data.message || "Impossible de charger le tableau de bord.");
         }
 
-        if (!annule) {
-          setDashboard(data);
-        }
+        if (!annule) setDashboard(data);
       } catch (error) {
-        if (!annule) {
-          setErreur(error.message || "Une erreur est survenue.");
-        }
+        if (!annule) setErreur(error.message || "Une erreur est survenue.");
       } finally {
-        if (!annule) {
-          setChargement(false);
-        }
+        if (!annule) setChargement(false);
       }
     }
 
@@ -138,25 +133,17 @@ export default function ApprenantDashboard() {
       if (menuRef.current && !menuRef.current.contains(e.target)) {
         setShowMenu(false);
       }
-
-      if (
-        notificationRef.current &&
-        !notificationRef.current.contains(e.target)
-      ) {
+      if (notificationRef.current && !notificationRef.current.contains(e.target)) {
         setShowNotifications(false);
       }
     }
 
     document.addEventListener("mousedown", fermerMenus);
-
-    return () => {
-      document.removeEventListener("mousedown", fermerMenus);
-    };
+    return () => document.removeEventListener("mousedown", fermerMenus);
   }, []);
 
   const changerPhoto = (e) => {
     const file = e.target.files?.[0];
-
     if (!file || !file.type.startsWith("image/")) return;
 
     if (file.size > 5 * 1024 * 1024) {
@@ -166,33 +153,21 @@ export default function ApprenantDashboard() {
     }
 
     const reader = new FileReader();
-
     reader.onload = () => {
-      const url = reader.result;
-
-      if (typeof url === "string") {
-        setPhotoProfil(url);
-        localStorage.setItem("photoProfil", url);
+      if (typeof reader.result === "string") {
+        setPhotoProfil(reader.result);
+        localStorage.setItem("photoProfil", reader.result);
       }
     };
-
     reader.readAsDataURL(file);
     e.target.value = "";
   };
 
   const deconnecter = () => {
-    [
-      "token",
-      "utilisateur",
-      "user",
-      "photoProfil",
-      "apprenantNotificationsLues",
-    ].forEach((key) => {
-      if (key === "photoProfil" || key === "apprenantNotificationsLues") return;
+    ["token", "utilisateur", "user"].forEach((key) => {
       localStorage.removeItem(key);
       sessionStorage.removeItem(key);
     });
-
     router.push("/connexion");
   };
 
@@ -200,16 +175,12 @@ export default function ApprenantDashboard() {
     const formations = dashboard?.formations || [];
     const tentatives = dashboard?.tentatives || [];
     const stats = dashboard?.statistiques || {};
-    const certificatsListe =
-      dashboard?.certificats || dashboard?.listeCertificats || [];
-
+    const certificatsListe = dashboard?.certificats || dashboard?.listeCertificats || [];
     const formationsInscrites = formations.filter(estInscrit);
-
     const baseFormations =
       formationsInscrites.length > 0 || formations.length === 0
         ? formationsInscrites
         : formations;
-
     const formationsDisponibles = formations.filter((f) => !estInscrit(f));
 
     let modulesTermines = 0;
@@ -235,9 +206,7 @@ export default function ApprenantDashboard() {
       formationsDisponibles,
       tentatives,
       stats,
-      certificatsListe: Array.isArray(certificatsListe)
-        ? certificatsListe
-        : [],
+      certificatsListe: Array.isArray(certificatsListe) ? certificatsListe : [],
       formationsInscrites:
         stats.nombreFormationsInscrites ??
         stats.nombreFormations ??
@@ -320,10 +289,7 @@ export default function ApprenantDashboard() {
   const marquerCommeLue = (id) => {
     setNotificationsLues((precedentes) => {
       const nouvelles = [...new Set([...precedentes, id])];
-      localStorage.setItem(
-        "apprenantNotificationsLues",
-        JSON.stringify(nouvelles)
-      );
+      localStorage.setItem("apprenantNotificationsLues", JSON.stringify(nouvelles));
       return nouvelles;
     });
   };
@@ -336,12 +302,10 @@ export default function ApprenantDashboard() {
 
   const iconeFormation = (titre) => {
     const t = String(titre || "").toLowerCase();
-
     if (t.includes("python")) return "🐍";
     if (t.includes("c++") || t.includes("c#") || t.includes("java")) return "💻";
     if (t.includes("ia") || t.includes("donnée") || t.includes("data")) return "📊";
     if (t.includes("html") || t.includes("web")) return "🌐";
-
     return "📚";
   };
 
@@ -353,11 +317,7 @@ export default function ApprenantDashboard() {
     "Certificat";
 
   const dateCertificat = (c) =>
-    c.dateObtention ||
-    c.dateValidation ||
-    c.dateCreation ||
-    c.createdAt ||
-    "";
+    c.dateObtention || c.dateValidation || c.dateCreation || c.createdAt || "";
 
   if (chargement) {
     return (
@@ -385,18 +345,14 @@ export default function ApprenantDashboard() {
   const utilisateur = dashboard?.utilisateur || {};
   const formations = calculs.formations;
   const nomComplet = `${utilisateur.nom || ""} ${utilisateur.prenom || ""}`.trim();
-
   const initiale =
     utilisateur.nom?.charAt(0)?.toUpperCase() ||
     utilisateur.prenom?.charAt(0)?.toUpperCase() ||
     "A";
-
-  const photoAffichee =
-    utilisateur.photo || utilisateur.picture || photoProfil;
+  const photoAffichee = utilisateur.photo || utilisateur.picture || photoProfil;
 
   const avecProgression = formations.map((f, index) => {
     const mods = modulesDe(f);
-
     const termines = mods.filter(
       (m) =>
         estTermine(m.statut) ||
@@ -404,18 +360,11 @@ export default function ApprenantDashboard() {
         m.termine === true ||
         m.progression === 100
     ).length;
-
-    const total =
-      mods.length ||
-      Number(f.nombreModules) ||
-      Number(f.totalModules) ||
-      0;
-
+    const total = mods.length || Number(f.nombreModules) || Number(f.totalModules) || 0;
     const pct =
       total > 0
         ? Math.round((termines / total) * 100)
         : Number(f.progression) || 0;
-
     const estTerminee = total > 0 ? termines >= total : pct >= 100;
 
     return {
@@ -440,24 +389,19 @@ export default function ApprenantDashboard() {
       .replace(/[\u0300-\u036f]/g, "");
 
   const termeRecherche = normaliser(recherche);
-
   const coursFiltres = listeAffichee.filter((f) =>
     normaliser(f.titre).includes(termeRecherche)
   );
-
   const coursRestantsFiltres = coursFiltres.filter(
     (f) => f._key !== aContinuer?._key
   );
-
   const afficherFormationPrincipale =
     aContinuer &&
     onglet === "encours" &&
     normaliser(aContinuer.titre).includes(termeRecherche);
-
-  const formationsDisponiblesFiltrees =
-    calculs.formationsDisponibles.filter((f) =>
-      normaliser(f.titre).includes(termeRecherche)
-    );
+  const formationsDisponiblesFiltrees = calculs.formationsDisponibles.filter((f) =>
+    normaliser(f.titre).includes(termeRecherche)
+  );
 
   const nomTypeNotification = (type) => {
     if (type === "formation") return <BookOpen size={19} />;
@@ -466,60 +410,154 @@ export default function ApprenantDashboard() {
     return <Award size={19} />;
   };
 
+  const fermerSidebar = () => setSidebarOuverte(false);
+
   return (
     <div className={styles.page}>
-      <header className={styles.topbar}>
-        <div className={styles.topbarInner}>
-          <Link href="/dashboard/apprenant" className={styles.logo}>
-            <span className={styles.logoIcon}>L</span>
-            <span>
-              LEARNING <strong>PRO</strong>
-            </span>
+      {sidebarOuverte && (
+        <button
+          type="button"
+          className={styles.sidebarBackdrop}
+          onClick={fermerSidebar}
+          aria-label="Fermer le menu"
+        />
+      )}
+
+      <aside className={`${styles.sidebar} ${sidebarOuverte ? styles.sidebarOpen : ""}`}>
+        <Link href="/dashboard/apprenant" className={styles.logo}>
+          <span className={styles.logoIcon}>L</span>
+          <span className={styles.logoText}>
+            LEARNING <strong>PRO</strong>
+          </span>
+        </Link>
+
+        <div className={styles.sidebarLabel}>ESPACE APPRENANT</div>
+
+        <nav className={styles.sideNav}>
+          <Link
+            href="/dashboard/apprenant"
+            className={`${styles.sideNavLink} ${styles.sideNavActive}`}
+            onClick={fermerSidebar}
+          >
+            <LayoutDashboard size={20} />
+            <span>Tableau de bord</span>
           </Link>
 
-          <nav className={styles.topNav}>
-            <Link
-              href="/dashboard/apprenant"
-              className={`${styles.topNavLink} ${styles.topNavActive}`}
-            >
-              <LayoutDashboard size={20} />
-              Tableau de bord
-            </Link>
+          <Link
+            href="/dashboard/apprenant/formations"
+            className={styles.sideNavLink}
+            onClick={fermerSidebar}
+          >
+            <BookOpen size={20} />
+            <span>Mes formations</span>
+          </Link>
 
-            <Link
-              href="/dashboard/apprenant/formations"
-              className={styles.topNavLink}
-            >
-              <BookOpen size={20} />
-              Mes formations
-            </Link>
+          <Link
+            href="/dashboard/apprenant/resultats"
+            className={styles.sideNavLink}
+            onClick={fermerSidebar}
+          >
+            <BarChart3 size={20} />
+            <span>Mes résultats</span>
+          </Link>
 
-            <Link
-              href="/dashboard/apprenant/resultats"
-              className={styles.topNavLink}
-            >
-              <BarChart3 size={20} />
-              Mes résultats
-            </Link>
+          <Link
+            href="/dashboard/apprenant/certificats"
+            className={styles.sideNavLink}
+            onClick={fermerSidebar}
+          >
+            <Award size={20} />
+            <span>Mes certificats</span>
+          </Link>
 
-            <Link
-              href="/dashboard/apprenant/certificats"
-              className={styles.topNavLink}
-            >
-              <Award size={20} />
-              Mes certificats
-            </Link>
+          <Link
+            href="/dashboard/apprenant/profil"
+            className={styles.sideNavLink}
+            onClick={fermerSidebar}
+          >
+            <User size={20} />
+            <span>Mon profil</span>
+          </Link>
+        </nav>
 
-            <Link
-              href="/dashboard/apprenant/profil"
-              className={styles.topNavLink}
-            >
-              <User size={20} />
-              Mon profil
+        <div className={styles.sidebarBottom}>
+          <div className={styles.sidebarHelp}>
+            <span className={styles.sidebarHelpIcon}>
+              <GraduationCap size={22} />
+            </span>
+            <strong>Continuez à apprendre</strong>
+            <p>Chaque module vous rapproche de votre objectif.</p>
+            <Link href="/dashboard/apprenant/formations" onClick={fermerSidebar}>
+              Explorer <ArrowRight size={14} />
             </Link>
-          </nav>
+          </div>
 
-          <div className={styles.topRight}>
+          <div className={styles.sidebarUser}>
+            {photoAffichee ? (
+              <Image
+                src={photoAffichee}
+                alt="Profil"
+                width={42}
+                height={42}
+                unoptimized
+                className={styles.sidebarAvatar}
+              />
+            ) : (
+              <span className={styles.sidebarAvatarInitial}>{initiale}</span>
+            )}
+
+            <div className={styles.sidebarUserInfo}>
+              <strong>{nomComplet || "Apprenant"}</strong>
+              <small>Apprenant</small>
+            </div>
+
+            <button
+              type="button"
+              className={styles.sidebarUserMenu}
+              onClick={() => setShowProfil(true)}
+              aria-label="Ouvrir le profil"
+            >
+              <ChevronDown size={17} />
+            </button>
+          </div>
+
+          <button type="button" className={styles.sidebarLogout} onClick={deconnecter}>
+            <LogOut size={18} />
+            Se déconnecter
+          </button>
+        </div>
+      </aside>
+
+      <main className={styles.main}>
+        <div className={styles.mobileTopbar}>
+          <button
+            type="button"
+            className={styles.mobileMenuButton}
+            onClick={() => setSidebarOuverte(true)}
+            aria-label="Ouvrir le menu"
+          >
+            <Menu size={22} />
+          </button>
+
+          <Link href="/dashboard/apprenant" className={styles.mobileLogo}>
+            <span className={styles.logoIcon}>L</span>
+            LEARNING <strong>PRO</strong>
+          </Link>
+
+          <span className={styles.mobileTopbarSpacer} />
+        </div>
+
+        <div className={styles.pageHeader}>
+          <div>
+            <span className={styles.pageEyebrow}>
+              <Sparkles size={15} />
+              VOTRE ESPACE D&apos;APPRENTISSAGE
+            </span>
+            <h1>Tableau de bord</h1>
+            <p>Retrouvez votre progression et poursuivez votre apprentissage.</p>
+          </div>
+
+          <div className={styles.headerActions}>
             <div className={styles.notificationWrap} ref={notificationRef}>
               <button
                 type="button"
@@ -548,7 +586,6 @@ export default function ApprenantDashboard() {
                       <strong>Notifications</strong>
                       <small>{notificationsNonLues.length} non lue(s)</small>
                     </div>
-
                     {notificationsNonLues.length > 0 && (
                       <button
                         type="button"
@@ -570,7 +607,6 @@ export default function ApprenantDashboard() {
                     ) : (
                       notifications.map((n) => {
                         const lue = notificationsLues.includes(n.id);
-
                         return (
                           <div
                             key={n.id}
@@ -581,12 +617,10 @@ export default function ApprenantDashboard() {
                             <span className={styles.notificationIcon}>
                               {nomTypeNotification(n.type)}
                             </span>
-
                             <div className={styles.notificationContent}>
                               <strong>{n.titre}</strong>
                               <p>{n.message}</p>
                               <small>{n.date}</small>
-
                               <div className={styles.notificationActions}>
                                 <Link
                                   href={n.lien}
@@ -597,7 +631,6 @@ export default function ApprenantDashboard() {
                                 >
                                   Consulter <ArrowRight size={13} />
                                 </Link>
-
                                 {!lue && (
                                   <button
                                     type="button"
@@ -609,10 +642,7 @@ export default function ApprenantDashboard() {
                                 )}
                               </div>
                             </div>
-
-                            {!lue && (
-                              <span className={styles.unreadDot}></span>
-                            )}
+                            {!lue && <span className={styles.unreadDot}></span>}
                           </div>
                         );
                       })
@@ -644,20 +674,18 @@ export default function ApprenantDashboard() {
                   <Image
                     src={photoAffichee}
                     alt="Profil"
-                    width={40}
-                    height={40}
+                    width={42}
+                    height={42}
                     unoptimized
                     className={styles.avatarImg}
                   />
                 ) : (
                   <span className={styles.avatar}>{initiale}</span>
                 )}
-
                 <span className={styles.profileText}>
                   <strong>{nomComplet || "Apprenant"}</strong>
                   <small>{utilisateur.email || "Apprenant"}</small>
                 </span>
-
                 <ChevronDown size={16} />
               </button>
 
@@ -666,7 +694,6 @@ export default function ApprenantDashboard() {
                   <div className={styles.dropdownName}>
                     {nomComplet || "Apprenant"}
                   </div>
-
                   <button
                     type="button"
                     className={styles.dropdownItem}
@@ -677,7 +704,6 @@ export default function ApprenantDashboard() {
                   >
                     Mon aperçu de profil
                   </button>
-
                   <Link
                     href="/dashboard/apprenant/profil"
                     className={styles.dropdownItem}
@@ -685,7 +711,6 @@ export default function ApprenantDashboard() {
                   >
                     Mon profil
                   </Link>
-
                   <Link
                     href="/dashboard/apprenant/formations"
                     className={styles.dropdownItem}
@@ -693,7 +718,6 @@ export default function ApprenantDashboard() {
                   >
                     Aide et formations
                   </Link>
-
                   <button
                     type="button"
                     className={`${styles.dropdownItem} ${styles.dropdownLogout}`}
@@ -706,38 +730,6 @@ export default function ApprenantDashboard() {
             </div>
           </div>
         </div>
-      </header>
-
-      <main className={styles.main}>
-        <section className={styles.welcomeSection}>
-          <div className={styles.welcomeContent}>
-            <span className={styles.welcomeTag}>
-              <Sparkles size={15} />
-              VOTRE ESPACE D&apos;APPRENTISSAGE
-            </span>
-
-            <h1>
-              Bonjour, {utilisateur.prenom || utilisateur.nom || "Apprenant"} !
-              <span className={styles.welcomeEmoji}> 👋</span>
-            </h1>
-
-            <p>
-              Prêt à continuer votre apprentissage ? Chaque module terminé vous
-              rapproche de votre objectif.
-            </p>
-
-            <Link
-              href="/dashboard/apprenant/formations"
-              className={styles.welcomeButton}
-            >
-              Explorer mes formations <ArrowRight size={17} />
-            </Link>
-          </div>
-
-          <div className={styles.welcomeDecoration}>
-            <GraduationCap size={105} strokeWidth={1.2} />
-          </div>
-        </section>
 
         <section className={styles.statsGrid}>
           <div className={styles.statCard}>
@@ -794,11 +786,7 @@ export default function ApprenantDashboard() {
             <h2>Mon apprentissage</h2>
             <p>Suivez votre progression et reprenez vos formations.</p>
           </div>
-
-          <Link
-            href="/dashboard/apprenant/formations"
-            className={styles.viewAllLink}
-          >
+          <Link href="/dashboard/apprenant/formations" className={styles.viewAllLink}>
             Toutes mes formations <ArrowRight size={16} />
           </Link>
         </div>
@@ -822,7 +810,6 @@ export default function ApprenantDashboard() {
               </button>
             )}
           </div>
-
           <div className={styles.searchHint}>
             <Clock3 size={15} />
             Continuez à apprendre à votre rythme.
@@ -837,14 +824,12 @@ export default function ApprenantDashboard() {
           >
             En cours <span className={styles.tabCount}>{enCours.length}</span>
           </button>
-
           <button
             type="button"
             className={onglet === "termine" ? styles.tabActive : styles.tab}
             onClick={() => setOnglet("termine")}
           >
-            Terminées{" "}
-            <span className={styles.tabCount}>{terminees.length}</span>
+            Terminées <span className={styles.tabCount}>{terminees.length}</span>
           </button>
         </div>
 
@@ -854,19 +839,14 @@ export default function ApprenantDashboard() {
               <BookOpen size={44} />
             </span>
             <strong>
-              {onglet === "encours"
-                ? "Aucun cours en cours"
-                : "Aucun cours terminé"}
+              {onglet === "encours" ? "Aucun cours en cours" : "Aucun cours terminé"}
             </strong>
             <p>
               {onglet === "encours"
                 ? "Inscris-toi à une formation pour commencer."
                 : "Termine un cours pour le voir ici."}
             </p>
-            <Link
-              href="/dashboard/apprenant/formations"
-              className={styles.primaryButton}
-            >
+            <Link href="/dashboard/apprenant/formations" className={styles.primaryButton}>
               Découvrir les formations
             </Link>
           </div>
@@ -892,7 +872,6 @@ export default function ApprenantDashboard() {
                     <span className={styles.featuredIcon}>
                       {iconeFormation(aContinuer.titre)}
                     </span>
-
                     <div>
                       <small className={styles.continuerLabel}>
                         CONTINUER VOTRE APPRENTISSAGE
@@ -902,7 +881,6 @@ export default function ApprenantDashboard() {
                       </strong>
                     </div>
                   </div>
-
                   <div className={styles.featuredActions}>
                     <Link
                       href={`/dashboard/apprenant/formations?formation=${aContinuer.numFormation ?? ""}`}
@@ -912,15 +890,12 @@ export default function ApprenantDashboard() {
                     </Link>
                   </div>
                 </div>
-
                 <div className={styles.featuredPct}>
                   <strong>{aContinuer._pct}%</strong>
                   <span>
-                    {aContinuer._termines} sur {aContinuer._total} modules
-                    terminés
+                    {aContinuer._termines} sur {aContinuer._total} modules terminés
                   </span>
                 </div>
-
                 <div className={styles.progressTrack}>
                   <div
                     className={styles.progressFill}
@@ -945,36 +920,23 @@ export default function ApprenantDashboard() {
             )}
 
             <div className={styles.courseList}>
-              {(onglet === "encours"
-                ? coursRestantsFiltres
-                : coursFiltres
-              ).map((f) => (
+              {(onglet === "encours" ? coursRestantsFiltres : coursFiltres).map((f) => (
                 <Link
                   key={f._key}
                   href={`/dashboard/apprenant/formations?formation=${f.numFormation ?? ""}`}
                   className={styles.courseCard}
                 >
-                  <span className={styles.courseIcon}>
-                    {iconeFormation(f.titre)}
-                  </span>
-
+                  <span className={styles.courseIcon}>{iconeFormation(f.titre)}</span>
                   <div className={styles.courseInfo}>
                     <strong>{f.titre}</strong>
-                    <small>
-                      {f._termines} sur {f._total} modules terminés
-                    </small>
+                    <small>{f._termines} sur {f._total} modules terminés</small>
                   </div>
-
                   <div className={styles.courseRight}>
                     <div className={styles.miniProgress}>
-                      <div
-                        className={styles.miniFill}
-                        style={{ width: `${f._pct}%` }}
-                      />
+                      <div className={styles.miniFill} style={{ width: `${f._pct}%` }} />
                     </div>
                     <span className={styles.miniPct}>{f._pct}%</span>
                   </div>
-
                   {f._estTerminee && (
                     <span className={styles.doneBadge}>
                       <CheckCircle2 size={16} />
@@ -994,7 +956,6 @@ export default function ApprenantDashboard() {
                 <h2>Formations disponibles</h2>
                 <p>Découvrez de nouveaux domaines de compétences.</p>
               </div>
-
               <Link href="/dashboard/apprenant/formations">
                 Voir tout <ArrowRight size={15} />
               </Link>
@@ -1009,10 +970,7 @@ export default function ApprenantDashboard() {
                 {formationsDisponiblesFiltrees.map((f, i) => {
                   const mods = modulesDe(f);
                   const total =
-                    mods.length ||
-                    Number(f.nombreModules) ||
-                    Number(f.totalModules) ||
-                    0;
+                    mods.length || Number(f.nombreModules) || Number(f.totalModules) || 0;
 
                   return (
                     <Link
@@ -1020,19 +978,13 @@ export default function ApprenantDashboard() {
                       href={`/dashboard/apprenant/formations?formation=${f.numFormation ?? ""}`}
                       className={styles.courseCard}
                     >
-                      <span className={styles.courseIcon}>
-                        {iconeFormation(f.titre)}
-                      </span>
-
+                      <span className={styles.courseIcon}>{iconeFormation(f.titre)}</span>
                       <div className={styles.courseInfo}>
                         <strong>{f.titre}</strong>
                         <small>
-                          {total > 0
-                            ? `${total} module(s)`
-                            : "Formation disponible"}
+                          {total > 0 ? `${total} module(s)` : "Formation disponible"}
                         </small>
                       </div>
-
                       <span className={styles.dispoBtn}>
                         Découvrir <ArrowRight size={15} />
                       </span>
@@ -1051,8 +1003,7 @@ export default function ApprenantDashboard() {
           <div>
             <strong>Continuez vos efforts !</strong>
             <p>
-              Chaque module terminé vous rapproche de vos objectifs et de vos
-              certificats.
+              Chaque module terminé vous rapproche de vos objectifs et de vos certificats.
             </p>
           </div>
           <Link href="/dashboard/apprenant/formations">
@@ -1066,14 +1017,8 @@ export default function ApprenantDashboard() {
       </main>
 
       {showProfil && (
-        <div
-          className={styles.profilOverlay}
-          onClick={() => setShowProfil(false)}
-        >
-          <div
-            className={styles.profilModal}
-            onClick={(e) => e.stopPropagation()}
-          >
+        <div className={styles.profilOverlay} onClick={() => setShowProfil(false)}>
+          <div className={styles.profilModal} onClick={(e) => e.stopPropagation()}>
             <button
               type="button"
               className={styles.profilClose}
@@ -1097,7 +1042,6 @@ export default function ApprenantDashboard() {
                 ) : (
                   <div className={styles.profilAvatar}>{initiale}</div>
                 )}
-
                 <button
                   type="button"
                   className={styles.profilCamera}
@@ -1106,7 +1050,6 @@ export default function ApprenantDashboard() {
                 >
                   <Camera size={16} />
                 </button>
-
                 <input
                   ref={fileRef}
                   type="file"
@@ -1118,9 +1061,7 @@ export default function ApprenantDashboard() {
 
               <h2>{nomComplet || "Apprenant"}</h2>
               <span className={styles.profilRole}>Apprenant</span>
-              <p className={styles.profilEmail}>
-                {utilisateur.email || "Non renseignée"}
-              </p>
+              <p className={styles.profilEmail}>{utilisateur.email || "Non renseignée"}</p>
 
               <div className={styles.profilChiffres}>
                 <span>
@@ -1153,24 +1094,19 @@ export default function ApprenantDashboard() {
                     <span className={styles.profilCourseIcon}>
                       {iconeFormation(f.titre)}
                     </span>
-
                     <div className={styles.profilCourseInfo}>
                       <strong>{f.titre}</strong>
                       <small>
-                        {f._estTerminee ? "Terminé" : "En cours"} •{" "}
-                        {f._termines} sur {f._total} modules • {f._pct}%
+                        {f._estTerminee ? "Terminé" : "En cours"} • {f._termines} sur{" "}
+                        {f._total} modules • {f._pct}%
                       </small>
                     </div>
-
                     <span className={styles.profilPlay}>▷</span>
                   </Link>
                 ))
               )}
 
-              <Link
-                href="/dashboard/apprenant/formations"
-                className={styles.profilOutlineBtn}
-              >
+              <Link href="/dashboard/apprenant/formations" className={styles.profilOutlineBtn}>
                 Parcourir les cours
               </Link>
             </div>
@@ -1206,7 +1142,6 @@ export default function ApprenantDashboard() {
                       ? `${calculs.certificats} certificat(s) validé(s).`
                       : "Aucun certificat pour le moment."}
                   </p>
-
                   <Link
                     href="/dashboard/apprenant/certificats"
                     className={styles.profilOutlineBtn}
@@ -1225,7 +1160,6 @@ export default function ApprenantDashboard() {
                   <strong>{nomComplet || "Non renseigné"}</strong>
                 </div>
               </div>
-
               <div className={styles.profilRow}>
                 <Mail size={18} />
                 <div>
@@ -1233,7 +1167,6 @@ export default function ApprenantDashboard() {
                   <strong>{utilisateur.email || "Non renseignée"}</strong>
                 </div>
               </div>
-
               <div className={styles.profilRow}>
                 <GraduationCap size={18} />
                 <div>
@@ -1243,18 +1176,10 @@ export default function ApprenantDashboard() {
               </div>
             </div>
 
-            <Link
-              href="/dashboard/apprenant/profil"
-              className={styles.profilFullButton}
-            >
+            <Link href="/dashboard/apprenant/profil" className={styles.profilFullButton}>
               Voir mon profil complet
             </Link>
-
-            <button
-              type="button"
-              className={styles.profilLogout}
-              onClick={deconnecter}
-            >
+            <button type="button" className={styles.profilLogout} onClick={deconnecter}>
               <LogOut size={18} />
               Se déconnecter
             </button>
