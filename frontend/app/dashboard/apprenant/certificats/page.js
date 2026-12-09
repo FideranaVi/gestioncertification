@@ -613,34 +613,33 @@ export default function CertificatsPage() {
             </button>
 
             <div className={styles.modalPreview}>
-              <span className={styles.modalPreviewEyebrow}>COURSE CERTIFICATE</span>
-              <p className={styles.modalPreviewSmall}>This is to certify that</p>
-              <h3 className={styles.modalPreviewName}>
-                {obtenirNomComplet(certificatOuvert.apprenant || certificatOuvert.Apprenant || certificatOuvert.utilisateur)}
-              </h3>
-              <p className={styles.modalPreviewSmall}>
-                has successfully completed the course by demonstrating<br />
-                theoretical and practical understanding of
-              </p>
-              <h4 className={styles.modalPreviewCourse}>{obtenirTitre(certificatOuvert)}</h4>
-              <div className={styles.modalPreviewBottom}>
-                <div className={styles.modalSeal}>
-                  <span>LEARNING</span>
-                  <span>PRO</span>
+                <span className={styles.modalPreviewEyebrow}>CERTIFICAT DE FORMATION</span>
+                <p className={styles.modalPreviewSmall}>Ceci certifie que</p>
+                <h3 className={styles.modalPreviewName}>
+                  {obtenirNomComplet(certificatOuvert.apprenant || certificatOuvert.Apprenant || certificatOuvert.utilisateur)}
+                </h3>
+                <p className={styles.modalPreviewSmall}>
+                  a suivi avec succès la formation en démontrant<br />
+                  une compréhension théorique et pratique de
+                </p>
+                <h4 className={styles.modalPreviewCourse}>{obtenirTitre(certificatOuvert)}</h4>
+                <div className={styles.modalPreviewBottom}>
+                  <div className={styles.modalSeal}>
+                    <span>LEARNING</span>
+                    <span>PRO</span>
+                  </div>
+                  <div className={styles.modalSign}>
+                    <span className={styles.modalSignature}>
+                      {obtenirNomComplet(certificatOuvert.formateur || certificatOuvert.Formateur)}
+                    </span>
+                    <span>Formateur</span>
+                    <span>{formaterDate(certificatOuvert.dateObtention)}</span>
+                  </div>
                 </div>
-                <div className={styles.modalSign}>
-                  <span className={styles.modalSignature}>
-                    {obtenirNomComplet(certificatOuvert.formateur || certificatOuvert.Formateur)}
-                  </span>
-                  <span>Formateur</span>
-                  <span>{formaterDate(certificatOuvert.dateObtention)}</span>
-                </div>
+                <p className={styles.modalPreviewRef}>
+                  Réf : {certificatOuvert.numeroCertificat || certificatOuvert.idCertificat || "—"}
+                </p>
               </div>
-              <p className={styles.modalPreviewRef}>
-                Réf : {certificatOuvert.numeroCertificat || certificatOuvert.idCertificat || "—"}
-              </p>
-            </div>
-
             {obtenirStatut(certificatOuvert) === "validee" ? (
               <div>
                 <div className={styles.modalLinkRow}>
