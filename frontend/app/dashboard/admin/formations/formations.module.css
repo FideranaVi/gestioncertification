@@ -1,6 +1,8 @@
 .dashboard{display:flex;min-height:100vh;background:#f0f2f5;color:#1c1e21;font-family:"Segoe UI",system-ui,-apple-system,sans-serif}
 .overlay{display:none}
-.sidebar{width:272px;flex-shrink:0;background:#fff;border-right:1px solid #e4e6eb;display:flex;flex-direction:column;position:sticky;top:0;height:100vh;z-index:20}
+
+/* ===== SIDEBAR (fixe : ne bouge pas au scroll) ===== */
+.sidebar{width:272px;flex-shrink:0;background:#fff;border-right:1px solid #e4e6eb;display:flex;flex-direction:column;position:fixed;top:0;left:0;height:100vh;height:100dvh;overflow-y:auto;z-index:20}
 .logo{display:flex;align-items:center;gap:12px;padding:20px 20px 16px;border-bottom:1px solid #e4e6eb}
 .logoIcon{width:42px;height:42px;border-radius:10px;background:#1877f2;color:#fff;display:flex;align-items:center;justify-content:center;flex-shrink:0}
 .logoText h2{margin:0;font-size:19px;font-weight:700}
@@ -27,7 +29,11 @@
 .adminInfo span{font-size:12px;color:#65676b}
 .logoutButton{width:100%;display:flex;align-items:center;justify-content:center;gap:9px;padding:10px;border:1px solid #e4e6eb;border-radius:8px;background:#fff;color:#1c1e21;font-size:14px;font-weight:600;cursor:pointer}
 .logoutButton:hover{background:#f0f2f5}
-.main{flex:1;min-width:0;display:flex;flex-direction:column}
+
+/* ===== MAIN (marge gauche = largeur de la sidebar fixe) ===== */
+.main{flex:1;min-width:0;display:flex;flex-direction:column;margin-left:272px}
+
+/* ===== HEADER ===== */
 .header{position:sticky;top:0;z-index:10;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 28px;background:#fff;border-bottom:1px solid #e4e6eb}
 .headerLeft{display:flex;align-items:center;gap:12px}
 .menuMobileButton{display:none;width:38px;height:38px;border:1px solid #e4e6eb;border-radius:8px;background:#fff;cursor:pointer;align-items:center;justify-content:center}
@@ -52,6 +58,8 @@
 .profileMenuHead span{display:flex;align-items:center;gap:5px;font-size:12px;color:#65676b;word-break:break-all}
 .profileMenuLink,.profileMenuLogout{display:flex;align-items:center;gap:10px;width:100%;padding:10px;border:none;border-radius:8px;background:none;text-decoration:none;color:#1c1e21;font-size:14px;cursor:pointer;text-align:left}
 .profileMenuLink:hover,.profileMenuLogout:hover{background:#f0f2f5}
+
+/* ===== CONTENU ===== */
 .content{padding:22px 28px 28px;display:flex;flex-direction:column;gap:18px;max-width:1200px;width:100%;margin:0 auto}
 .pageHead{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;background:#fff;border:1px solid #e4e6eb;border-radius:12px;padding:20px}
 .eyebrow{font-size:11px;font-weight:700;letter-spacing:.8px;text-transform:uppercase;color:#1877f2}
@@ -60,12 +68,16 @@
 .backButton{padding:9px 13px;border:1px solid #e4e6eb;border-radius:8px;background:#fff;color:#1c1e21;text-decoration:none;font-size:13px;font-weight:600;white-space:nowrap}
 .backButton:hover{background:#f0f2f5}
 .errorMessage{background:#fff;border:1px solid #e4e6eb;border-left:3px solid #1877f2;border-radius:8px;padding:12px 14px;font-size:13px}
+
+/* ===== STATS ===== */
 .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
 .statCard{display:flex;align-items:center;gap:13px;background:#fff;border:1px solid #e4e6eb;border-radius:10px;padding:16px}
 .statIcon{width:42px;height:42px;border-radius:9px;background:#f0f2f5;color:#1877f2;display:flex;align-items:center;justify-content:center;flex-shrink:0}
 .statCard>div:last-child{display:flex;flex-direction:column}
 .statCard span{font-size:12px;color:#65676b}
 .statCard strong{font-size:22px;font-weight:700;line-height:1.2}
+
+/* ===== LISTE ===== */
 .listBox{background:#fff;border:1px solid #e4e6eb;border-radius:12px;padding:18px}
 .listHead{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
 .listHead h3{margin:0;font-size:16px;font-weight:700}
@@ -101,6 +113,8 @@
 .voirToutBtn:hover{background:#f0f2f5}
 .voirToutInfo{font-size:12px;color:#65676b}
 .footer{display:flex;justify-content:space-between;padding:4px 4px 0;font-size:12px;color:#65676b}
+
+/* ===== MODAL ===== */
 .modalOverlay{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:16px}
 .modal{width:100%;max-width:560px;max-height:90vh;overflow-y:auto;background:#fff;border-radius:12px;box-shadow:0 12px 32px rgba(0,0,0,.15)}
 .modalHead{display:flex;align-items:center;gap:12px;padding:18px;border-bottom:1px solid #e4e6eb}
@@ -128,10 +142,13 @@
 .modalActions{display:flex;justify-content:flex-end;gap:10px;padding:14px 18px;border-top:1px solid #e4e6eb}
 .modalCancel{padding:9px 16px;border-radius:8px;border:1px solid #e4e6eb;background:#fff;font-size:13px;font-weight:600;cursor:pointer}
 .modalCancel:hover{background:#f0f2f5}
+
+/* ===== RESPONSIVE ===== */
 @media (max-width:1024px){.stats{grid-template-columns:repeat(2,1fr)}}
 @media (max-width:768px){
 .sidebar{position:fixed;left:0;top:0;transform:translateX(-100%);transition:transform .2s;box-shadow:0 0 24px rgba(0,0,0,.12)}
 .sidebarOpen{transform:translateX(0)}
+.main{margin-left:0}
 .overlay{display:block;position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:15}
 .closeSidebar{display:block}
 .menuMobileButton{display:flex}
