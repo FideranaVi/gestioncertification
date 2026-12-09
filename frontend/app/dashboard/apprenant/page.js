@@ -2,12 +2,12 @@
 "use client";
 
 import { useEffect, useMemo, useState, useRef } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   BookOpen,
   CheckCircle2,
-  GraduationCap,
   User,
   Mail,
   LogOut,
@@ -19,7 +19,6 @@ import {
   Award,
   Bell,
   Search,
-  Settings,
   Clock3,
   Target,
   BookCheck,
@@ -28,6 +27,7 @@ import {
   ArrowRight,
   TrendingUp,
   Sparkles,
+  GraduationCap,
 } from "lucide-react";
 import styles from "./apprenant.module.css";
 import { obtenirApiApprenant } from "@/lib/api";
@@ -36,7 +36,7 @@ const API = obtenirApiApprenant();
 
 function estTermine(statut) {
   const s = String(statut || "").toLowerCase();
-  return s === "termine" || s === "terminé" || s === "completed" || s === "fini" || s === "valide";
+  return ["termine", "terminé", "completed", "fini", "valide"].includes(s);
 }
 
 function estInscrit(f) {
@@ -55,6 +55,7 @@ function quizDeModule(m) {
 
 function lireNotifications() {
   if (typeof window === "undefined") return [];
+
   try {
     return JSON.parse(localStorage.getItem("apprenantNotificationsLues") || "[]");
   } catch {
@@ -87,12 +88,13 @@ export default function ApprenantDashboard() {
   useEffect(() => {
     let annule = false;
 
-    const chargerDashboard = async () => {
+    async function chargerDashboard() {
       try {
-        const token = sessionStorage.getItem("token") || localStorage.getItem("token");
+        const token =
+          sessionStorage.getItem("token") || localStorage.getItem("token");
 
         if (!token) {
-          throw new Error("Veuillez vous connecter pour accéder au dashboard.");
+          throw new Error("Veuillez vous connecter pour accéder au tableau de bord.");
         }
 
         const response = await fetch(`${API}/dashboard`, {
@@ -107,16 +109,22 @@ export default function ApprenantDashboard() {
         const data = await response.json();
 
         if (!response.ok) {
-          throw new Error(data.message || "Impossible de charger le dashboard.");
+          throw new Error(data.message || "Impossible de charger le tableau de bord.");
         }
 
-        if (!annule) setDashboard(data);
+        if (!annule) {
+          setDashboard(data);
+        }
       } catch (error) {
-        if (!annule) setErreur(error.message);
+        if (!annule) {
+          setErreur(error.message || "Une erreur est survenue.");
+        }
       } finally {
-        if (!annule) setChargement(false);
+        if (!annule) {
+          setChargement(false);
+        }
       }
-    };
+    }
 
     chargerDashboard();
 
@@ -126,33 +134,46 @@ export default function ApprenantDashboard() {
   }, []);
 
   useEffect(() => {
-    const fermerMenus = (e) => {
+    function fermerMenus(e) {
       if (menuRef.current && !menuRef.current.contains(e.target)) {
         setShowMenu(false);
       }
 
-      if (notificationRef.current && !notificationRef.current.contains(e.target)) {
+      if (
+        notificationRef.current &&
+        !notificationRef.current.contains(e.target)
+      ) {
         setShowNotifications(false);
       }
-    };
+    }
 
     document.addEventListener("mousedown", fermerMenus);
 
-    return () => document.removeEventListener("mousedown", fermerMenus);
+    return () => {
+      document.removeEventListener("mousedown", fermerMenus);
+    };
   }, []);
 
   const changerPhoto = (e) => {
     const file = e.target.files?.[0];
-    if (!file) return;
 
-    if (!file.type.startsWith("image/")) return;
+    if (!file || !file.type.startsWith("image/")) return;
+
+    if (file.size > 5 * 1024 * 1024) {
+      setErreur("La photo ne doit pas dépasser 5 Mo.");
+      e.target.value = "";
+      return;
+    }
 
     const reader = new FileReader();
 
     reader.onload = () => {
       const url = reader.result;
-      setPhotoProfil(url);
-      localStorage.setItem("photoProfil", url);
+
+      if (typeof url === "string") {
+        setPhotoProfil(url);
+        localStorage.setItem("photoProfil", url);
+      }
     };
 
     reader.readAsDataURL(file);
@@ -160,13 +181,17 @@ export default function ApprenantDashboard() {
   };
 
   const deconnecter = () => {
-    localStorage.removeItem("token");
-    localStorage.removeItem("utilisateur");
-    localStorage.removeItem("user");
-
-    sessionStorage.removeItem("token");
-    sessionStorage.removeItem("utilisateur");
-    sessionStorage.removeItem("user");
+    [
+      "token",
+      "utilisateur",
+      "user",
+      "photoProfil",
+      "apprenantNotificationsLues",
+    ].forEach((key) => {
+      if (key === "photoProfil" || key === "apprenantNotificationsLues") return;
+      localStorage.removeItem(key);
+      sessionStorage.removeItem(key);
+    });
 
     router.push("/connexion");
   };
@@ -175,7 +200,8 @@ export default function ApprenantDashboard() {
     const formations = dashboard?.formations || [];
     const tentatives = dashboard?.tentatives || [];
     const stats = dashboard?.statistiques || {};
-    const certificatsListe = dashboard?.certificats || dashboard?.listeCertificats || [];
+    const certificatsListe =
+      dashboard?.certificats || dashboard?.listeCertificats || [];
 
     const formationsInscrites = formations.filter(estInscrit);
 
@@ -209,7 +235,9 @@ export default function ApprenantDashboard() {
       formationsDisponibles,
       tentatives,
       stats,
-      certificatsListe: Array.isArray(certificatsListe) ? certificatsListe : [],
+      certificatsListe: Array.isArray(certificatsListe)
+        ? certificatsListe
+        : [],
       formationsInscrites:
         stats.nombreFormationsInscrites ??
         stats.nombreFormations ??
@@ -292,7 +320,10 @@ export default function ApprenantDashboard() {
   const marquerCommeLue = (id) => {
     setNotificationsLues((precedentes) => {
       const nouvelles = [...new Set([...precedentes, id])];
-      localStorage.setItem("apprenantNotificationsLues", JSON.stringify(nouvelles));
+      localStorage.setItem(
+        "apprenantNotificationsLues",
+        JSON.stringify(nouvelles)
+      );
       return nouvelles;
     });
   };
@@ -353,7 +384,6 @@ export default function ApprenantDashboard() {
 
   const utilisateur = dashboard?.utilisateur || {};
   const formations = calculs.formations;
-
   const nomComplet = `${utilisateur.nom || ""} ${utilisateur.prenom || ""}`.trim();
 
   const initiale =
@@ -400,13 +430,14 @@ export default function ApprenantDashboard() {
 
   const enCours = avecProgression.filter((f) => !f._estTerminee);
   const terminees = avecProgression.filter((f) => f._estTerminee);
-
   const listeAffichee = onglet === "encours" ? enCours : terminees;
-
   const aContinuer = enCours[0] || terminees[0] || null;
 
   const normaliser = (valeur) =>
-    String(valeur || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    String(valeur || "")
+      .toLowerCase()
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "");
 
   const termeRecherche = normaliser(recherche);
 
@@ -451,42 +482,40 @@ export default function ApprenantDashboard() {
               href="/dashboard/apprenant"
               className={`${styles.topNavLink} ${styles.topNavActive}`}
             >
-              <LayoutDashboard size={20} /> Tableau de bord
+              <LayoutDashboard size={20} />
+              Tableau de bord
             </Link>
 
             <Link
               href="/dashboard/apprenant/formations"
               className={styles.topNavLink}
             >
-              <BookOpen size={20} /> Mes formations
+              <BookOpen size={20} />
+              Mes formations
             </Link>
 
             <Link
               href="/dashboard/apprenant/resultats"
               className={styles.topNavLink}
             >
-              <BarChart3 size={20} /> Mes résultats
+              <BarChart3 size={20} />
+              Mes résultats
             </Link>
 
             <Link
               href="/dashboard/apprenant/certificats"
               className={styles.topNavLink}
             >
-              <Award size={20} /> Mes certificats
+              <Award size={20} />
+              Mes certificats
             </Link>
 
             <Link
               href="/dashboard/apprenant/profil"
               className={styles.topNavLink}
             >
-              <User size={20} /> Mon profil
-            </Link>
-
-            <Link
-              href="/dashboard/apprenant/profil"
-              className={styles.topNavLink}
-            >
-              <Settings size={20} /> Paramètres
+              <User size={20} />
+              Mon profil
             </Link>
           </nav>
 
@@ -517,9 +546,7 @@ export default function ApprenantDashboard() {
                   <div className={styles.notificationHeader}>
                     <div>
                       <strong>Notifications</strong>
-                      <small>
-                        {notificationsNonLues.length} non lue(s)
-                      </small>
+                      <small>{notificationsNonLues.length} non lue(s)</small>
                     </div>
 
                     {notificationsNonLues.length > 0 && (
@@ -576,7 +603,8 @@ export default function ApprenantDashboard() {
                                     type="button"
                                     onClick={() => marquerCommeLue(n.id)}
                                   >
-                                    <Check size={13} /> Marquer comme lu
+                                    <Check size={13} />
+                                    Marquer comme lu
                                   </button>
                                 )}
                               </div>
@@ -610,11 +638,15 @@ export default function ApprenantDashboard() {
                   setShowMenu((v) => !v);
                   setShowNotifications(false);
                 }}
+                aria-expanded={showMenu}
               >
                 {photoAffichee ? (
-                  <img
+                  <Image
                     src={photoAffichee}
                     alt="Profil"
+                    width={40}
+                    height={40}
+                    unoptimized
                     className={styles.avatarImg}
                   />
                 ) : (
@@ -651,7 +683,7 @@ export default function ApprenantDashboard() {
                     className={styles.dropdownItem}
                     onClick={() => setShowMenu(false)}
                   >
-                    Paramètres
+                    Mon profil
                   </Link>
 
                   <Link
@@ -659,7 +691,7 @@ export default function ApprenantDashboard() {
                     className={styles.dropdownItem}
                     onClick={() => setShowMenu(false)}
                   >
-                    Aide
+                    Aide et formations
                   </Link>
 
                   <button
@@ -680,7 +712,8 @@ export default function ApprenantDashboard() {
         <section className={styles.welcomeSection}>
           <div className={styles.welcomeContent}>
             <span className={styles.welcomeTag}>
-              <Sparkles size={15} /> VOTRE ESPACE D&apos;APPRENTISSAGE
+              <Sparkles size={15} />
+              VOTRE ESPACE D&apos;APPRENTISSAGE
             </span>
 
             <h1>
@@ -944,7 +977,8 @@ export default function ApprenantDashboard() {
 
                   {f._estTerminee && (
                     <span className={styles.doneBadge}>
-                      <CheckCircle2 size={16} /> Terminé
+                      <CheckCircle2 size={16} />
+                      Terminé
                     </span>
                   )}
                 </Link>
@@ -974,7 +1008,6 @@ export default function ApprenantDashboard() {
               <div className={styles.courseList}>
                 {formationsDisponiblesFiltrees.map((f, i) => {
                   const mods = modulesDe(f);
-
                   const total =
                     mods.length ||
                     Number(f.nombreModules) ||
@@ -1045,6 +1078,7 @@ export default function ApprenantDashboard() {
               type="button"
               className={styles.profilClose}
               onClick={() => setShowProfil(false)}
+              aria-label="Fermer"
             >
               <X size={20} />
             </button>
@@ -1052,9 +1086,12 @@ export default function ApprenantDashboard() {
             <div className={styles.profilHeader}>
               <div className={styles.profilPhotoWrap}>
                 {photoAffichee ? (
-                  <img
+                  <Image
                     src={photoAffichee}
                     alt="Profil"
+                    width={92}
+                    height={92}
+                    unoptimized
                     className={styles.profilPhoto}
                   />
                 ) : (
@@ -1065,6 +1102,7 @@ export default function ApprenantDashboard() {
                   type="button"
                   className={styles.profilCamera}
                   onClick={() => fileRef.current?.click()}
+                  aria-label="Changer la photo"
                 >
                   <Camera size={16} />
                 </button>
@@ -1104,9 +1142,7 @@ export default function ApprenantDashboard() {
               </div>
 
               {avecProgression.length === 0 ? (
-                <p className={styles.profilVide}>
-                  Aucune formation suivie.
-                </p>
+                <p className={styles.profilVide}>Aucune formation suivie.</p>
               ) : (
                 avecProgression.slice(0, 3).map((f) => (
                   <Link
@@ -1219,7 +1255,8 @@ export default function ApprenantDashboard() {
               className={styles.profilLogout}
               onClick={deconnecter}
             >
-              <LogOut size={18} /> Se déconnecter
+              <LogOut size={18} />
+              Se déconnecter
             </button>
           </div>
         </div>
