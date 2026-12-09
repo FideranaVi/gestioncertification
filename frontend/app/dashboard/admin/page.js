@@ -440,6 +440,168 @@ export default function AdminDashboard() {
 
   return (
     <div className={styles.dashboard}>
+      <div ref={notifRef} style={{ position: "fixed", top: "12px", right: "12px", zIndex: 9999 }}>
+        <button
+          type="button"
+          onClick={basculerNotifications}
+          aria-label="Notifications"
+          title="Notifications"
+          style={{
+            position: "relative",
+            width: "44px",
+            height: "44px",
+            borderRadius: "50%",
+            border: "2px solid #fff",
+            cursor: "pointer",
+            background: showNotifications ? "#1877f2" : "#e4e6eb",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            boxShadow: "0 2px 10px rgba(0,0,0,0.25)",
+          }}
+        >
+          <Bell size={22} color={showNotifications ? "#fff" : "#111"} strokeWidth={2.2} />
+          {badgeNotifications && (
+            <span
+              style={{
+                position: "absolute",
+                top: "-6px",
+                right: "-6px",
+                background: "#e11d48",
+                color: "#fff",
+                borderRadius: "999px",
+                minWidth: "22px",
+                height: "22px",
+                padding: "0 5px",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                fontSize: "12px",
+                fontWeight: "800",
+                border: "2px solid #fff",
+              }}
+            >
+              {badgeNotifications}
+            </span>
+          )}
+        </button>
+        {showNotifications && (
+          <div
+            style={{
+              position: "fixed",
+              top: "64px",
+              right: "12px",
+              width: "380px",
+              maxWidth: "calc(100vw - 24px)",
+              maxHeight: "520px",
+              overflowY: "auto",
+              background: "#fff",
+              borderRadius: "12px",
+              boxShadow: "0 8px 30px rgba(0,0,0,0.25)",
+              zIndex: 9999,
+              padding: "12px",
+            }}
+          >
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "8px" }}>
+              <strong style={{ fontSize: "18px", color: "#111" }}>Notifications</strong>
+              <div style={{ display: "flex", gap: "6px", alignItems: "center" }}>
+                {notifications.length > 0 && (
+                  <button type="button" onClick={effacerHistorique} title="Effacer l'historique" style={{ border: "none", background: "transparent", cursor: "pointer", display: "flex", alignItems: "center" }}>
+                    <Trash2 size={16} color="#65676b" />
+                  </button>
+                )}
+                <button type="button" onClick={() => setShowNotifications(false)} style={{ border: "none", background: "transparent", cursor: "pointer" }}>
+                  <X size={18} color="#111" />
+                </button>
+              </div>
+            </div>
+
+            {/* ONGLETS HISTORIQUE - comme Facebook */}
+            <div style={{ display: "flex", gap: "6px", marginBottom: "10px" }}>
+              <button
+                type="button"
+                onClick={() => setFiltreNotif("toutes")}
+                style={{
+                  border: "none", cursor: "pointer", borderRadius: "999px", padding: "6px 12px", fontSize: "13px", fontWeight: "600",
+                  background: filtreNotif === "toutes" ? "#e7f3ff" : "#f0f2f5", color: filtreNotif === "toutes" ? "#1877f2" : "#111",
+                }}
+              >
+                Toutes ({notifications.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setFiltreNotif("nonLues")}
+                style={{
+                  border: "none", cursor: "pointer", borderRadius: "999px", padding: "6px 12px", fontSize: "13px", fontWeight: "600",
+                  background: filtreNotif === "nonLues" ? "#e7f3ff" : "#f0f2f5", color: filtreNotif === "nonLues" ? "#1877f2" : "#111",
+                }}
+              >
+                Non lues ({notificationsNonVues.length})
+              </button>
+            </div>
+
+            {notificationsAffichees.length === 0 ? (
+              <p style={{ color: "#65676b", fontSize: "14px" }}>
+                {filtreNotif === "nonLues" ? "Aucune notification non lue. Tout est lu." : "Aucune notification pour le moment. L'historique s'affichera ici."}
+              </p>
+            ) : (
+              notificationsAffichees.map((n) => (
+                <Link
+                  key={n.id}
+                  href={n.lien}
+                  onClick={() => setShowNotifications(false)}
+                  style={{
+                    display: "flex",
+                    gap: "10px",
+                    textDecoration: "none",
+                    color: "#111",
+                    padding: "10px 8px",
+                    borderRadius: "8px",
+                    background: notificationsVues.includes(n.id) ? "#fff" : "#f0f2f5",
+                  }}
+                >
+                  <span
+                    style={{
+                      width: "36px",
+                      height: "36px",
+                      minWidth: "36px",
+                      borderRadius: "50%",
+                      background: n.type === "formation" ? "#dbeafe" : n.type === "formateur" ? "#fef3c7" : "#dcfce7",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                    }}
+                  >
+                    {n.type === "formation" ? (
+                      <BookOpen size={18} color="#1877f2" />
+                    ) : n.type === "formateur" ? (
+                      <GraduationCap size={18} color="#d97706" />
+                    ) : n.type === "apprenant" ? (
+                      <UserCheck size={18} color="#16a34a" />
+                    ) : (
+                      <Sparkles size={18} color="#16a34a" />
+                    )}
+                  </span>
+                  <span style={{ flex: 1, minWidth: 0 }}>
+                    <span style={{ display: "block", fontWeight: "600", fontSize: "14px" }}>{n.titre}</span>
+                    <span style={{ display: "block", fontSize: "13px", color: "#65676b" }}>{n.texte}</span>
+                    {n.date && (
+                      <span style={{ display: "flex", alignItems: "center", gap: "4px", fontSize: "12px", color: "#8a8d91", marginTop: "4px" }}>
+                        <Clock size={12} /> {formatDateHeure(n.date)}
+                      </span>
+                    )}
+                    <span style={{ display: "block", fontSize: "13px", color: "#1877f2", marginTop: "4px" }}>{n.lienTexte}</span>
+                  </span>
+                  {!notificationsVues.includes(n.id) && (
+                    <span style={{ width: "8px", height: "8px", minWidth: "8px", borderRadius: "50%", background: "#1877f2", marginTop: "6px" }} />
+                  )}
+                </Link>
+              ))
+            )}
+          </div>
+        )}
+      </div>
+
       {menuMobile && <div className={styles.overlay} onClick={() => setMenuMobile(false)} />}
       <aside className={`${styles.sidebar} ${menuMobile ? styles.sidebarOpen : ""}`}>
         <div className={styles.logo}>
@@ -470,7 +632,7 @@ export default function AdminDashboard() {
           </div>
           <ChevronRight size={16} className={styles.profilSidebarFleche} />
         </Link>
-        <div className={styles.menuLabel}>Menu principal</div>
+        <div className={styles.menuLabel}>MENU PRINCIPAL</div>
         <nav className={styles.navigation}>
           <Link href="/dashboard/admin" className={`${styles.navLink} ${styles.active}`}>
             <LayoutDashboard size={20} />
@@ -525,89 +687,6 @@ export default function AdminDashboard() {
             <button className={styles.refreshButton} title="Actualiser" onClick={charger} disabled={chargement}>
               <RefreshCw size={18} />
             </button>
-
-            {/* Notifications */}
-            <div ref={notifRef} className={styles.notifWrap}>
-              <button
-                type="button"
-                onClick={basculerNotifications}
-                aria-label="Notifications"
-                title="Notifications"
-                className={`${styles.notifButton} ${showNotifications ? styles.notifButtonOpen : ""}`}
-              >
-                <Bell size={20} strokeWidth={2.1} />
-                {badgeNotifications && <span className={styles.notifBadge}>{badgeNotifications}</span>}
-              </button>
-              {showNotifications && (
-                <div className={styles.notifPanel}>
-                  <div className={styles.notifHead}>
-                    <strong>Notifications</strong>
-                    <div className={styles.notifHeadActions}>
-                      {notifications.length > 0 && (
-                        <button type="button" className={styles.notifIconBtn} onClick={effacerHistorique} title="Effacer l'historique" aria-label="Effacer l'historique">
-                          <Trash2 size={16} />
-                        </button>
-                      )}
-                      <button type="button" className={styles.notifIconBtn} onClick={() => setShowNotifications(false)} aria-label="Fermer">
-                        <X size={18} />
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* ONGLETS HISTORIQUE */}
-                  <div className={styles.notifTabs}>
-                    <button type="button" onClick={() => setFiltreNotif("toutes")} className={filtreNotif === "toutes" ? styles.notifTabActive : styles.notifTab}>
-                      Toutes ({notifications.length})
-                    </button>
-                    <button type="button" onClick={() => setFiltreNotif("nonLues")} className={filtreNotif === "nonLues" ? styles.notifTabActive : styles.notifTab}>
-                      Non lues ({notificationsNonVues.length})
-                    </button>
-                  </div>
-
-                  {notificationsAffichees.length === 0 ? (
-                    <p className={styles.notifEmpty}>
-                      {filtreNotif === "nonLues" ? "Aucune notification non lue. Tout est lu." : "Aucune notification pour le moment. L'historique s'affichera ici."}
-                    </p>
-                  ) : (
-                    notificationsAffichees.map((n) => {
-                      const nonVue = !notificationsVues.includes(n.id);
-                      return (
-                        <Link
-                          key={n.id}
-                          href={n.lien}
-                          onClick={() => setShowNotifications(false)}
-                          className={`${styles.notifItem} ${nonVue ? styles.notifItemNew : ""}`}
-                        >
-                          <span className={`${styles.notifIcon} ${n.type === "formation" ? styles.notifIconFormation : n.type === "formateur" ? styles.notifIconFormateur : styles.notifIconApprenant}`}>
-                            {n.type === "formation" ? (
-                              <BookOpen size={18} />
-                            ) : n.type === "formateur" ? (
-                              <GraduationCap size={18} />
-                            ) : n.type === "apprenant" ? (
-                              <UserCheck size={18} />
-                            ) : (
-                              <Sparkles size={18} />
-                            )}
-                          </span>
-                          <span className={styles.notifBody}>
-                            <span className={styles.notifTitle}>{n.titre}</span>
-                            <span className={styles.notifText}>{n.texte}</span>
-                            {n.date && (
-                              <span className={styles.notifDate}>
-                                <Clock size={12} /> {formatDateHeure(n.date)}
-                              </span>
-                            )}
-                            <span className={styles.notifLink}>{n.lienTexte}</span>
-                          </span>
-                          {nonVue && <span className={styles.notifDot} />}
-                        </Link>
-                      );
-                    })
-                  )}
-                </div>
-              )}
-            </div>
-
             <div className={styles.profileWrap}>
               <button type="button" className={styles.profile} onClick={() => setMenuProfil((v) => !v)}>
                 {admin.photo ? (
@@ -660,7 +739,7 @@ export default function AdminDashboard() {
               <p>L&apos;admin supervise la plateforme. Il ne gère ni les certificats, ni les quiz. Il active / désactive utilisateurs et formations.</p>
             </div>
             <Link href="/dashboard/admin/utilisateurs/ajouter" className={styles.backButton}>
-              <UserPlus size={18} /> Créer un formateur
+              + Créer un formateur
             </Link>
           </div>
 
@@ -777,7 +856,7 @@ export default function AdminDashboard() {
                         </div>
                         <div className={styles.userActions}>
                           <span className={`${styles.badge} ${classeRole(role)}`}>{role === "admin" ? "Admin" : role === "formateur" ? "Formateur" : "Apprenant"}</span>
-                          <span className={`${styles.badge} ${actif ? styles.badgeGreen : styles.badgeGray}`}>{actif ? "Actif" : "Inactif"}</span>
+                          <span className={`${styles.badge} ${actif ? styles.badgeBlue : styles.badgeGray}`}>{actif ? "Actif" : "Inactif"}</span>
                           <button type="button" onClick={() => basculerUtilisateur(u)} className={styles.toggleButton}>
                             <Power size={14} /> {actif ? "Désactiver" : "Activer"}
                           </button>
@@ -845,7 +924,7 @@ export default function AdminDashboard() {
                 <span className={`${styles.badge} ${classeRole(roleDe(utilisateurVoir))}`}>
                   {roleDe(utilisateurVoir) === "admin" ? "Admin" : roleDe(utilisateurVoir) === "formateur" ? "Formateur" : "Apprenant"}
                 </span>
-                <span className={`${styles.badge} ${estActif(utilisateurVoir) ? styles.badgeGreen : styles.badgeGray}`}>{estActif(utilisateurVoir) ? "Actif" : "Inactif"}</span>
+                <span className={`${styles.badge} ${estActif(utilisateurVoir) ? styles.badgeBlue : styles.badgeGray}`}>{estActif(utilisateurVoir) ? "Actif" : "Inactif"}</span>
               </div>
               <div className={styles.detailBox}>
                 <Mail size={16} />
