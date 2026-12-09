@@ -1,14 +1,34 @@
-
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import {
+  ArrowLeft,
+  ArrowRight,
+  RefreshCw,
+  TrendingUp,
+  ClipboardList,
+  CheckCircle2,
+  Percent,
+  Target,
+  Clock,
+  FileQuestion,
+  AlertCircle,
+  LayoutDashboard,
+  BookOpen,
+  BarChart3,
+  Award,
+  User,
+  LogOut,
+} from "lucide-react";
 import styles from "./resultats.module.css";
 
 import { obtenirApiApprenant } from "@/lib/api";
 const API = obtenirApiApprenant();
 
 export default function ResultatsPage() {
+  const router = useRouter();
   const [resultats, setResultats] = useState([]);
   const [chargement, setChargement] = useState(true);
   const [erreur, setErreur] = useState("");
@@ -59,6 +79,16 @@ export default function ResultatsPage() {
 
     return () => window.clearTimeout(timer);
   }, [chargerResultats]);
+
+  const deconnecter = () => {
+    localStorage.removeItem("token");
+    localStorage.removeItem("utilisateur");
+    localStorage.removeItem("user");
+    sessionStorage.removeItem("token");
+    sessionStorage.removeItem("utilisateur");
+    sessionStorage.removeItem("user");
+    router.push("/connexion");
+  };
 
   const obtenirScore = (item) => {
     return Number(item.score ?? item.evaluation?.score ?? 0);
@@ -143,6 +173,43 @@ export default function ResultatsPage() {
 
   return (
     <main className={styles.page}>
+      {/* ===== SIDEBAR FIXE (identique au dashboard) ===== */}
+      <aside className={styles.sidebar}>
+        <div className={styles.sidebarInner}>
+          <Link href="/dashboard/apprenant" className={styles.logo}>
+            <span className={styles.logoIcon}>L</span>
+            <span>LEARNING <strong>PRO</strong></span>
+          </Link>
+
+          <nav className={styles.nav}>
+            <Link href="/dashboard/apprenant" className={styles.navLink}>
+              <LayoutDashboard size={20} /> Tableau de bord
+            </Link>
+            <Link href="/dashboard/apprenant/formations" className={styles.navLink}>
+              <BookOpen size={20} /> Mes formations
+            </Link>
+            <Link
+              href="/dashboard/apprenant/resultats"
+              className={`${styles.navLink} ${styles.navActive}`}
+            >
+              <BarChart3 size={20} /> Mes résultats
+            </Link>
+            <Link href="/dashboard/apprenant/certificats" className={styles.navLink}>
+              <Award size={20} /> Mes certificats
+            </Link>
+            <Link href="/dashboard/apprenant/profil" className={styles.navLink}>
+              <User size={20} /> Mon profil
+            </Link>
+          </nav>
+
+          <div className={styles.sidebarFoot}>
+            <button type="button" className={styles.logoutButton} onClick={deconnecter}>
+              <LogOut size={20} /> Se déconnecter
+            </button>
+          </div>
+        </div>
+      </aside>
+
       <div className={styles.container}>
 
         <nav className={styles.topNavigation}>
@@ -150,7 +217,7 @@ export default function ResultatsPage() {
             href="/dashboard/apprenant"
             className={styles.backButton}
           >
-            <span>←</span>
+            <ArrowLeft size={17} />
             Tableau de bord
           </Link>
 
@@ -159,7 +226,7 @@ export default function ResultatsPage() {
             className={styles.refreshButton}
             onClick={chargerResultats}
           >
-            <span>↻</span>
+            <RefreshCw size={16} />
             Actualiser
           </button>
         </nav>
@@ -179,7 +246,7 @@ export default function ResultatsPage() {
           </div>
 
           <div className={styles.heroDecoration}>
-            <div className={styles.heroIcon}>↗</div>
+            <div className={styles.heroIcon}><TrendingUp size={20} /></div>
             <span>Votre progression</span>
             <strong>{tauxReussite}%</strong>
             <small>de réussite</small>
@@ -188,7 +255,7 @@ export default function ResultatsPage() {
 
         {erreur && (
           <div className={styles.error}>
-            <span>!</span>
+            <span><AlertCircle size={18} /></span>
             <p>{erreur}</p>
             <button onClick={chargerResultats} type="button">
               Réessayer
@@ -199,7 +266,7 @@ export default function ResultatsPage() {
         <section className={styles.stats}>
           <article className={styles.statCard}>
             <div className={`${styles.statIcon} ${styles.purple}`}>
-              <span>▤</span>
+              <ClipboardList size={22} />
             </div>
             <div className={styles.statInfo}>
               <span className={styles.statLabel}>
@@ -212,7 +279,7 @@ export default function ResultatsPage() {
 
           <article className={styles.statCard}>
             <div className={`${styles.statIcon} ${styles.green}`}>
-              <span>✓</span>
+              <CheckCircle2 size={22} />
             </div>
             <div className={styles.statInfo}>
               <span className={styles.statLabel}>
@@ -225,7 +292,7 @@ export default function ResultatsPage() {
 
           <article className={styles.statCard}>
             <div className={`${styles.statIcon} ${styles.orange}`}>
-              <span>%</span>
+              <Percent size={22} />
             </div>
             <div className={styles.statInfo}>
               <span className={styles.statLabel}>
@@ -238,7 +305,7 @@ export default function ResultatsPage() {
 
           <article className={styles.statCard}>
             <div className={`${styles.statIcon} ${styles.blue}`}>
-              <span>◎</span>
+              <Target size={22} />
             </div>
             <div className={styles.statInfo}>
               <span className={styles.statLabel}>
@@ -279,7 +346,7 @@ export default function ResultatsPage() {
 
           {resultatFiltre.length === 0 ? (
             <div className={styles.empty}>
-              <div className={styles.emptyIcon}>▤</div>
+              <div className={styles.emptyIcon}><ClipboardList size={30} /></div>
               <h3>Aucun résultat trouvé</h3>
               <p>
                 {resultats.length === 0
@@ -291,7 +358,7 @@ export default function ResultatsPage() {
                 className={styles.emptyButton}
               >
                 Découvrir mes quiz
-                <span>→</span>
+                <ArrowRight size={17} />
               </Link>
             </div>
           ) : (
@@ -313,13 +380,13 @@ export default function ResultatsPage() {
                   >
                     <div className={styles.resultMain}>
                       <div className={styles.resultIcon}>
-                        <span>Q</span>
+                        <FileQuestion size={22} />
                       </div>
 
                       <div className={styles.resultInfo}>
                         <h3>{nomQuiz}</h3>
                         <span className={styles.resultDate}>
-                          <span>◷</span>
+                          <Clock size={14} />
                           {formaterDate(item.dateTentative)}
                         </span>
                       </div>
