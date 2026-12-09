@@ -52,6 +52,11 @@ function estActif(formation) {
   if (v === false || v === 0 || v === "0" || v === "false") return false;
   return formation.statut !== "inactif" && formation.etat !== "desactive";
 }
+function estPublie(formation) {
+  if (!formation) return false;
+  const v = formation.publie;
+  return v === true || v === 1 || v === "1" || v === "true";
+}
 function getNombreApprenants(formation) {
   const valeur = formation.nombreApprenants ?? formation.nombreInscrits ?? formation.totalApprenants ?? formation.totalInscrits ?? formation.nbApprenants ?? formation.nbInscrits ?? formation.countApprenants ?? formation.inscriptionsCount;
   if (valeur !== undefined && valeur !== null && !Number.isNaN(Number(valeur))) return Number(valeur);
@@ -106,6 +111,7 @@ export default function FormationsPage() {
   const [formulaire, setFormulaire] = useState(INITIAL_FORM);
   const [enregistrement, setEnregistrement] = useState(false);
   const [suppression, setSuppression] = useState(null);
+  const [publication, setPublication] = useState(null);
 
   const requete = useCallback(async (url, options = {}) => {
     const token = getToken();
@@ -147,7 +153,7 @@ export default function FormationsPage() {
     return formations.filter((f) => {
       const okRecherche = !terme || f.titre?.toLowerCase().includes(terme) || f.description?.toLowerCase().includes(terme);
       const nb = nombreLecons(f);
-      const okFiltre = filtre === "toutes" || (filtre === "avecLecons" && nb > 0) || (filtre === "sansLecons" && nb === 0);
+      const okFiltre = filtre === "toutes" || (filtre === "avecLecons" && nb > 0) || (filtre === "sansLecons" && nb === 0) || (filtre === "publiees" && estPublie(f)) || (filtre === "brouillons" && !estPublie(f));
       return okRecherche && okFiltre;
     });
   }, [formations, recherche, filtre, nombreLecons]);
@@ -200,6 +206,23 @@ export default function FormationsPage() {
     } catch (err) { setErreur(err.message); } finally { setSuppression(null); }
   };
 
+  const basculerPublier = async (formation) => {
+    if (!estActif(formation)) {
+      setErreur(`La formation "${formation.titre}" a été désactivée par l'administrateur. Vous ne pouvez pas la publier.`);
+      return;
+    }
+    if (!estPublie(formation) && nombreLecons(formation) === 0) {
+      setErreur(`Ajoute au moins 1 module à "${formation.titre}" avant de publier.`);
+      return;
+    }
+    if (!window.confirm(estPublie(formation) ? `Mettre "${formation.titre}" en brouillon ? Elle ne sera plus visible pour les apprenants.` : `Publier "${formation.titre}" ? Elle deviendra visible pour les apprenants.`)) return;
+    setPublication(formation.numFormation); setErreur(""); setMessage("");
+    try {
+      const data = await requete(`/formations/${formation.numFormation}/publier`, { method: "PATCH" });
+      setMessage(data.message || "Statut de publication mis à jour."); await chargerFormations();
+    } catch (err) { setErreur(err.message); } finally { setPublication(null); }
+  };
+
   const lienQuizFinal = (formation) => {
     const quiz = getQuizFinal(formation);
     if (quiz?.codeQuiz) return `/dashboard/formateur/quiz/modifier?codeQuiz=${quiz.codeQuiz}&typeQuiz=final&numFormation=${formation.numFormation}`;
@@ -250,6 +273,8 @@ export default function FormationsPage() {
             <option value="toutes">Toutes les formations</option>
             <option value="avecLecons">Avec des modules</option>
             <option value="sansLecons">Sans modules</option>
+            <option value="publiees">Publiées</option>
+            <option value="brouillons">Brouillons</option>
           </select>
         </div>
 
@@ -268,11 +293,12 @@ export default function FormationsPage() {
               const nombreApprenants = getNombreApprenants(formation);
               const quizFinal = getQuizFinal(formation);
               const actif = estActif(formation);
+              const publie = estPublie(formation);
               return (
                 <article className={styles.formationCard} key={formation.numFormation}>
                   <div className={styles.cardBanner}>
                     <span className={styles.cardIcon}><BookOpen size={22} /></span>
-                    <span className={styles.cardBadge}>{actif ? "FORMATION" : "FORMATION DÉSACTIVÉE"}</span>
+                    <span className={styles.cardBadge}>{actif ? (publie ? "PUBLIÉE" : "BROUILLON") : "FORMATION DÉSACTIVÉE"}</span>
                     <span className={styles.followersBadge}><Users size={14} /> {nombreApprenants} inscrit{nombreApprenants > 1 ? "s" : ""}</span>
                   </div>
                   <div className={styles.cardBody}>
@@ -296,6 +322,7 @@ export default function FormationsPage() {
                       )}
                     </div>
                     <div className={styles.cardActions}>
+                      <button type="button" className={styles.editButton} onClick={() => basculerPublier(formation)} disabled={!actif || publication === formation.numFormation}><Eye size={16} /> {publication === formation.numFormation ? "..." : publie ? "Dépublier" : "Publier"}</button>
                       <button type="button" className={styles.editButton} onClick={() => ouvrirModification(formation)} disabled={!actif}><Pencil size={16} /> Modifier</button>
                       <button type="button" className={styles.deleteButton} onClick={() => supprimerFormation(formation)} disabled={!actif || suppression === formation.numFormation}>{suppression === formation.numFormation ? "Suppression..." : <><Trash2 size={16} /> Supprimer</>}</button>
                     </div>

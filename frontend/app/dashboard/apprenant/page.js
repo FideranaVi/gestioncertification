@@ -6,7 +6,6 @@ import { useRouter } from "next/navigation";
 import {
   BookOpen,
   CheckCircle2,
-  Trophy,
   GraduationCap,
   User,
   Mail,
@@ -14,6 +13,9 @@ import {
   Camera,
   X,
   ChevronDown,
+  LayoutDashboard,
+  BarChart3,
+  Award,
 } from "lucide-react";
 import styles from "./apprenant.module.css";
 
@@ -199,7 +201,7 @@ export default function ApprenantDashboard() {
 
   return (
     <div className={styles.page}>
-      {/* ===== BARRE EN HAUT — pas de "Formation" seul, que les liens du menu ===== */}
+      {/* ===== SIDEBAR FIXE À GAUCHE (ne bouge pas au défilement) ===== */}
       <header className={styles.topbar}>
         <div className={styles.topbarInner}>
           <Link href="/dashboard/apprenant" className={styles.logo}>
@@ -208,17 +210,31 @@ export default function ApprenantDashboard() {
           </Link>
 
           <nav className={styles.topNav}>
-            <Link href="/dashboard/apprenant" className={`${styles.topNavLink} ${styles.topNavActive}`}>Tableau de bord</Link>
-            <Link href="/dashboard/apprenant/formations" className={styles.topNavLink}>Mes formations</Link>
-            <Link href="/dashboard/apprenant/resultats" className={styles.topNavLink}>Mes résultats</Link>
-            <Link href="/dashboard/apprenant/certificats" className={styles.topNavLink}>Mes certificats</Link>
-            <Link href="/dashboard/apprenant/profil" className={styles.topNavLink}>Mon profil</Link>
+            <Link href="/dashboard/apprenant" className={`${styles.topNavLink} ${styles.topNavActive}`}>
+              <LayoutDashboard size={20} /> Tableau de bord
+            </Link>
+            <Link href="/dashboard/apprenant/formations" className={styles.topNavLink}>
+              <BookOpen size={20} /> Mes formations
+            </Link>
+            <Link href="/dashboard/apprenant/resultats" className={styles.topNavLink}>
+              <BarChart3 size={20} /> Mes résultats
+            </Link>
+            <Link href="/dashboard/apprenant/certificats" className={styles.topNavLink}>
+              <Award size={20} /> Mes certificats
+            </Link>
+            <Link href="/dashboard/apprenant/profil" className={styles.topNavLink}>
+              <User size={20} /> Mon profil
+            </Link>
           </nav>
 
           <div className={styles.topRight}>
             <div className={styles.profileWrap} ref={menuRef}>
               <button type="button" className={styles.avatarButton} onClick={() => setShowMenu((v) => !v)}>
                 {photoAffichee ? <img src={photoAffichee} alt="Profil" className={styles.avatarImg} /> : <span className={styles.avatar}>{initiale}</span>}
+                <span className={styles.profileText}>
+                  <strong>{nomComplet || "Apprenant"}</strong>
+                  <small>{utilisateur.email || "Apprenant"}</small>
+                </span>
                 <ChevronDown size={16} />
               </button>
               {showMenu && (
@@ -235,7 +251,7 @@ export default function ApprenantDashboard() {
         </div>
       </header>
 
-      {/* ===== MES COURS — plein écran, pas de Bonjour ===== */}
+      {/* ===== CONTENU ===== */}
       <main className={styles.main}>
         <h1 className={styles.title}>Mes cours</h1>
 
@@ -257,7 +273,7 @@ export default function ApprenantDashboard() {
           </div>
         ) : (
           <>
-            {/* ===== FORMATION À SUIVRE — comme capture 3, toute la largeur ===== */}
+            {/* ===== FORMATION À SUIVRE ===== */}
             {aContinuer && onglet === "encours" && (
               <div className={styles.featured}>
                 <div className={styles.featuredTop}>
@@ -302,7 +318,7 @@ export default function ApprenantDashboard() {
           </>
         )}
 
-        {/* ===== FORMATIONS DISPONIBLES — en bas, comme tu as demandé ===== */}
+        {/* ===== FORMATIONS DISPONIBLES — en bas ===== */}
         {calculs.formationsDisponibles.length > 0 && (
           <section className={styles.dispoSection}>
             <div className={styles.dispoHead}>
@@ -331,7 +347,7 @@ export default function ApprenantDashboard() {
         <footer className={styles.footer}>© {new Date().getFullYear()} Learning Pro. Tous droits réservés.</footer>
       </main>
 
-      {/* ===== PROFIL SIMPLIFIÉ — que ce qui existe ===== */}
+      {/* ===== PROFIL SIMPLIFIÉ ===== */}
       {showProfil && (
         <div className={styles.profilOverlay} onClick={() => setShowProfil(false)}>
           <div className={styles.profilModal} onClick={(e) => e.stopPropagation()}>

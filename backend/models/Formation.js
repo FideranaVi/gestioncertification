@@ -31,6 +31,11 @@ const Formation = sequelize.define("Formation", {
     type: DataTypes.BOOLEAN,
     allowNull: false,
     defaultValue: true
+  },
+  publie: {
+    type: DataTypes.BOOLEAN,
+    allowNull: false,
+    defaultValue: false
   }
 }, {
   tableName: "formation",

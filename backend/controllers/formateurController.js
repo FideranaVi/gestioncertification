@@ -185,7 +185,62 @@ const obtenirModulesFormateur = async (req, res) => {
   }
 };
 
+const basculerPublierFormation = async (req, res) => {
+  try {
+    const idFormateur = obtenirIdUtilisateur(req);
+
+    if (!idFormateur) {
+      return res.status(401).json({
+        message: "Utilisateur non authentifié."
+      });
+    }
+
+    const formation = await Formation.findOne({
+      where: {
+        numFormation: req.params.id,
+        idFormateur
+      }
+    });
+
+    if (!formation) {
+      return res.status(404).json({
+        message: "Formation introuvable."
+      });
+    }
+
+    // Si on veut publier, il faut au moins 1 module
+    if (!formation.publie) {
+      const nbModules = await Module.count({
+        where: { numFormation: formation.numFormation }
+      });
+
+      if (nbModules === 0) {
+        return res.status(400).json({
+          message: "Ajoute au moins 1 module avant de publier."
+        });
+      }
+    }
+
+    formation.publie = !formation.publie;
+    await formation.save();
+
+    return res.status(200).json({
+      message: formation.publie ? "Formation publiée." : "Formation mise en brouillon.",
+      formation
+    });
+  } catch (error) {
+    console.error("Erreur publier formation :", error);
+
+    return reponseErreur(
+      res,
+      error,
+      "Impossible de changer le statut de publication."
+    );
+  }
+};
+
 module.exports = {
   obtenirDashboardFormateur,
-  obtenirModulesFormateur
+  obtenirModulesFormateur,
+  basculerPublierFormation
 };
