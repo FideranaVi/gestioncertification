@@ -1,9 +1,7 @@
-// backend/routes/aiRoutes.js - Learning Pro AI
 const express = require("express");
 const router = express.Router();
 const aiController = require("../controllers/aiController");
 
-// --- Auth : gère les 2 cas (module.exports = fn OU { authMiddleware }) ---
 let authMiddleware;
 try {
   const authMod = require("../middlewares/authMiddleware");
@@ -22,7 +20,7 @@ router.post("/chat", authMiddleware, aiController.chatIA);
 router.post("/generate-quiz", authMiddleware, aiController.generateQuiz);
 router.post("/ameliorer", authMiddleware, aiController.ameliorerQuestion);
 
-// Route de test : pour vérifier que /api/ai existe
+
 router.get("/test", (req, res) => {
   res.json({ ok: true, message: "Route /api/ai OK", gemini: !!process.env.GEMINI_API_KEY });
 });

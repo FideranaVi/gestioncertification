@@ -15,9 +15,6 @@ const {
   Formation
 } = db;
 
-// On ne fait PLUS d'include imbriqué - on joint à la main par les IDs
-// Ça évite SequelizeEagerLoadingError si un alias est faux dans models/
-
 async function chargerContexte(tentatives) {
   const codeQuizList = [...new Set(tentatives.map(t => t.codeQuiz).filter(Boolean))];
   const idApprenantList = [...new Set(tentatives.map(t => t.idApprenant ?? t.idUtilisateur).filter(Boolean))];
@@ -65,7 +62,7 @@ exports.obtenirEvaluations = async (req, res) => {
     const where = {};
     if (resultat) where.resultat = resultat;
 
-    // 1. Evaluations seules, sans include = jamais de 500 d'association
+
     const evaluations = await Evaluation.findAll({
       where,
       order: [["dateEvaluation", "DESC"], ["codeEvaluation", "DESC"]],
@@ -73,8 +70,6 @@ exports.obtenirEvaluations = async (req, res) => {
 
     if (!evaluations.length) return res.status(200).json([]);
 
-    // 2. Tentatives de ces evaluations
-    // Evaluation pointe vers TentativeQuiz via codeTentative (adapte si ton champ s'appelle autrement)
     const codeTentativeList = [...new Set(evaluations.map(e => e.codeTentative).filter(Boolean))];
     const tentatives = codeTentativeList.length
       ? await TentativeQuiz.findAll({ where: { codeTentative: { [Op.in]: codeTentativeList } } })
@@ -85,22 +80,20 @@ exports.obtenirEvaluations = async (req, res) => {
 
     const terme = search.trim().toLowerCase();
 
-    // 3. On reconstruit EXACTEMENT la forme que ton frontend attend :
-    // e.tentative.apprenant / e.tentative.quiz / e.tentative.quiz.module.formation
     const resultatFinal = evaluations.map((e) => {
       const json = e.toJSON ? e.toJSON() : { ...e };
       const tentative = tentativeParCode.get(Number(e.codeTentative));
       if (!tentative) return null;
 
       const quiz = quizParCode.get(Number(tentative.codeQuiz));
-      // Sécurité : on ne garde que les quiz de CE formateur
+    
       if (!quiz || Number(quiz.idFormateur) !== Number(idFormateur)) return null;
 
       const apprenant = apprenantParId.get(Number(tentative.idApprenant ?? tentative.idUtilisateur));
       const moduleInfo = moduleParCode.get(Number(quiz.codeModule));
       const formation = moduleInfo ? formationParNum.get(Number(moduleInfo.numFormation)) : null;
 
-      // Filtre recherche en JS, comme avant mais sans SQL LIKE qui plantait
+     
       if (terme) {
         const hay = `${apprenant?.nom || ""} ${apprenant?.prenom || ""} ${apprenant?.email || ""}`.toLowerCase();
         if (!hay.includes(terme)) return null;

@@ -122,9 +122,7 @@ async function creerDemandeCertificatSiAdmissible(idApprenant, numFormation, idF
   const existant = await Certificat.findOne({ where: { idApprenant, numFormation }, transaction, lock: transaction.LOCK.UPDATE });
   if (existant) {
     const statut = String(existant.statutCertificat || "").toLowerCase();
-    // FIX: ne pas remettre en_attente si déjà refusé/annulé par le formateur.
-    // On garde annulee = refusé définitif jusqu'à nouvelle demande explicite.
-    // Si tu veux autoriser une 2e chance, l'apprenant doit refaire une demande, pas auto.
+
     return existant;
   }
   const modules = await Module.findAll({ where: { numFormation }, attributes: ["codeModule"], transaction });
@@ -415,7 +413,7 @@ exports.enregistrerActivite = async (req, res) => {
     if (tentative.statut !== "en_cours") return res.json({ message: "Tentative déjà terminée, activité ignorée." });
     const estSortie = TYPES_SORTIE.includes(type);
     try { await ActiviteTentative.create({ idTentative, type, dateActivite: new Date(), dureeSecondes: Number(req.body?.dureeSecondes || 0) }); } catch (e) { console.error("Erreur save activité:", e.message); }
-    // FIX: on garde derniereActivite à jour + on marque a_verifier dès la 1ère sortie, et horsEcran
+
     await tentative.update({
       derniereActivite: new Date(),
       estEnLigne: type === "retour" ? true : tentative.estEnLigne,

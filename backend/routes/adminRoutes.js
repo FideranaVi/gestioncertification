@@ -15,18 +15,15 @@ const {
   verifierRole,
 } = require("../middlewares/authMiddleware");
 
-// Models - MAJUSCULES comme chez toi
 const Utilisateur = require("../models/Utilisateur");
 const Formation = require("../models/Formation");
 const Module = require("../models/Module");
 
-// Pour le JOIN sans casser les associations
+
 const sequelize = Formation.sequelize;
 
 router.use(authMiddleware);
 
-// Accepte admin ET administrateur, parce que ton token dit "admin"
-// mais ton utilisateurRoutes attend "administrateur"
 router.use((req, res, next) => {
   const role = (
     req.utilisateur?.role ||
@@ -39,15 +36,13 @@ router.use((req, res, next) => {
   if (role === "admin" || role === "administrateur") {
     return next();
   }
-  // Sinon, essaie le verifierRole officiel
+ 
   if (typeof verifierRole === "function") {
     return verifierRole("administrateur")(req, res, next);
   }
   return res.status(403).json({ message: "Accès réservé à l'administrateur." });
 });
 
-// ========== STATISTIQUES GLOBALES POUR LE DASHBOARD ==========
-// IMPORTANT : AVANT les routes avec :id
 router.get("/statistiques", async (req, res) => {
   try {
     const totalUtilisateurs = await Utilisateur.count();
@@ -72,8 +67,6 @@ router.get("/statistiques", async (req, res) => {
   }
 });
 
-// ========== TES ROUTES UTILISATEURS - INTACTES ==========
-// IMPORTANT : /statistiques AVANT /:id, sinon "statistiques" est pris pour un id
 router.get("/utilisateurs/statistiques", obtenirStatistiquesUtilisateurs);
 router.get("/utilisateurs", obtenirUtilisateurs);
 router.get("/utilisateurs/:id", obtenirUtilisateur);
@@ -81,7 +74,6 @@ router.post("/utilisateurs", ajouterUtilisateur);
 router.put("/utilisateurs/:id", modifierUtilisateur);
 router.delete("/utilisateurs/:id", supprimerUtilisateur);
 
-// ========== ACTIF / INACTIF UTILISATEUR ==========
 router.patch("/utilisateurs/:id/statut", async (req, res) => {
   try {
     const { actif } = req.body;
@@ -91,7 +83,6 @@ router.patch("/utilisateurs/:id/statut", async (req, res) => {
     const user = await Utilisateur.findByPk(req.params.id);
     if (!user) return res.status(404).json({ message: "Utilisateur introuvable" });
 
-    // On ne désactive jamais un admin
     if (user.role === "admin" || user.role === "administrateur") {
       return res.status(403).json({ message: "Impossible de désactiver un administrateur" });
     }
@@ -103,13 +94,8 @@ router.patch("/utilisateurs/:id/statut", async (req, res) => {
     return res.status(500).json({ message: err.message });
   }
 });
-
-// ========== FORMATIONS - SUPERVISION UNIQUEMENT ==========
-// Liste pour le dashboard admin - AVEC NOM DU FORMATEUR CRÉATEUR
 router.get("/formations", async (req, res) => {
   try {
-    // JOIN formation.idFormateur -> utilisateur.idUtilisateur
-    // On garde TOUTES les colonnes de formation + on ajoute nomFormateur
     const formations = await sequelize.query(
       `
       SELECT
@@ -136,7 +122,6 @@ router.get("/formations", async (req, res) => {
   }
 });
 
-// Détail d'une formation - AVEC NOM DU FORMATEUR + SES AUTRES FORMATIONS
 router.get("/formations/:id", async (req, res) => {
   try {
     const rows = await sequelize.query(
@@ -192,8 +177,6 @@ router.get("/formations/:id", async (req, res) => {
   }
 });
 
-// Activer / Désactiver une formation - ADMIN SEULEMENT
-// Admin ne modifie PAS le contenu, juste actif/inactif
 router.patch("/formations/:id/statut", async (req, res) => {
   try {
     const { actif } = req.body;

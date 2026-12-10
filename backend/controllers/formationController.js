@@ -303,7 +303,6 @@ exports.supprimerFormation = async (req, res) => {
       });
     }
 
-    // ===== BOUTON ACTIF : formateur bloqué si admin a désactivé, admin passe =====
     if (!estAdministrateur(req) && estDesactivee(acces.formation)) {
       return res.status(403).json({
         message: "Cette formation a été désactivée par l'administrateur.",

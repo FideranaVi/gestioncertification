@@ -321,5 +321,5 @@ const connexionGoogle = async (req, res) => {
 module.exports = {
   inscription,
   connexion,
-  connexionGoogle // AJOUT SEULEMENT
+  connexionGoogle
 };

@@ -12,15 +12,9 @@ const {
   Certificat
 } = require("../models");
 
-// ======================================================
-// OUTILS
-// ======================================================
-
 const obtenirIdApprenant = (req) =>
   Number(req.utilisateur.idUtilisateur);
 
-// ===== SEUL AJOUT OUTIL : test actif réel =====
-// Gère BOOLEAN MySQL (0/1), string ("0"/"1") et null (ancien compte = actif)
 const estDesactivee = (formation) => {
   if (!formation) return false;
   return formation.actif === false || formation.actif === 0 || formation.actif === "0" || formation.actif === "false";
@@ -47,10 +41,6 @@ const obtenirQuizFinalFormation = async (numFormation) => {
     order: [["codeQuiz", "DESC"]]
   });
 };
-
-// ======================================================
-// PROGRESSION DES MODULES
-// ======================================================
 
 const calculerProgressionFormation = async (
   idApprenant,
@@ -132,10 +122,6 @@ const calculerProgressionFormation = async (
   };
 };
 
-// ======================================================
-// AJOUTER LA PROGRESSION AUX FORMATIONS
-// ======================================================
-
 const ajouterProgression = async (
   formations,
   suivis,
@@ -177,10 +163,6 @@ const ajouterProgression = async (
   );
 };
 
-// ======================================================
-// VÉRIFIER LA RÉUSSITE D'UN QUIZ
-// ======================================================
-
 const quizReussi = async (idApprenant, quiz) => {
   const tentatives = await TentativeQuiz.findAll({
     where: {
@@ -203,10 +185,6 @@ const quizReussi = async (idApprenant, quiz) => {
     );
   });
 };
-
-// ======================================================
-// PROFIL APPRENANT
-// ======================================================
 
 const obtenirProfil = async (req, res) => {
   try {
@@ -238,10 +216,6 @@ const obtenirProfil = async (req, res) => {
     });
   }
 };
-
-// ======================================================
-// CATALOGUE DES FORMATIONS
-// ======================================================
 
 const obtenirCatalogueFormations = async (req, res) => {
   try {
@@ -326,10 +300,6 @@ const obtenirCatalogueFormations = async (req, res) => {
     });
   }
 };
-
-// ======================================================
-// MES FORMATIONS
-// ======================================================
 
 const obtenirFormations = async (req, res) => {
   try {
@@ -421,10 +391,6 @@ const obtenirFormations = async (req, res) => {
   }
 };
 
-// ======================================================
-// S'INSCRIRE À UNE FORMATION
-// ======================================================
-
 const suivreFormation = async (req, res) => {
   try {
     const idApprenant = obtenirIdApprenant(req);
@@ -489,10 +455,6 @@ const suivreFormation = async (req, res) => {
   }
 };
 
-// ======================================================
-// OBTENIR LES MODULES DE L'APPRENANT
-// ======================================================
-
 const obtenirModules = async (req, res) => {
   try {
     const idApprenant = obtenirIdApprenant(req);
@@ -536,7 +498,6 @@ const obtenirModules = async (req, res) => {
       })
     ]);
 
-    // On enlève les modules des formations désactivées par admin
     const modulesActifs = modules.filter(m => !estDesactivee(m.formation));
     const codesActifs = new Set(modulesActifs.map(m => Number(m.codeModule)));
 
@@ -579,10 +540,6 @@ const obtenirModules = async (req, res) => {
     });
   }
 };
-
-// ======================================================
-// COMMENCER UN MODULE
-// ======================================================
 
 const commencerModule = async (req, res) => {
   try {
@@ -677,10 +634,6 @@ const commencerModule = async (req, res) => {
     });
   }
 };
-
-// ======================================================
-// TERMINER UN MODULE
-// ======================================================
 
 const terminerModule = async (req, res) => {
   try {
@@ -799,10 +752,6 @@ const terminerModule = async (req, res) => {
   }
 };
 
-// ======================================================
-// OBTENIR LES QUIZ
-// ======================================================
-
 const obtenirQuiz = async (req, res) => {
   try {
     const idApprenant = obtenirIdApprenant(req);
@@ -839,7 +788,6 @@ const obtenirQuiz = async (req, res) => {
       ]
     });
 
-    // Map formation -> pour savoir si désactivée, sans changer le reste
     const formationsMap = new Map();
     modules.forEach(m => {
       if (m.formation) formationsMap.set(Number(m.numFormation), m.formation);
@@ -951,10 +899,6 @@ const obtenirQuiz = async (req, res) => {
   }
 };
 
-// ======================================================
-// OBTENIR LES TENTATIVES
-// ======================================================
-
 const obtenirTentatives = async (req, res) => {
   try {
     const tentatives = await TentativeQuiz.findAll({
@@ -998,12 +942,6 @@ const obtenirTentatives = async (req, res) => {
     });
   }
 };
-
-// ======================================================
-// OBTENIR LES CERTIFICATS - CORRIGÉ
-// Inclut maintenant apprenant + formateur
-// pour que le frontend n'affiche plus "Non renseigné"
-// ======================================================
 
 const obtenirCertificats = async (req, res) => {
   try {
@@ -1055,10 +993,6 @@ const obtenirCertificats = async (req, res) => {
     });
   }
 };
-
-// ======================================================
-// TERMINER UNE FORMATION
-// ======================================================
 
 const marquerFormationTerminee = async (req, res) => {
   try {
@@ -1155,10 +1089,6 @@ const marquerFormationTerminee = async (req, res) => {
     });
   }
 };
-
-// ======================================================
-// DASHBOARD APPRENANT
-// ======================================================
 
 const obtenirDashboard = async (req, res) => {
   try {
@@ -1290,8 +1220,6 @@ const obtenirDashboard = async (req, res) => {
         idApprenant
       );
 
-    // Formations désactivées : on les garde dans la liste / stats,
-    // mais on ne propose plus leurs quiz dans le dashboard
     const numDesactivees = new Set(
       formationsAvecProgression.filter(f => estDesactivee(f)).map(f => Number(f.numFormation))
     );
@@ -1434,9 +1362,6 @@ const obtenirDashboard = async (req, res) => {
   }
 };
 
-// ======================================================
-// ARRÊTER DE SUIVRE UNE FORMATION
-// ======================================================
 
 const arreterSuivreFormation = async (req, res) => {
   try {

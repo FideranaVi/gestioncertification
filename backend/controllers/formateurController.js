@@ -208,7 +208,7 @@ const basculerPublierFormation = async (req, res) => {
       });
     }
 
-    // Si on veut publier, il faut au moins 1 module
+    
     if (!formation.publie) {
       const nbModules = await Module.count({
         where: { numFormation: formation.numFormation }

@@ -3,10 +3,8 @@ const { Op } = require("sequelize");
 const bcrypt = require("bcrypt");
 
 const ROLES = ["administrateur", "formateur", "apprenant"];
-// AJOUT : alias acceptés en entrée (frontend / query)
 const ROLES_ACCEPTES = ["administrateur", "admin", "formateur", "apprenant"];
 
-// AJOUT : admin (token) -> administrateur (base)
 function rolePourBase(role) {
   const r = String(role || "").toLowerCase().trim();
   if (r === "admin" || r === "administrateur") return "administrateur";

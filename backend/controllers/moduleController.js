@@ -6,7 +6,6 @@ const Formation = require("../models/Formation");
 const TYPES_BLOC_VALIDES = ["texte", "code", "exercice", "resume"];
 const TYPES_CONTENU_VALIDES = ["texte", "video", "pdf", "url"];
 
-/* ================= HELPERS ================= */
 
 function parseContenu(contenu) {
   if (!contenu) return null;
@@ -68,7 +67,7 @@ function validerContenu(contenu) {
     return { ok: false, message: "Type de contenu invalide." };
   }
 
-  // --- Texte ---
+
   if (type === "texte") {
     const blocs = nettoyerBlocs(contenu.blocs);
     if (!blocs.length) {
@@ -125,7 +124,6 @@ function validerContenu(contenu) {
     };
   }
 
-  // --- Video / PDF / URL ---
   if (!String(contenu.url || "").trim()) {
     return { ok: false, message: "Le lien du contenu est obligatoire." };
   }
@@ -142,12 +140,10 @@ function getIdUtilisateur(req) {
   return req.utilisateur?.idUtilisateur || req.utilisateur?.id || req.user?.idUtilisateur || req.user?.id;
 }
 
-// FIX : cherche par PK, sinon par numModule / codeModule
 async function trouverModule(id) {
   let m = null;
   try { m = await Module.findByPk(id); } catch {}
   if (m) return m;
-  // Fallback si la PK n'est pas numModule
   m = await Module.findOne({ where: { [Op.or]: [{ numModule: id }, { codeModule: id }] } }).catch(() => null);
   return m;
 }
@@ -165,7 +161,6 @@ async function verifierFormationFormateur(numFormation, idUtilisateur) {
   return { formation };
 }
 
-/* ================= CONTROLLERS ================= */
 
 exports.obtenirFormationsModules = async (req, res) => {
   try {
@@ -284,8 +279,7 @@ exports.modifierModule = async (req, res) => {
       if (!Number.isInteger(ordreNum) || ordreNum < 1) {
         return res.status(400).json({ message: "L'ordre doit être un entier positif." });
       }
-      // FIX 500 : plus de [Op.not] avec 3 colonnes qui n'existent pas
-      // On cherche juste le conflit, puis on compare la clé du module
+
       const conflit = await Module.findOne({
         where: { numFormation: numFormation || module.numFormation, ordre: ordreNum },
       });

@@ -4,11 +4,6 @@ const { db, obtenirIdUtilisateur } = require("./utilsController");
 const { Question, Quiz, Reponse, ReponseApprenant } = db;
 
 const Op = require("sequelize").Op;
-
-/* =====================================================
-   OUTILS
-===================================================== */
-
 const normaliserId = (valeur) => {
   const id = Number(valeur);
   return Number.isInteger(id) && id > 0 ? id : null;
@@ -252,11 +247,6 @@ const verifierReponseVraiFaux = async (
 
   return { valide: true };
 };
-
-/* =====================================================
-   RÉCUPÉRER LES QUESTIONS D'UN QUIZ
-===================================================== */
-
 exports.obtenirQuestions = async (req, res) => {
   try {
     const idFormateur = obtenirIdUtilisateur(req);
@@ -300,10 +290,6 @@ exports.obtenirQuestions = async (req, res) => {
   }
 };
 
-/* =====================================================
-   RÉCUPÉRER UNE QUESTION
-===================================================== */
-
 exports.obtenirQuestion = async (req, res) => {
   try {
     const idFormateur = obtenirIdUtilisateur(req);
@@ -338,10 +324,6 @@ exports.obtenirQuestion = async (req, res) => {
     });
   }
 };
-
-/* =====================================================
-   AJOUTER UNE QUESTION
-===================================================== */
 
 exports.ajouterQuestion = async (req, res) => {
   let transaction;
@@ -416,10 +398,6 @@ exports.ajouterQuestion = async (req, res) => {
     });
   }
 };
-
-/* =====================================================
-   MODIFIER UNE QUESTION
-===================================================== */
 
 exports.modifierQuestion = async (req, res) => {
   try {
@@ -521,10 +499,6 @@ exports.modifierQuestion = async (req, res) => {
   }
 };
 
-/* =====================================================
-   SUPPRIMER UNE QUESTION
-===================================================== */
-
 exports.supprimerQuestion = async (req, res) => {
   let transaction;
 
@@ -590,10 +564,6 @@ exports.supprimerQuestion = async (req, res) => {
     });
   }
 };
-
-/* =====================================================
-   AJOUTER UNE RÉPONSE
-===================================================== */
 
 exports.ajouterReponse = async (req, res) => {
   let transaction;
@@ -684,10 +654,6 @@ exports.ajouterReponse = async (req, res) => {
     });
   }
 };
-
-/* =====================================================
-   MODIFIER UNE RÉPONSE
-===================================================== */
 
 exports.modifierReponse = async (req, res) => {
   let transaction;
@@ -836,10 +802,6 @@ exports.modifierReponse = async (req, res) => {
     });
   }
 };
-
-/* =====================================================
-   SUPPRIMER UNE RÉPONSE
-===================================================== */
 
 exports.supprimerReponse = async (req, res) => {
   let transaction;

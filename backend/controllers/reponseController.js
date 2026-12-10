@@ -252,8 +252,6 @@ const obtenirReponsesInclues = () => {
   };
 };
 
-/* LISTE DES QUIZ */
-
 exports.obtenirQuiz = async (req, res) => {
   try {
     const idFormateur = obtenirIdUtilisateur(req);

@@ -1,4 +1,3 @@
-
 const { Op } = require("sequelize");
 
 const {
@@ -254,10 +253,6 @@ const obtenirReponsesInclues = () => {
   };
 };
 
-/* =====================================================
-   LISTE DES QUIZ
-===================================================== */
-
 exports.obtenirQuiz = async (req, res) => {
   try {
     const idFormateur = obtenirIdUtilisateur(req);
@@ -372,11 +367,6 @@ exports.obtenirQuiz = async (req, res) => {
     );
   }
 };
-
-/* =====================================================
-   STATISTIQUES DES QUIZ
-===================================================== */
-
 exports.obtenirStatistiquesQuiz = async (req, res) => {
   try {
     const idFormateur = obtenirIdUtilisateur(req);
@@ -440,11 +430,6 @@ exports.obtenirStatistiquesQuiz = async (req, res) => {
     return reponseErreur(res, error);
   }
 };
-
-/* =====================================================
-   RÉCUPÉRER UN QUIZ PAR IDENTIFIANT
-===================================================== */
-
 exports.obtenirQuizParId = async (req, res) => {
   try {
     const idFormateur = obtenirIdUtilisateur(req);
@@ -507,10 +492,6 @@ exports.obtenirQuizParId = async (req, res) => {
     );
   }
 };
-
-/* =====================================================
-   CRÉER UN QUIZ
-===================================================== */
 
 exports.ajouterQuiz = async (req, res) => {
   let transaction;
@@ -627,10 +608,6 @@ exports.ajouterQuiz = async (req, res) => {
     );
   }
 };
-
-/* =====================================================
-   MODIFIER UN QUIZ
-===================================================== */
 
 exports.modifierQuiz = async (req, res) => {
   try {
@@ -792,11 +769,6 @@ exports.modifierQuiz = async (req, res) => {
     );
   }
 };
-
-/* =====================================================
-   SUPPRIMER UN QUIZ
-===================================================== */
-
 exports.supprimerQuiz = async (req, res) => {
   let transaction;
 
