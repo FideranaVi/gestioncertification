@@ -1,7 +1,10 @@
+
 const bcrypt = require("bcrypt");
 const jwt = require("jsonwebtoken");
 const Utilisateur = require("../models/Utilisateur");
 const { OAuth2Client } = require("google-auth-library");
+const { enregistrerActivite } = require("./journalController");
+
 const googleClient = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
 
 const normaliserRole = (role) => {
@@ -17,6 +20,25 @@ const normaliserRole = (role) => {
 
 const estDesactive = (valeur) => {
   return valeur === false || valeur === 0 || valeur === "0" || valeur === "false";
+};
+
+const obtenirIP = (req) => {
+  return (
+    req.headers["x-forwarded-for"]?.split(",")[0]?.trim() ||
+    req.ip ||
+    req.socket?.remoteAddress ||
+    null
+  );
+};
+
+const enregistrerLog = async (req, idUtilisateur, action, description) => {
+  await enregistrerActivite({
+    idUtilisateur,
+    action,
+    description,
+    typeAction: "AUTHENTIFICATION",
+    adresseIP: obtenirIP(req)
+  });
 };
 
 const inscription = async (req, res) => {
@@ -91,6 +113,13 @@ const inscription = async (req, res) => {
       }
     );
 
+    await enregistrerLog(
+      req,
+      utilisateur.idUtilisateur,
+      "Inscription",
+      "Création d'un nouveau compte apprenant."
+    );
+
     return res.status(201).json({
       message: "Inscription réussie.",
       token,
@@ -129,6 +158,13 @@ const connexion = async (req, res) => {
     });
 
     if (!utilisateur) {
+      await enregistrerLog(
+        req,
+        null,
+        "Échec de connexion",
+        "Tentative de connexion avec un compte inexistant."
+      );
+
       return res.status(401).json({
         message: "Email ou mot de passe incorrect."
       });
@@ -160,15 +196,29 @@ const connexion = async (req, res) => {
     }
 
     if (!motDePasseValide) {
+      await enregistrerLog(
+        req,
+        utilisateur.idUtilisateur,
+        "Échec de connexion",
+        "Mot de passe incorrect."
+      );
+
       return res.status(401).json({
         message: "Email ou mot de passe incorrect."
       });
     }
 
     if (estDesactive(utilisateur.actif)) {
+      await enregistrerLog(
+        req,
+        utilisateur.idUtilisateur,
+        "Connexion refusée",
+        "Tentative de connexion avec un compte désactivé."
+      );
+
       return res.status(403).json({
         message: "Votre compte a été désactivé par l'administrateur.",
-        compteDesactive: true,
+        compteDesactive: true
       });
     }
 
@@ -195,6 +245,13 @@ const connexion = async (req, res) => {
       }
     );
 
+    await enregistrerLog(
+      req,
+      utilisateur.idUtilisateur,
+      "Connexion réussie",
+      `Connexion à Learning Pro avec le rôle ${role}.`
+    );
+
     return res.status(200).json({
       message: "Connexion réussie.",
       token,
@@ -215,6 +272,7 @@ const connexion = async (req, res) => {
     });
   }
 };
+
 const connexionGoogle = async (req, res) => {
   try {
     const { credential } = req.body;
@@ -247,16 +305,25 @@ const connexionGoogle = async (req, res) => {
       });
     }
 
-    const nomNormalise = String(payload.family_name || payload.name || "Utilisateur").trim().slice(0, 50);
-    const prenomNormalise = String(payload.given_name || payload.name || "Google").trim().slice(0, 50);
+    const nomNormalise = String(
+      payload.family_name || payload.name || "Utilisateur"
+    ).trim().slice(0, 50);
+
+    const prenomNormalise = String(
+      payload.given_name || payload.name || "Google"
+    ).trim().slice(0, 50);
 
     let utilisateur = await Utilisateur.findOne({
       where: { email: emailNormalise }
     });
 
-    if (!utilisateur) {
+    let nouvelUtilisateur = false;
 
-      const pwdHash = await bcrypt.hash(Math.random().toString(36) + Date.now(), 10);
+    if (!utilisateur) {
+      const pwdHash = await bcrypt.hash(
+        Math.random().toString(36) + Date.now(),
+        10
+      );
 
       utilisateur = await Utilisateur.create({
         nom: nomNormalise,
@@ -266,15 +333,29 @@ const connexionGoogle = async (req, res) => {
         role: "apprenant"
       });
 
+      nouvelUtilisateur = true;
+
       console.log("Nouvel apprenant créé via Google :", emailNormalise);
     } else {
-      console.log("Connexion Google existant :", emailNormalise, "Role :", utilisateur.role);
+      console.log(
+        "Connexion Google existant :",
+        emailNormalise,
+        "Role :",
+        utilisateur.role
+      );
     }
 
     if (estDesactive(utilisateur.actif)) {
+      await enregistrerLog(
+        req,
+        utilisateur.idUtilisateur,
+        "Connexion Google refusée",
+        "Tentative de connexion Google avec un compte désactivé."
+      );
+
       return res.status(403).json({
         message: "Votre compte a été désactivé par l'administrateur.",
-        compteDesactive: true,
+        compteDesactive: true
       });
     }
 
@@ -295,6 +376,15 @@ const connexionGoogle = async (req, res) => {
       {
         expiresIn: "1d"
       }
+    );
+
+    await enregistrerLog(
+      req,
+      utilisateur.idUtilisateur,
+      nouvelUtilisateur ? "Inscription Google" : "Connexion Google réussie",
+      nouvelUtilisateur
+        ? "Création d'un compte apprenant via Google."
+        : `Connexion à Learning Pro via Google avec le rôle ${role}.`
     );
 
     return res.status(200).json({

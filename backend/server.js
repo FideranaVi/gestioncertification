@@ -1,3 +1,4 @@
+
 const express = require("express");
 const cors = require("cors");
 require("dotenv").config();
@@ -33,16 +34,18 @@ const routes = [
   ["certificatRoutesFormateur", "./routes/certificatRoutes", "/api/formateur/certificats"],
   ["certificatRoutes", "./routes/certificatRoutes", "/api/certificats"],
   ["certificatRoutesApprenant", "./routes/certificatRoutes", "/api/apprenant/certificats"],
-  // ✅ Learning Pro AI - ICI, AVANT le 404, sinon ça ne marchera jamais
   ["aiRoutes", "./routes/aiRoutes", "/api/ai"],
+  ["journalRoutes", "./routes/journalRoutes", "/api/journal"]
 ];
 
 for (const [name, routePath, url] of routes) {
   try {
     const router = require(routePath);
+
     if (typeof router !== "function") {
       throw new Error(`${name} n'exporte pas un router Express valide.`);
     }
+
     app.use(url, router);
     console.log(`${name} enregistré sur ${url}`);
   } catch (error) {
@@ -52,16 +55,24 @@ for (const [name, routePath, url] of routes) {
 }
 
 app.get("/", (req, res) => {
-  res.status(200).json({ message: "Backend GestionFormation fonctionne !" });
+  res.status(200).json({
+    message: "Backend GestionFormation fonctionne !"
+  });
 });
 
 app.use((req, res) => {
-  res.status(404).json({ message: "Route introuvable." });
+  res.status(404).json({
+    message: "Route introuvable."
+  });
 });
 
 app.use((error, req, res, next) => {
   console.error("Erreur serveur :", error);
-  res.status(500).json({ message: "Erreur interne du serveur.", erreur: error.message });
+
+  res.status(500).json({
+    message: "Erreur interne du serveur.",
+    erreur: error.message
+  });
 });
 
 const PORT = process.env.PORT || 5000;
@@ -70,20 +81,27 @@ const attendre = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const demarrerServeur = async () => {
   app.listen(PORT, () => {
-    console.log(`Serveur démarré sur http://localhost:${PORT}`);
+    console.log(`Serveur démarré sur le port ${PORT}`);
   });
 
   for (let tentative = 1; tentative <= 15; tentative++) {
     try {
       await sequelize.authenticate();
+
       console.log(`Connexion MySQL réussie ! (tentative ${tentative})`);
       return;
     } catch (error) {
-      console.error(`Tentative MySQL ${tentative}/15 échouée : ${error.message}`);
+      console.error(
+        `Tentative MySQL ${tentative}/15 échouée : ${error.message}`
+      );
+
       if (tentative === 15) {
-        console.error("MySQL toujours injoignable après 15 tentatives. Le serveur reste en ligne, il réessaiera à la prochaine requête.");
+        console.error(
+          "MySQL toujours injoignable après 15 tentatives."
+        );
         return;
       }
+
       await attendre(5000);
     }
   }

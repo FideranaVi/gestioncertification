@@ -1,4 +1,5 @@
-﻿"use client";
+﻿
+"use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
@@ -28,6 +29,7 @@ import {
   Sparkles,
   Clock,
   Trash2,
+  ClipboardList,
 } from "lucide-react";
 import styles from "./admin.module.css";
 import { obtenirApiAdmin } from "@/lib/api";
@@ -206,7 +208,6 @@ export default function AdminDashboard() {
   const [utilisateurVoir, setUtilisateurVoir] = useState(null);
   const [showNotifications, setShowNotifications] = useState(false);
   const [filtreNotif, setFiltreNotif] = useState("toutes");
-  // HISTORIQUE : chargé depuis localStorage, donc il survit au retour sur le dashboard
   const [notifications, setNotifications] = useState(() => {
     if (typeof window === "undefined") return [];
     return lireListeLocale(CLE_HISTORIQUE);
@@ -351,7 +352,6 @@ export default function AdminDashboard() {
   const badgeNotifications = formaterBadgeNotifications(notificationsNonVues.length);
   const notificationsAffichees = filtreNotif === "nonLues" ? notificationsNonVues : notifications;
 
-  // FIX : fusion, jamais écrasé avec [] — si aucune notif chargée, on ne touche à rien
   function marquerNotificationsVues() {
     if (notifications.length === 0) return;
     setNotificationsVues((prev) => {
@@ -516,7 +516,6 @@ export default function AdminDashboard() {
               </div>
             </div>
 
-            {/* ONGLETS HISTORIQUE - comme Facebook */}
             <div style={{ display: "flex", gap: "6px", marginBottom: "10px" }}>
               <button
                 type="button"
@@ -618,7 +617,6 @@ export default function AdminDashboard() {
         </div>
         <Link href="/dashboard/admin/profil" className={styles.profilSidebar}>
           {admin.photo ? (
-            // eslint-disable-next-line @next/next/no-img-element
             <img src={admin.photo} alt={admin.nom} className={styles.profilSidebarPhoto} />
           ) : (
             <div className={styles.profilSidebarAvatar}>{initialesDe(admin.nom)}</div>
@@ -649,6 +647,10 @@ export default function AdminDashboard() {
           <Link href="/dashboard/admin/utilisateurs/ajouter" className={styles.navLink}>
             <UserPlus size={20} />
             <span>Créer un formateur</span>
+          </Link>
+          <Link href="/dashboard/admin/logs" className={styles.navLink}>
+            <ClipboardList size={20} />
+            <span>Journal d&apos;activité</span>
           </Link>
           <Link href="/dashboard/admin/profil" className={styles.navLink}>
             <User size={20} />
@@ -690,7 +692,6 @@ export default function AdminDashboard() {
             <div className={styles.profileWrap}>
               <button type="button" className={styles.profile} onClick={() => setMenuProfil((v) => !v)}>
                 {admin.photo ? (
-                  // eslint-disable-next-line @next/next/no-img-element
                   <img src={admin.photo} alt={admin.nom} className={styles.profilePhoto} />
                 ) : (
                   <div className={styles.profileAvatar}>{initialesDe(admin.nom)}</div>
@@ -704,7 +705,6 @@ export default function AdminDashboard() {
                 <div className={styles.profileMenu}>
                   <div className={styles.profileMenuHead}>
                     {admin.photo ? (
-                      // eslint-disable-next-line @next/next/no-img-element
                       <img src={admin.photo} alt={admin.nom} className={styles.profileMenuPhoto} />
                     ) : (
                       <div className={styles.profileMenuAvatar}>{initialesDe(admin.nom)}</div>

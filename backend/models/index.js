@@ -13,7 +13,7 @@ const Evaluation = require("./Evaluation");
 const Certificat = require("./Certificat");
 const SuiviFormation = require("./SuiviFormation");
 const SuiviModule = require("./SuiviModule");
-
+const JournalActivite = require("./JournalActivite");
 // UTILISATEUR - FORMATION
 Utilisateur.hasMany(Formation, {
   foreignKey: "idFormateur",
@@ -240,6 +240,14 @@ SuiviModule.belongsTo(Module, {
   foreignKey: "codeModule",
   as: "module"
 });
+Utilisateur.hasMany(JournalActivite, {
+  foreignKey: "idUtilisateur"
+});
+
+JournalActivite.belongsTo(Utilisateur, {
+  foreignKey: "idUtilisateur"
+});
+
 
 module.exports = {
   sequelize,
@@ -254,5 +262,7 @@ module.exports = {
   Evaluation,
   Certificat,
   SuiviFormation,
-  SuiviModule
+  SuiviModule,
+  JournalActivite
 };
+
