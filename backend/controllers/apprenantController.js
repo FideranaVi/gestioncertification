@@ -1,3 +1,4 @@
+
 const { Op } = require("sequelize");
 
 const {
@@ -18,6 +19,68 @@ const obtenirIdApprenant = (req) =>
 const estDesactivee = (formation) => {
   if (!formation) return false;
   return formation.actif === false || formation.actif === 0 || formation.actif === "0" || formation.actif === "false";
+};
+
+const normaliserContenuModule = (module) => {
+  if (!module) return module;
+
+  const donnees = typeof module.toJSON === "function"
+    ? module.toJSON()
+    : { ...module };
+
+  let contenu = donnees.contenu ?? donnees.urlContenu ?? donnees.cheminFichier ?? donnees.fichier ?? donnees.mediaUrl ?? "";
+
+  if (typeof contenu === "string") {
+    const brut = contenu.trim();
+
+    if (brut) {
+      try {
+        contenu = JSON.parse(brut);
+      } catch {
+        contenu = {
+          type: "texte",
+          texte: brut,
+          blocs: [],
+          quizFin: []
+        };
+      }
+    } else {
+      contenu = {
+        type: "",
+        texte: "",
+        blocs: [],
+        quizFin: []
+      };
+    }
+  }
+
+  if (!contenu || typeof contenu !== "object" || Array.isArray(contenu)) {
+    contenu = {
+      type: "",
+      texte: "",
+      blocs: [],
+      quizFin: []
+    };
+  }
+
+  const blocs = Array.isArray(contenu.blocs)
+    ? contenu.blocs
+    : [];
+
+  const quizFin = Array.isArray(contenu.quizFin)
+    ? contenu.quizFin
+    : [];
+
+  return {
+    ...donnees,
+    contenu: {
+      ...contenu,
+      blocs,
+      quizFin
+    },
+    blocs,
+    quizFin
+  };
 };
 
 const verifierInscription = async (
@@ -83,7 +146,7 @@ const calculerProgressionFormation = async (
       Number(module.codeModule)
     );
 
-    const donnees = module.toJSON();
+    const donnees = normaliserContenuModule(module);
 
     return {
       ...donnees,
@@ -514,7 +577,7 @@ const obtenirModules = async (req, res) => {
       );
 
       return {
-        ...module.toJSON(),
+        ...normaliserContenuModule(module),
         suiviModule: suivi ? suivi.toJSON() : null,
         statut: suivi?.statut || "non_commence",
         termine: suivi?.statut === "terminee",
@@ -616,7 +679,7 @@ const commencerModule = async (req, res) => {
 
     return res.status(200).json({
       message: "Module ouvert avec succès.",
-      module: module.toJSON(),
+      module: normaliserContenuModule(module),
       suiviModule,
       progression: progression.progression,
       modulesTermines: progression.modulesTermines,
@@ -825,7 +888,6 @@ const obtenirQuiz = async (req, res) => {
       order: [["codeQuiz", "ASC"]]
     });
 
-    // On enlève les quiz des formations désactivées
     const quizzesActifs = quizzes.filter(q => !estDesactivee(formationsMap.get(Number(q.numFormation))));
 
     const quizAvecAcces = await Promise.all(
@@ -873,7 +935,9 @@ const obtenirQuiz = async (req, res) => {
           donnees.accessible =
             suiviModule?.statut === "terminee";
           donnees.suiviModule = suiviModule;
-          donnees.module = module || null;
+          donnees.module = module
+            ? normaliserContenuModule(module)
+            : null;
         }
 
         donnees.reussi = await quizReussi(
@@ -1361,7 +1425,6 @@ const obtenirDashboard = async (req, res) => {
     });
   }
 };
-
 
 const arreterSuivreFormation = async (req, res) => {
   try {
