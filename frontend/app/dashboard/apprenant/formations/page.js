@@ -1,4 +1,3 @@
-
 "use client";
 
 import { Suspense, createElement, useCallback, useEffect, useState } from "react";
@@ -57,6 +56,7 @@ function obtenirToken() {
 
 async function requete(url, options = {}) {
   const token = obtenirToken();
+
   const headers = {
     ...(token ? { Authorization: `Bearer ${token}` } : {}),
     ...options.headers
@@ -99,16 +99,22 @@ function liste(data, cle) {
 }
 
 function parserObjet(valeur) {
-  if (typeof valeur !== "string") return valeur;
+  let resultat = valeur;
 
-  const texte = valeur.trim();
-  if (!texte) return "";
+  for (let i = 0; i < 4; i++) {
+    if (typeof resultat !== "string") break;
 
-  try {
-    return JSON.parse(texte);
-  } catch {
-    return valeur;
+    const texte = resultat.trim();
+    if (!texte) return "";
+
+    try {
+      resultat = JSON.parse(texte);
+    } catch {
+      return resultat;
+    }
   }
+
+  return resultat;
 }
 
 function obtenirUrl(url) {
@@ -117,51 +123,106 @@ function obtenirUrl(url) {
   const valeur = String(url).trim();
 
   if (/^(https?:\/\/|blob:|data:)/i.test(valeur)) return valeur;
+  if (valeur.startsWith("/")) return valeur;
 
-  return valeur.startsWith("/")
-    ? valeur
-    : `/${valeur.replace(/^\/+/, "")}`;
+  if (
+    /^(www\.)/i.test(valeur) ||
+    /^[a-z0-9-]+\.[a-z]{2,}(\/|$)/i.test(valeur)
+  ) {
+    return `https://${valeur}`;
+  }
+
+  return `/${valeur.replace(/^\/+/, "")}`;
 }
 
 function lireContenuModule(module) {
-  let contenu = parserObjet(
-    module?.contenu ??
-    module?.urlContenu ??
-    module?.cheminFichier ??
-    module?.fichier ??
-    module?.mediaUrl ??
-    ""
-  );
+  if (!module) return {};
 
-  if (contenu && typeof contenu === "object" && !Array.isArray(contenu)) {
-    if (contenu.contenu !== undefined) {
-      const interne = parserObjet(contenu.contenu);
+  const source =
+    module.contenu ??
+    module.urlContenu ??
+    module.cheminFichier ??
+    module.fichier ??
+    module.mediaUrl ??
+    module.lien ??
+    module.url ??
+    "";
 
-      if (interne && typeof interne === "object" && !Array.isArray(interne)) {
-        contenu = { ...contenu, ...interne };
-      }
+  let contenu = parserObjet(source);
+
+  if (typeof contenu === "string") {
+    const texte = contenu.trim();
+
+    if (!texte) return {};
+
+    const reparsed = parserObjet(texte);
+
+    if (reparsed && typeof reparsed === "object") {
+      contenu = reparsed;
+    } else {
+      return {
+        type: module.typeContenu || module.type || "url",
+        url: texte
+      };
     }
-
-    return contenu;
   }
 
-  if (typeof contenu === "string" && contenu.trim()) {
-    return { type: "url", url: contenu.trim() };
+  if (!contenu || typeof contenu !== "object" || Array.isArray(contenu)) {
+    return {};
   }
 
-  return {};
+  if (contenu.contenu !== undefined) {
+    const interne = parserObjet(contenu.contenu);
+
+    if (interne && typeof interne === "object" && !Array.isArray(interne)) {
+      contenu = { ...contenu, ...interne };
+    } else if (typeof interne === "string" && interne.trim()) {
+      contenu = { ...contenu, texte: contenu.texte || interne };
+    }
+  }
+
+  return {
+    ...contenu,
+    type:
+      contenu.type ||
+      contenu.typeContenu ||
+      module.typeContenu ||
+      module.type ||
+      "",
+    url:
+      contenu.url ||
+      contenu.src ||
+      contenu.lien ||
+      contenu.lienSuggere ||
+      contenu.urlContenu ||
+      module.url ||
+      module.urlContenu ||
+      module.mediaUrl ||
+      module.lien ||
+      module.lienSuggere ||
+      ""
+  };
 }
 
 function obtenirContenu(module) {
   const contenu = lireContenuModule(module);
+
   const url =
-    contenu.url ??
-    contenu.src ??
-    contenu.path ??
-    contenu.chemin ??
-    contenu.fichier ??
-    contenu.lien ??
-    module?.url ??
+    contenu.url ||
+    contenu.src ||
+    contenu.path ||
+    contenu.chemin ||
+    contenu.fichier ||
+    contenu.lien ||
+    contenu.lienSuggere ||
+    contenu.urlContenu ||
+    module?.url ||
+    module?.urlContenu ||
+    module?.mediaUrl ||
+    module?.cheminFichier ||
+    module?.fichier ||
+    module?.lien ||
+    module?.lienSuggere ||
     "";
 
   return obtenirUrl(url);
@@ -169,36 +230,63 @@ function obtenirContenu(module) {
 
 function obtenirType(module, url = "") {
   const contenu = lireContenuModule(module);
+
   const type = String(
-    contenu.type || module?.typeContenu || ""
+    contenu.type ||
+    contenu.typeContenu ||
+    module?.typeContenu ||
+    module?.type ||
+    ""
   ).toLowerCase().trim();
 
   if (
-    ["texte", "code", "exercice", "resume", "résumé"].includes(type) ||
+    ["texte", "text", "code", "exercice", "resume", "résumé", "lesson"].includes(type) ||
     Array.isArray(contenu.blocs) ||
     Array.isArray(contenu.contenus) ||
+    Array.isArray(contenu.contenuBlocs) ||
     Array.isArray(module?.blocs)
   ) {
     return "texte";
   }
 
   if (type.includes("pdf")) return "pdf";
-  if (type.includes("video")) return "video";
-  if (type.includes("lien") || type.includes("link") || type.includes("url")) {
+
+  if (
+    type.includes("video") ||
+    type === "mp4" ||
+    type === "webm" ||
+    type === "youtube" ||
+    type === "vimeo"
+  ) {
+    return "video";
+  }
+
+  if (
+    type.includes("url") ||
+    type.includes("lien") ||
+    type.includes("link") ||
+    type.includes("external")
+  ) {
     return "lien";
   }
 
   const chemin = String(url || "").split("?")[0].toLowerCase();
 
   if (chemin.endsWith(".pdf")) return "pdf";
+  if (/\.(mp4|webm|ogg|mov|m4v)$/i.test(chemin)) return "video";
 
-  if (/\.(mp4|webm|ogg|mov)$/i.test(chemin)) return "video";
+  if (/youtube\.com|youtu\.be|vimeo\.com/i.test(url)) return "video";
+
+  if (url) return "lien";
 
   if (
-    /youtube\.com|youtu\.be|vimeo\.com/i.test(url) &&
-    !/drive\.google\.com/i.test(url)
+    contenu.texte ||
+    contenu.code ||
+    contenu.consigne ||
+    contenu.blocs ||
+    contenu.contenus
   ) {
-    return "video";
+    return "texte";
   }
 
   return "lien";
@@ -214,6 +302,10 @@ function normaliserListeOptions(options) {
       .split(/\r?\n/)
       .map((item) => item.trim())
       .filter(Boolean);
+  }
+
+  if (resultat && typeof resultat === "object") {
+    return Object.values(resultat);
   }
 
   return [];
@@ -260,6 +352,8 @@ function normaliserBloc(bloc) {
       !Array.isArray(contenuInterne)
     ) {
       donnees = { ...donnees, ...contenuInterne };
+    } else if (typeof contenuInterne === "string" && !donnees.texte) {
+      donnees = { ...donnees, texte: contenuInterne };
     }
   }
 
@@ -273,7 +367,7 @@ function normaliserBloc(bloc) {
   if (type.includes("exercice")) type = "exercice";
   else if (type.includes("resume") || type.includes("résumé")) type = "resume";
   else if (type.includes("code")) type = "code";
-  else if (type.includes("texte")) type = "texte";
+  else type = "texte";
 
   const options = normaliserListeOptions(
     donnees.options ??
@@ -349,6 +443,7 @@ function obtenirBlocs(module) {
     contenu.texte ||
     contenu.consigne ||
     contenu.codeAvant ||
+    contenu.code ||
     contenu.options
   ) {
     const bloc = normaliserBloc({ ...contenu, type: type || "texte" });
@@ -374,7 +469,8 @@ function obtenirYoutubeEmbed(url) {
     }
 
     if (parsed.hostname.includes("youtube.com")) {
-      id = parsed.searchParams.get("v") ||
+      id =
+        parsed.searchParams.get("v") ||
         parsed.pathname.split("/").filter(Boolean).pop();
     }
 
@@ -390,8 +486,16 @@ function obtenirVimeoEmbed(url) {
 }
 
 function obtenirDriveEmbed(url) {
-  const match = String(url).match(/drive\.google\.com\/file\/d\/([^/]+)/);
-  return match ? `https://drive.google.com/file/d/${match[1]}/preview` : "";
+  const valeur = String(url);
+
+  const fichier = valeur.match(/drive\.google\.com\/file\/d\/([^/?]+)/);
+  const ouvert = valeur.match(/[?&]id=([^&]+)/);
+
+  const id = fichier?.[1] || ouvert?.[1];
+
+  return id
+    ? `https://drive.google.com/file/d/${id}/preview`
+    : "";
 }
 
 function obtenirNomFormation(formation) {
@@ -464,9 +568,7 @@ function obtenirBonneReponseIndex(options, bonneReponse) {
 
   if (/^[A-Z]$/i.test(attendu)) {
     const indexLettre = attendu.toUpperCase().charCodeAt(0) - 65;
-    return indexLettre >= 0 && indexLettre < options.length
-      ? indexLettre
-      : -1;
+    return indexLettre >= 0 && indexLettre < options.length ? indexLettre : -1;
   }
 
   if (/^\d+$/.test(attendu)) {
@@ -479,8 +581,6 @@ function obtenirBonneReponseIndex(options, bonneReponse) {
   return -1;
 }
 
-/* QUIZ DE FIN DE MODULE */
-
 function QuizModule({ quiz, onReussi }) {
   const [reponses, setReponses] = useState({});
   const [resultat, setResultat] = useState(null);
@@ -492,7 +592,15 @@ function QuizModule({ quiz, onReussi }) {
     let bon = 0;
 
     quiz.forEach((question, index) => {
-      if (Number(reponses[index]) === Number(question.bonneReponse)) {
+      const options = normaliserListeOptions(question.options);
+      const bonneIndex = obtenirBonneReponseIndex(
+        options,
+        question.bonneReponse ??
+        question.reponseCorrecte ??
+        question.bonne_reponse
+      );
+
+      if (Number(reponses[index]) === bonneIndex && bonneIndex >= 0) {
         bon++;
       }
     });
@@ -522,21 +630,24 @@ function QuizModule({ quiz, onReussi }) {
 
       {quiz.map((question, qi) => {
         const options = normaliserListeOptions(question.options);
+        const bonneIndex = obtenirBonneReponseIndex(
+          options,
+          question.bonneReponse ??
+          question.reponseCorrecte ??
+          question.bonne_reponse
+        );
 
         return (
           <div key={qi} className={styles.quizQuestion}>
             <strong>
-              Question {qi + 1} : {question.question}
+              Question {qi + 1} : {question.question || question.enonce}
             </strong>
 
             <div className={styles.quizOptions}>
               {options.map((option, oi) => {
                 const choisie = Number(reponses[qi]) === oi;
-                const bonne = resultat && Number(question.bonneReponse) === oi;
-                const fausse =
-                  resultat &&
-                  choisie &&
-                  Number(question.bonneReponse) !== oi;
+                const bonne = resultat && bonneIndex === oi;
+                const fausse = resultat && choisie && bonneIndex !== oi;
 
                 let classe = styles.quizOption;
                 if (choisie) classe += ` ${styles.quizOptionActive}`;
@@ -593,8 +704,6 @@ function QuizModule({ quiz, onReussi }) {
   );
 }
 
-/* EXERCICE INTERACTIF */
-
 function ExerciceInteractif({ bloc }) {
   const [choix, setChoix] = useState(null);
   const [verifie, setVerifie] = useState(false);
@@ -630,6 +739,7 @@ function ExerciceInteractif({ bloc }) {
     if (choix === null) return;
 
     const option = options[choix];
+
     let correcte = choix === bonneReponseIndex;
 
     if (
@@ -827,8 +937,6 @@ function ExerciceInteractif({ bloc }) {
   );
 }
 
-/* LECTEUR DES LEÇONS */
-
 function LecteurLecons({ blocs, quizFin, onQuizReussi }) {
   const [etape, setEtape] = useState(0);
 
@@ -892,7 +1000,7 @@ function LecteurLecons({ blocs, quizFin, onQuizReussi }) {
                 ? "Code"
                 : typeBloc === "exercice"
                   ? "Exercice"
-                  : typeBloc === "resume" || typeBloc === "résumé"
+                  : typeBloc === "resume"
                     ? "Résumé"
                     : "Leçon"}
               {" • "}{etape + 1}/{blocs.length}
@@ -922,7 +1030,7 @@ function LecteurLecons({ blocs, quizFin, onQuizReussi }) {
 
             {typeBloc === "exercice" && <ExerciceInteractif bloc={bloc} />}
 
-            {(typeBloc === "resume" || typeBloc === "résumé") && (
+            {typeBloc === "resume" && (
               <div className={styles.lessonText}>
                 {bloc.texte || bloc.consigne || ""}
                 {bloc.points.length > 0 && (
@@ -952,8 +1060,6 @@ function LecteurLecons({ blocs, quizFin, onQuizReussi }) {
     </div>
   );
 }
-
-/* CONTENU DU MODULE */
 
 function ModuleContenu({ module, onQuizReussi }) {
   const url = obtenirContenu(module);
@@ -1018,6 +1124,9 @@ function ModuleContenu({ module, onQuizReussi }) {
               allowFullScreen
             />
           </div>
+          <a href={url} target="_blank" rel="noopener noreferrer" className={styles.resourceLink}>
+            Ouvrir la vidéo dans un nouvel onglet <Icon name="arrow" size={16} />
+          </a>
         </section>
       );
     }
@@ -1043,6 +1152,8 @@ function ModuleContenu({ module, onQuizReussi }) {
   }
 
   if (type === "pdf") {
+    const urlPdf = drive || url;
+
     return (
       <section className={styles.contentCard}>
         <div className={styles.contentHeading}>
@@ -1053,7 +1164,7 @@ function ModuleContenu({ module, onQuizReussi }) {
           </div>
         </div>
         <div className={styles.pdfContainer}>
-          <iframe src={url} title={module.titreModule || "Document PDF"} />
+          <iframe src={urlPdf} title={module.titreModule || "Document PDF"} />
         </div>
         <a href={url} target="_blank" rel="noopener noreferrer" className={styles.resourceLink}>
           Ouvrir ou télécharger le PDF <Icon name="arrow" size={16} />
@@ -1071,14 +1182,22 @@ function ModuleContenu({ module, onQuizReussi }) {
           <p>Consultez cette ressource pour apprendre le contenu de ce module.</p>
         </div>
       </div>
+
+      <div className={styles.mediaContainer}>
+        <iframe
+          src={drive || url}
+          title={module.titreModule || "Ressource du module"}
+          loading="lazy"
+          referrerPolicy="no-referrer"
+        />
+      </div>
+
       <a href={url} target="_blank" rel="noopener noreferrer" className={styles.resourceLink}>
         Consulter la ressource <Icon name="arrow" size={16} />
       </a>
     </section>
   );
 }
-
-/* DETAIL DU MODULE */
 
 function ModuleDetail({ moduleId }) {
   const router = useRouter();
@@ -1375,8 +1494,6 @@ function ModuleDetail({ moduleId }) {
   );
 }
 
-/* CATALOGUE */
-
 function fusionnerFormations(disponibles, inscrites) {
   const map = new Map();
 
@@ -1386,6 +1503,7 @@ function fusionnerFormations(disponibles, inscrites) {
 
   inscrites.forEach((formation) => {
     const id = String(formation.numFormation);
+
     map.set(id, {
       ...(map.get(id) || {}),
       ...formation,
@@ -1546,6 +1664,7 @@ function CatalogueFormations() {
     const terme = recherche.toLowerCase();
 
     const correspondRecherche = titre.includes(terme) || description.includes(terme);
+
     const correspondFiltre =
       filtre === "toutes" ||
       (filtre === "inscrites" && formation.inscrit) ||
@@ -1707,8 +1826,11 @@ function CatalogueFormations() {
               (totalModules > 0 && modulesTermines >= totalModules);
 
             const quizFinal = obtenirQuizFinal(formation);
+
             const quizFinalAccessible =
-              formation.inscrit && tousModulesTermines && Boolean(quizFinal);
+              formation.inscrit &&
+              tousModulesTermines &&
+              Boolean(quizFinal);
 
             return (
               <article className={styles.formationCard} key={id ?? index}>
@@ -1933,8 +2055,6 @@ function CatalogueFormations() {
     </main>
   );
 }
-
-/* PAGE PRINCIPALE */
 
 function PageFormations() {
   const searchParams = useSearchParams();

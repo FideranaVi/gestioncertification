@@ -7,8 +7,6 @@ import {
   ArrowLeft, LayoutDashboard, Video, FileText, Link2, Type,
   Code2, PenLine, Sparkles, Plus, Trash2, ChevronUp, ChevronDown,
   Check, AlertTriangle, Trophy,
-  Settings2, Library, Save, X, Heading1, Hash, AlignLeft, Terminal,
-  Lightbulb, Target, HelpCircle, ListChecks, CircleCheck, GraduationCap,
 } from "lucide-react";
 import styles from "./modifier.module.css";
 import { obtenirApiFormateur } from "@/lib/api";
@@ -227,7 +225,7 @@ function FormulaireModification() {
     finally { setEnvoi(false); }
   };
 
-  if (chargement) return (<main className={styles.page}><div className={styles.container}><div className={styles.emptyLessons}><div className={styles.spinner}></div>Chargement du module...</div></div></main>);
+  if (chargement) return (<main className={styles.page}><div className={styles.container}><div className={styles.emptyLessons}>Chargement du module...</div></div></main>);
 
   const TYPE_CONTENU = [
     { v: "texte", Icon: Type, t: "Cours texte", d: "Texte + Code + Exercice + Quiz" },
@@ -248,7 +246,7 @@ function FormulaireModification() {
         <header className={styles.header}>
           <div>
             <Link href="/dashboard/formateur/modules" className={styles.back}><ArrowLeft size={16} /> Retour aux modules</Link>
-            <div><span className={styles.eyebrow}><GraduationCap size={13} /> Espace formateur</span></div>
+            <span className={styles.eyebrow}>ESPACE FORMATEUR</span>
             <h1>Modifier un module</h1>
             <p>Modifie tes leçons, ton quiz. Tout est libre, tu écris ce que tu veux.</p>
           </div>
@@ -256,25 +254,25 @@ function FormulaireModification() {
         </header>
 
         {erreur && <div className={styles.alertError}><AlertTriangle size={16} /> {erreur}</div>}
-        {succes && <div className={styles.alertSuccess}><CircleCheck size={16} /> {succes}</div>}
+        {succes && <div className={styles.alertSuccess}><Check size={16} /> {succes}</div>}
 
         <form onSubmit={enregistrer}>
           <section className={styles.section}>
             <div className={styles.sectionHeading}>
-              <div className={styles.sectionNumber}><Settings2 size={20} /></div>
-              <div><h2>Infos du module</h2><p>Ordre, titre et description.</p></div>
+              <div className={styles.sectionNumber}>01</div>
+              <div><h2>Infos du module</h2></div>
             </div>
             <div className={styles.formGrid}>
               <label className={styles.field}>
-                <span><Hash size={14} /> Ordre <b>*</b></span>
+                <span>Ordre <b>*</b></span>
                 <input type="number" name="ordre" min="1" value={form.ordre} onChange={modifierForm} required />
               </label>
               <label className={`${styles.field} ${styles.fullWidth}`}>
-                <span><Heading1 size={14} /> Titre du module <b>*</b></span>
+                <span>Titre du module <b>*</b></span>
                 <input type="text" name="titreModule" maxLength="150" placeholder="Écris le titre du module..." value={form.titreModule} onChange={modifierForm} required />
               </label>
               <label className={`${styles.field} ${styles.fullWidth}`}>
-                <span><AlignLeft size={14} /> Description</span>
+                <span>Description</span>
                 <textarea name="descriptionModule" maxLength="255" rows="2" placeholder="En 1 phrase, ce que l'apprenant va apprendre..." value={form.descriptionModule} onChange={modifierForm} />
               </label>
             </div>
@@ -282,22 +280,22 @@ function FormulaireModification() {
 
           <section className={styles.section}>
             <div className={styles.sectionHeading}>
-              <div className={styles.sectionNumber}><Library size={20} /></div>
-              <div><h2>Contenu</h2><p>Type de contenu et leçons.</p></div>
+              <div className={styles.sectionNumber}>02</div>
+              <div><h2>Contenu</h2></div>
             </div>
             <div className={styles.typeGrid}>
               {TYPE_CONTENU.map(({ v, Icon, t, d }) => (
                 <button key={v} type="button" className={`${styles.typeCard} ${form.typeContenu === v ? styles.typeActive : ""}`} onClick={() => setForm((a) => ({ ...a, typeContenu: v }))}>
-                  <span className={styles.typeEmoji}><Icon size={22} /></span>
+                  <span className={styles.typeEmoji}><Icon size={24} /></span>
                   <strong>{t}</strong><small>{d}</small>
-                  {form.typeContenu === v && <span className={styles.typeCheck}><Check size={12} /></span>}
+                  {form.typeContenu === v && <span className={styles.typeCheck}><Check size={14} /></span>}
                 </button>
               ))}
             </div>
 
             {!isTexte ? (
               <label className={`${styles.field} ${styles.fullWidth}`}>
-                <span><Link2 size={14} /> Lien <b>*</b></span>
+                <span>Lien <b>*</b></span>
                 <input type="url" name="urlContenu" value={form.urlContenu} onChange={modifierForm} required />
               </label>
             ) : (
@@ -306,7 +304,7 @@ function FormulaireModification() {
                 {blocs.map((bloc, i) => (
                   <div key={i} className={styles.blocCard}>
                     <div className={styles.blocHead}>
-                      <span className={styles.blocNum}><ListChecks size={14} /> Leçon {i + 1}</span>
+                      <span className={styles.blocNum}>Leçon {i + 1}</span>
                       <div className={styles.blocTypes}>
                         {TYPE_BLOC.map(({ v, Icon, t }) => (
                           <button key={v} type="button" className={`${styles.miniType} ${bloc.type === v ? styles.miniActive : ""}`} onClick={() => modifierBloc(i, "type", v)}>
@@ -317,29 +315,29 @@ function FormulaireModification() {
                       <div className={styles.blocActions}>
                         <button type="button" onClick={() => deplacerBloc(i, -1)} disabled={i === 0} title="Monter"><ChevronUp size={16} /></button>
                         <button type="button" onClick={() => deplacerBloc(i, 1)} disabled={i === blocs.length - 1} title="Descendre"><ChevronDown size={16} /></button>
-                        {blocs.length > 1 && <button type="button" className={styles.deleteBtn} onClick={() => supprimerBloc(i)} title="Supprimer la leçon"><Trash2 size={16} /></button>}
+                        {blocs.length > 1 && <button type="button" className={styles.deleteBtn} onClick={() => supprimerBloc(i)}><Trash2 size={16} /></button>}
                       </div>
                     </div>
                     <label className={styles.field}>
-                      <span><Heading1 size={14} /> Titre de la leçon</span>
+                      <span>Titre de la leçon</span>
                       <input type="text" placeholder="Écris le titre de la leçon..." value={bloc.titre} onChange={(e) => modifierBloc(i, "titre", e.target.value)} />
                     </label>
                     {bloc.type === "texte" && (
-                      <label className={styles.field}><span><AlignLeft size={14} /> Texte du cours <b>*</b></span>
+                      <label className={styles.field}><span>Texte du cours <b>*</b></span>
                         <textarea rows="5" placeholder="Écris ton cours ici..." value={bloc.texte} onChange={(e) => modifierBloc(i, "texte", e.target.value)} />
                       </label>
                     )}
                     {bloc.type === "code" && (
                       <div>
-                        <label className={styles.field}><span><Lightbulb size={14} /> Explication (optionnel)</span>
+                        <label className={styles.field}><span>Explication (optionnel)</span>
                           <textarea rows="2" placeholder="Explique ce que fait le code..." value={bloc.texte} onChange={(e) => modifierBloc(i, "texte", e.target.value)} />
                         </label>
                         <div className={styles.formGrid}>
-                          <label className={styles.field}><span><Terminal size={14} /> Langage / Logiciel</span>
+                          <label className={styles.field}><span>Langage / Logiciel</span>
                             <input type="text" placeholder="Écris ce que tu veux : C, Rust, Go, Kotlin, Dart, Word, Excel..." value={bloc.langage || ""} onChange={(e) => modifierBloc(i, "langage", e.target.value)} />
                             <small>Champ libre — tu écris ce que tu veux.</small>
                           </label>
-                          <label className={`${styles.field} ${styles.fullWidth}`}><span><Code2 size={14} /> Code <b>*</b></span>
+                          <label className={`${styles.field} ${styles.fullWidth}`}><span>Code <b>*</b></span>
                             <textarea className={styles.codeInput} rows="6" placeholder="Écris ton code / ta formule ici..." value={bloc.code} onChange={(e) => modifierBloc(i, "code", e.target.value)} />
                           </label>
                         </div>
@@ -347,27 +345,27 @@ function FormulaireModification() {
                     )}
                     {bloc.type === "exercice" && (
                       <div>
-                        <label className={styles.field}><span><Target size={14} /> Consigne <b>*</b></span>
+                        <label className={styles.field}><span>Consigne <b>*</b></span>
                           <textarea rows="2" placeholder="Écris la consigne..." value={bloc.consigne} onChange={(e) => modifierBloc(i, "consigne", e.target.value)} />
                         </label>
-                        <div className={styles.formGrid} style={{ marginBottom: 14 }}>
-                          <label className={styles.field}><span><Code2 size={14} /> Code avant le trou</span>
+                        <div className={styles.formGrid}>
+                          <label className={styles.field}><span>Code avant le trou</span>
                             <input type="text" value={bloc.codeAvant || ""} onChange={(e) => modifierBloc(i, "codeAvant", e.target.value)} />
                           </label>
-                          <label className={styles.field}><span><Code2 size={14} /> Code après le trou</span>
+                          <label className={styles.field}><span>Code après le trou</span>
                             <input type="text" value={bloc.codeApres || ""} onChange={(e) => modifierBloc(i, "codeApres", e.target.value)} />
                           </label>
                         </div>
-                        <label className={styles.field}><span><ListChecks size={14} /> Options cliquables <b>*</b></span>
+                        <label className={styles.field}><span>Options cliquables <b>*</b></span>
                           {(bloc.options || []).map((opt, oi) => (
-                            <div key={oi} className={styles.listRow}>
+                            <div key={oi} className={styles.optionRow} style={{ marginBottom: 6 }}>
                               <input type="text" placeholder={`Option ${oi + 1}`} value={opt} onChange={(e) => modifierListe(i, "options", oi, e.target.value)} />
-                              <button type="button" className={styles.deleteBtn} onClick={() => supprimerListe(i, "options", oi)} title="Supprimer l'option"><X size={16} /></button>
+                              <button type="button" className={styles.deleteBtn} onClick={() => supprimerListe(i, "options", oi)}>×</button>
                             </div>
                           ))}
-                          <div><button type="button" className={styles.addBtn} onClick={() => ajouterListe(i, "options")}><Plus size={15} /> Ajouter une option</button></div>
+                          <button type="button" className={styles.addBtn} onClick={() => ajouterListe(i, "options")}>+ Ajouter une option</button>
                         </label>
-                        <label className={styles.field}><span><CircleCheck size={14} /> Bonne réponse <b>*</b></span>
+                        <label className={styles.field}><span>Bonne réponse <b>*</b></span>
                           <select value={bloc.bonneReponse || ""} onChange={(e) => modifierBloc(i, "bonneReponse", e.target.value)}>
                             <option value="">-- Choisir --</option>
                             {(bloc.options || []).filter((o) => o?.trim()).map((o, oi) => <option key={oi} value={o}>{o}</option>)}
@@ -377,17 +375,17 @@ function FormulaireModification() {
                     )}
                     {bloc.type === "resume" && (
                       <div>
-                        <label className={styles.field}><span><Sparkles size={14} /> Points à retenir <b>*</b></span>
+                        <label className={styles.field}><span>Points à retenir <b>*</b></span>
                           {(bloc.points || []).map((pt, pi) => (
-                            <div key={pi} className={styles.listRow}>
+                            <div key={pi} className={styles.optionRow} style={{ marginBottom: 6 }}>
                               <Sparkles size={16} />
                               <input type="text" placeholder="Écris un point à retenir..." value={pt} onChange={(e) => modifierListe(i, "points", pi, e.target.value)} />
-                              <button type="button" className={styles.deleteBtn} onClick={() => supprimerListe(i, "points", pi)} title="Supprimer le point"><X size={16} /></button>
+                              <button type="button" className={styles.deleteBtn} onClick={() => supprimerListe(i, "points", pi)}>×</button>
                             </div>
                           ))}
-                          <div><button type="button" className={styles.addBtn} onClick={() => ajouterListe(i, "points")}><Plus size={15} /> Ajouter un point</button></div>
+                          <button type="button" className={styles.addBtn} onClick={() => ajouterListe(i, "points")}>+ Ajouter un point</button>
                         </label>
-                        <label className={styles.field}><span><ArrowLeft size={14} style={{ transform: "rotate(180deg)" }} /> Dans la prochaine leçon...</span>
+                        <label className={styles.field}><span>Dans la prochaine leçon...</span>
                           <textarea rows="2" placeholder="Écris ce que l'apprenant verra après..." value={bloc.prochaineLecon || ""} onChange={(e) => modifierBloc(i, "prochaineLecon", e.target.value)} />
                         </label>
                       </div>
@@ -407,17 +405,17 @@ function FormulaireModification() {
           {isTexte && (
             <section className={styles.section}>
               <div className={styles.sectionHeading}>
-                <div className={styles.sectionNumber}><Trophy size={20} /></div>
-                <div><h2>Quiz de fin de module</h2><p>Questions à 4 options, une seule bonne réponse.</p></div>
+                <div className={styles.sectionNumber}>03</div>
+                <div><h2>Quiz de fin de module</h2></div>
               </div>
               <div className={styles.quizInfo}><Trophy size={18} /><p>Pour débloquer le module suivant.</p></div>
               {quizFin.map((q, qi) => (
                 <div key={qi} className={styles.quizCard}>
                   <div className={styles.blocHead}>
-                    <span className={styles.blocNum}><HelpCircle size={14} /> Question {qi + 1}</span>
-                    {quizFin.length > 1 && <button type="button" className={styles.deleteBtn} onClick={() => supprimerQuestion(qi)} title="Supprimer la question"><Trash2 size={16} /></button>}
+                    <span className={styles.blocNum}>Question {qi + 1}</span>
+                    {quizFin.length > 1 && <button type="button" className={styles.deleteBtn} onClick={() => supprimerQuestion(qi)}><Trash2 size={16} /></button>}
                   </div>
-                  <label className={styles.field}><span><HelpCircle size={14} /> Question <b>*</b></span>
+                  <label className={styles.field}><span>Question <b>*</b></span>
                     <input type="text" placeholder="Écris ta question..." value={q.question} onChange={(e) => modifierQuiz(qi, "question", e.target.value)} />
                   </label>
                   <div className={styles.optionsGrid}>
@@ -426,22 +424,22 @@ function FormulaireModification() {
                         <input type="radio" name={`bonne-${qi}`} checked={q.bonneReponse === oi} onChange={() => modifierQuiz(qi, "bonneReponse", oi)} />
                         <span>{["A", "B", "C", "D"][oi]}</span>
                         <input type="text" placeholder={`Option ${["A", "B", "C", "D"][oi]}`} value={opt} onChange={(e) => modifierOption(qi, oi, e.target.value)} />
-                        {q.bonneReponse === oi && <b className={styles.badgeCorrect}><Check size={12} /> Bonne réponse</b>}
+                        {q.bonneReponse === oi && <b className={styles.badgeCorrect}><Check size={13} /> Bonne réponse</b>}
                       </label>
                     ))}
                   </div>
                   {q.question.trim() && q.options.some((o) => !String(o || "").trim()) && (
-                    <small className={styles.inlineWarn}><AlertTriangle size={14} /> Remplis les 4 options pour que cette question soit acceptée.</small>
+                    <small style={{ color: "#d93025" }}>⚠ Remplis les 4 options pour que cette question soit acceptée.</small>
                   )}
                 </div>
               ))}
-              <button type="button" className={styles.addBtn} onClick={ajouterQuestion}><Plus size={15} /> Ajouter une question</button>
+              <button type="button" className={styles.addBtn} onClick={ajouterQuestion}>+ Ajouter une question</button>
             </section>
           )}
 
           <footer className={styles.footer}>
-            <Link href="/dashboard/formateur/modules" className={styles.cancelButton}><X size={15} /> Annuler</Link>
-            <button type="submit" className={styles.submitButton} disabled={envoi || chargement}><Save size={15} /> {envoi ? "Enregistrement..." : "Enregistrer les modifications"}</button>
+            <Link href="/dashboard/formateur/modules" className={styles.cancelButton}>Annuler</Link>
+            <button type="submit" className={styles.submitButton} disabled={envoi || chargement}>{envoi ? "Enregistrement..." : "Enregistrer les modifications →"}</button>
           </footer>
         </form>
       </div>
