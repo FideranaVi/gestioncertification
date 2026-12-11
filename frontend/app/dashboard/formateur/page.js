@@ -100,6 +100,25 @@ async function apiRequest(endpoint, options = {}) {
   return data;
 }
 
+/* Appel POST vers les routes IA (/api/ai/...) */
+async function apiAi(endpoint, body) {
+  const token = obtenirToken();
+  if (!token) throw new ApiError("Votre session a expiré.", 401);
+  let res;
+  try {
+    res = await fetch(`${API_AI}${endpoint}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      body: JSON.stringify(body),
+    });
+  } catch {
+    throw new ApiError("Impossible de contacter le serveur. Vérifiez le backend.");
+  }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new ApiError(data.message || "Erreur IA", res.status);
+  return data;
+}
+
 function extraireListe(data, propriete) {
   if (Array.isArray(data)) return data;
   if (Array.isArray(data?.[propriete])) return data[propriete];
@@ -320,6 +339,13 @@ export default function FormateurDashboard() {
   const [dernierQuizIA, setDernierQuizIA] = useState(null);
   const [creationIA, setCreationIA] = useState(false);
   const [progressionIA, setProgressionIA] = useState("");
+  // formation existante concernée (ajout de module / quiz final) + options du quiz final
+  const [formationCibleIA, setFormationCibleIA] = useState("");
+  const [dernierQuizFinalIA, setDernierQuizFinalIA] = useState(null);
+  const [enregistrementIA, setEnregistrementIA] = useState(false);
+  const [quizFinalAuto, setQuizFinalAuto] = useState(true);
+  const [nbQuestionsFinal, setNbQuestionsFinal] = useState(10);
+  const [difficulteFinal, setDifficulteFinal] = useState("mixte");
   const chatFinRef = useRef(null);
 
   useEffect(() => {
@@ -338,7 +364,7 @@ export default function FormateurDashboard() {
       const res = await fetch(`${API_AI}/ai/chat`, {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ message: texte }),
+        body: JSON.stringify({ message: texte, numFormation: formationCibleIA ? Number(formationCibleIA) : undefined }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.message || "Erreur IA");
@@ -346,6 +372,7 @@ export default function FormateurDashboard() {
       if (data.action === "creer_formation" && data.formation) setDerniereFormationIA(data.formation);
       if (data.action === "creer_module" && data.module) setDernierModuleIA(data.module);
       if (data.action === "generer_quiz" && data.questions) setDernierQuizIA(data.questions);
+      if (data.action === "quiz_final" && data.quizFinal) setDernierQuizFinalIA(data.quizFinal);
     } catch (err) {
       setMessages((p) => [...p, { role: "ia", texte: "Erreur : " + err.message }]);
     } finally {
@@ -413,15 +440,34 @@ export default function FormateurDashboard() {
         }
       }
 
+      // quiz final (évaluation du certificat) généré à partir des modules créés
+      let infoQuizFinal = "";
+      let erreurQuizFinal = "";
+      if (quizFinalAuto && crees > 0) {
+        setProgressionIA("Génération du quiz final (certificat)...");
+        try {
+          const dq = await apiAi("/ai/quiz-final", {
+            numFormation: Number(numFormation),
+            nombreQuestions: Number(nbQuestionsFinal) || 10,
+            difficulte: difficulteFinal,
+          });
+          infoQuizFinal = ` Quiz final créé (${dq.questions?.length ?? nbQuestionsFinal} questions).`;
+        } catch (err) {
+          erreurQuizFinal = err.message;
+        }
+      }
+
       await chargerDashboard();
       setDerniereFormationIA(null);
       setChatOuvert(false);
       setProgressionIA("");
 
       if (echecs.length > 0) {
-        afficherMessage(`Formation créée, mais ${echecs.length} module(s) non créé(s) : ${echecs.join(" | ")}`, "erreur");
+        afficherMessage(`Formation créée, mais ${echecs.length} module(s) non créé(s) : ${echecs.join(" | ")}${infoQuizFinal}${erreurQuizFinal ? ` Quiz final non créé : ${erreurQuizFinal}` : ""}`, "erreur");
+      } else if (erreurQuizFinal) {
+        afficherMessage(`Formation créée avec ${crees} module(s), mais le quiz final n'a pas pu être créé : ${erreurQuizFinal}`, "erreur");
       } else {
-        afficherMessage(`Formation créée avec ${crees} module(s).`);
+        afficherMessage(`Formation créée avec ${crees} module(s).${infoQuizFinal}`);
       }
     } catch (err) {
       afficherMessage("Impossible de créer la formation de l'IA : " + err.message, "erreur");
@@ -442,6 +488,54 @@ export default function FormateurDashboard() {
     if (!dernierQuizIA) return;
     localStorage.setItem("quizIA", JSON.stringify(dernierQuizIA));
     router.push("/dashboard/formateur/quiz/creer?ia=1");
+  }
+
+  /* Ajoute le module généré par l'IA à une formation DÉJÀ créée (ordre = dernier module + 1) */
+  async function ajouterModuleIAALaFormation() {
+    if (!dernierModuleIA || creationIA) return;
+    if (!formationCibleIA) {
+      afficherMessage("Choisis d'abord la formation concernée dans la liste du chat.", "erreur");
+      return;
+    }
+    const formation = formations.find((f) => String(f.numFormation) === String(formationCibleIA));
+    if (formation && !estActif(formation)) {
+      afficherMessage(`La formation "${formation.titre}" a été désactivée par l'administrateur. Vous ne pouvez pas lui ajouter de module.`, "erreur");
+      return;
+    }
+    setCreationIA(true);
+    setProgressionIA("Ajout du module à la formation...");
+    try {
+      const existants = obtenirModules(formationCibleIA);
+      const ordre = existants.reduce((max, m) => Math.max(max, Number(m.ordre) || 0), 0) + 1;
+      const normalise = normaliserModulesIA({ modules: [dernierModuleIA] })[0];
+      await creerUnModuleIA({ ...normalise, ordre }, formationCibleIA);
+      await chargerDashboard();
+      setDernierModuleIA(null);
+      setChatOuvert(false);
+      afficherMessage(`Module « ${normalise.titreModule} » ajouté à la formation « ${formation?.titre || `#${formationCibleIA}`} ».`);
+    } catch (err) {
+      afficherMessage("Impossible d'ajouter le module : " + err.message, "erreur");
+    } finally {
+      setCreationIA(false);
+      setProgressionIA("");
+    }
+  }
+
+  /* Enregistre le quiz final généré par le chat (évaluation du certificat) */
+  async function enregistrerQuizFinalIA() {
+    if (!dernierQuizFinalIA || enregistrementIA) return;
+    setEnregistrementIA(true);
+    try {
+      const d = dernierQuizFinalIA;
+      await apiAi("/ai/quiz-final", { numFormation: d.numFormation, quiz: d.quiz, questions: d.questions });
+      setDernierQuizFinalIA(null);
+      setChatOuvert(false);
+      afficherMessage("Quiz final enregistré : l'évaluation de la formation est prête pour le certificat.");
+    } catch (err) {
+      afficherMessage("Impossible d'enregistrer le quiz final : " + err.message, "erreur");
+    } finally {
+      setEnregistrementIA(false);
+    }
   }
 
   const changerPhoto = (e) => {
@@ -869,6 +963,19 @@ export default function FormateurDashboard() {
             <div className={styles.chatHeaderTitle}><span className={styles.chatHeaderIcon}><IconeIA size={22} /></span><div><strong>Assistant IA</strong><small>Formation • Module • Quiz</small></div></div>
             <button type="button" onClick={() => setChatOuvert(false)} className={styles.chatClose} aria-label="Fermer l'assistant"><X size={18} /></button>
           </div>
+          <div style={{ padding: "8px 12px", borderBottom: "1px solid #e4e6eb", display: "flex", flexDirection: "column", gap: 4 }}>
+            <label style={{ fontSize: 12, color: "#65676b" }}>Formation concernée (pour ajouter un module ou créer son quiz final)</label>
+            <select
+              value={formationCibleIA}
+              onChange={(e) => setFormationCibleIA(e.target.value)}
+              style={{ padding: "6px 8px", border: "1px solid #e4e6eb", borderRadius: 8, background: "#fff", color: "#1c1e21", fontSize: 13 }}
+            >
+              <option value="">Aucune (nouvelle formation)</option>
+              {formations.filter(estActif).map((f) => (
+                <option key={f.numFormation} value={f.numFormation}>{f.titre}</option>
+              ))}
+            </select>
+          </div>
           <div className={styles.chatMessages}>
             {messages.map((m, i) => (
               <div key={i} className={m.role === "moi" ? styles.msgMoi : styles.msgIA}>{m.texte}</div>
@@ -879,6 +986,37 @@ export default function FormateurDashboard() {
           {derniereFormationIA && (
             <div className={styles.chatAction}>
               <p>Formation prête : <strong>{derniereFormationIA.titre}</strong> — {normaliserModulesIA(derniereFormationIA).length} module(s)</p>
+              {!creationIA && (
+                <div style={{ display: "flex", flexDirection: "column", gap: 6, margin: "6px 0 10px", fontSize: 13 }}>
+                  <label style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                    <input type="checkbox" checked={quizFinalAuto} onChange={(e) => setQuizFinalAuto(e.target.checked)} />
+                    Générer aussi le quiz final (pour le certificat)
+                  </label>
+                  {quizFinalAuto && (
+                    <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+                      <input
+                        type="number"
+                        min={3}
+                        max={30}
+                        value={nbQuestionsFinal}
+                        onChange={(e) => setNbQuestionsFinal(e.target.value)}
+                        style={{ width: 64, padding: "5px 8px", border: "1px solid #e4e6eb", borderRadius: 8 }}
+                      />
+                      <span>questions</span>
+                      <select
+                        value={difficulteFinal}
+                        onChange={(e) => setDifficulteFinal(e.target.value)}
+                        style={{ padding: "5px 8px", border: "1px solid #e4e6eb", borderRadius: 8, background: "#fff" }}
+                      >
+                        <option value="mixte">Difficulté mixte</option>
+                        <option value="facile">Facile</option>
+                        <option value="moyen">Moyen</option>
+                        <option value="difficile">Difficile</option>
+                      </select>
+                    </div>
+                  )}
+                </div>
+              )}
               {creationIA && <p style={{ color: "#4a6b8a" }}>{progressionIA}</p>}
               <button type="button" onClick={utiliserFormationIA} disabled={creationIA} className={styles.primaryButton}>
                 {creationIA ? "Création en cours..." : "Utiliser cette formation"}
@@ -888,7 +1026,19 @@ export default function FormateurDashboard() {
           {dernierModuleIA && (
             <div className={styles.chatAction}>
               <p>Module prêt : <strong>{dernierModuleIA.titreModule || dernierModuleIA.titre}</strong></p>
-              <button type="button" onClick={utiliserModuleIA} className={styles.primaryButton}>Utiliser ce module</button>
+              {creationIA && <p style={{ color: "#4a6b8a" }}>{progressionIA}</p>}
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                <button
+                  type="button"
+                  onClick={ajouterModuleIAALaFormation}
+                  disabled={creationIA || !formationCibleIA}
+                  title={formationCibleIA ? "Ajouter ce module à la formation choisie" : "Choisis d'abord la formation concernée en haut du chat"}
+                  className={styles.primaryButton}
+                >
+                  {creationIA ? "Ajout en cours..." : "Ajouter à la formation choisie"}
+                </button>
+                <button type="button" onClick={utiliserModuleIA} className={styles.primaryButton}>Utiliser ce module</button>
+              </div>
             </div>
           )}
           {dernierQuizIA && (
@@ -897,6 +1047,22 @@ export default function FormateurDashboard() {
               <button type="button" onClick={utiliserQuizIA} className={styles.primaryButton}>Utiliser dans un quiz</button>
             </div>
           )}
+          {dernierQuizFinalIA && (() => {
+            const qs = dernierQuizFinalIA.questions || [];
+            const nb = (d) => qs.filter((q) => q.difficulte === d).length;
+            const f = formations.find((x) => String(x.numFormation) === String(dernierQuizFinalIA.numFormation));
+            return (
+              <div className={styles.chatAction}>
+                <p>
+                  Quiz final prêt{f ? <> pour <strong>{f.titre}</strong></> : null} : <strong>{qs.length} questions</strong>
+                  {" "}({nb("facile")} facile(s), {nb("moyen")} moyenne(s), {nb("difficile")} difficile(s))
+                </p>
+                <button type="button" onClick={enregistrerQuizFinalIA} disabled={enregistrementIA} className={styles.primaryButton}>
+                  {enregistrementIA ? "Enregistrement..." : "Enregistrer comme quiz final"}
+                </button>
+              </div>
+            );
+          })()}
           <form onSubmit={envoyerMessageChat} className={styles.chatForm}>
             <input value={message} onChange={(e) => setMessage(e.target.value)} placeholder="Ex : Crée une formation sur Python..." />
             <button type="submit" disabled={chatLoading} aria-label="Envoyer"><Send size={18} /></button>

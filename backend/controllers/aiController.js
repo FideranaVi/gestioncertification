@@ -8,7 +8,7 @@ const {
   Module: ModuleModel,
 } = require("../models");
 
-const VERSION = "Learning Pro AI v8.1";
+const VERSION = "Learning Pro AI v9.0";
 const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
 const GROQ_MODEL = "openai/gpt-oss-120b";
 
@@ -20,6 +20,9 @@ const LANGUES = {
   pt: "portugais",
   de: "allemand",
 };
+
+// Points par difficulté pour le quiz final (mets 1 partout si tu veux que toutes les questions pèsent pareil)
+const POINTS_PAR_DIFFICULTE = { facile: 1, moyen: 2, difficile: 3 };
 
 const obtenirHeureMadagascar = () => {
   const date = new Date(Date.now() + 3 * 60 * 60 * 1000);
@@ -147,7 +150,8 @@ const extraireJSON = (texte) => {
   return null;
 };
 
-const appelerGroq = async (messages, temperature = 0.7) => {
+// options = { maxTokens, timeout } : les formations complètes ont besoin de plus de place
+const appelerGroq = async (messages, temperature = 0.7, options = {}) => {
   if (!process.env.GROQ_API_KEY) return null;
 
   try {
@@ -161,9 +165,9 @@ const appelerGroq = async (messages, temperature = 0.7) => {
         model: GROQ_MODEL,
         messages,
         temperature,
-        max_tokens: 7000,
+        max_tokens: options.maxTokens || 7000,
       }),
-      signal: AbortSignal.timeout(45000),
+      signal: AbortSignal.timeout(options.timeout || 60000),
     });
 
     if (!response.ok) {
@@ -180,7 +184,7 @@ const appelerGroq = async (messages, temperature = 0.7) => {
   }
 };
 
-const appelerPollinations = async (messages) => {
+const appelerPollinations = async (messages, options = {}) => {
   try {
     const prompt = messages
       .map((m) => `${m.role}: ${m.content}`)
@@ -189,7 +193,7 @@ const appelerPollinations = async (messages) => {
     const url = `https://text.pollinations.ai/${encodeURIComponent(prompt)}`;
 
     const response = await fetch(url, {
-      signal: AbortSignal.timeout(45000),
+      signal: AbortSignal.timeout(options.timeout || 60000),
     });
 
     if (!response.ok) return null;
@@ -201,7 +205,7 @@ const appelerPollinations = async (messages) => {
   }
 };
 
-const appelerGemini = async (messages) => {
+const appelerGemini = async (messages, options = {}) => {
   const cle = process.env.GEMINI_API_KEY;
   if (!cle) return null;
 
@@ -227,10 +231,10 @@ const appelerGemini = async (messages) => {
           contents,
           generationConfig: {
             temperature: 0.7,
-            maxOutputTokens: 7000,
+            maxOutputTokens: options.maxTokens || 7000,
           },
         }),
-        signal: AbortSignal.timeout(45000),
+        signal: AbortSignal.timeout(options.timeout || 60000),
       }
     );
 
@@ -252,16 +256,16 @@ const appelerGemini = async (messages) => {
   }
 };
 
-const appelerIA = async (messages, temperature = 0.7) => {
-  const groq = await appelerGroq(messages, temperature);
+const appelerIA = async (messages, temperature = 0.7, options = {}) => {
+  const groq = await appelerGroq(messages, temperature, options);
   if (groq) return { texte: groq, source: "Groq" };
 
-  const pollinations = await appelerPollinations(messages);
+  const pollinations = await appelerPollinations(messages, options);
   if (pollinations) {
     return { texte: pollinations, source: "Pollinations" };
   }
 
-  const gemini = await appelerGemini(messages);
+  const gemini = await appelerGemini(messages, options);
   if (gemini) return { texte: gemini, source: "Gemini" };
 
   throw new Error(
@@ -269,13 +273,14 @@ const appelerIA = async (messages, temperature = 0.7) => {
   );
 };
 
-const demanderJSON = async (system, prompt, temperature = 0.7) => {
+const demanderJSON = async (system, prompt, temperature = 0.7, options = {}) => {
   const resultat = await appelerIA(
     [
       { role: "system", content: system },
       { role: "user", content: prompt },
     ],
-    temperature
+    temperature,
+    options
   );
 
   const json = extraireJSON(resultat.texte);
@@ -285,6 +290,61 @@ const demanderJSON = async (system, prompt, temperature = 0.7) => {
   }
 
   return { data: json, source: resultat.source };
+};
+
+/* ============================================================
+   DIFFICULTÉ (facile / moyen / difficile)
+   ============================================================ */
+const sansAccent = (v) =>
+  String(v || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+
+const normaliserDifficulte = (d) => {
+  const t = sansAccent(d);
+  if (/facile|easy|debutant|simple/.test(t)) return "facile";
+  if (/difficile|hard|avance|expert|complexe/.test(t)) return "difficile";
+  return "moyen";
+};
+
+// Difficulté demandée dans un message de chat : facile / moyen / difficile / mixte
+const detecterDifficulte = (message = "") => {
+  const t = sansAccent(message);
+  if (/\b(facile|facilite|easy|debutant)\b/.test(t)) return "facile";
+  if (/\b(difficile|hard|avance|expert)\b/.test(t)) return "difficile";
+  if (/\b(moyen|moyenne|intermediaire|medium)\b/.test(t)) return "moyen";
+  return "mixte";
+};
+
+const detecterNombreQuestions = (message = "", defaut = 10) => {
+  const m = String(message).match(/(\d{1,2})\s*questions?/i);
+  const n = m ? Number(m[1]) : defaut;
+  return Math.min(Math.max(n || defaut, 3), 30);
+};
+
+// Enregistre la difficulté SEULEMENT si le modèle a une colonne compatible (sinon on ne casse rien)
+const NOMS_COLONNE_DIFFICULTE = ["difficulte", "niveauDifficulte", "niveau"];
+const champDifficulte = (Model, valeur) => {
+  if (!valeur) return {};
+  const attrs = Model?.rawAttributes || {};
+  const cible = valeur === "mixte" ? "mixte" : normaliserDifficulte(valeur);
+
+  for (const nom of NOMS_COLONNE_DIFFICULTE) {
+    const col = attrs[nom];
+    if (!col || col.references) continue;
+
+    const cle = col.type?.key;
+
+    if (cle === "ENUM") {
+      const valeurs = col.values || col.type?.values || [];
+      const trouve =
+        valeurs.find((x) => sansAccent(x) === cible) ??
+        (cible === "mixte" ? valeurs.find((x) => sansAccent(x) === "moyen") : undefined);
+      return trouve ? { [nom]: trouve } : {};
+    }
+
+    if (cle === "STRING" || cle === "TEXT") return { [nom]: cible };
+  }
+
+  return {};
 };
 
 const normaliserQuestions = (questions = []) => {
@@ -351,14 +411,27 @@ const normaliserQuestions = (questions = []) => {
       enonce: String(q.enonce || q.question || `Question ${index + 1}`).trim(),
       points: Number(q.points) > 0 ? Number(q.points) : 1,
       explication: String(q.explication || ""),
+      difficulte: normaliserDifficulte(q.difficulte),
       reponses,
     };
   });
 };
 
-// AJOUT - sans enlever ton format : convertit quizFin IA vers format moduleController
-// moduleController veut { question, options[4], bonneReponse: index }
-// Ton ancien format { enonce, reponses: [{libelle, esCorrect}] } est gardé dans normaliserQuestions
+// Convertit quizFin IA vers le format moduleController : { question, options[4], bonneReponse: index }
+// Accepte les 2 formats : { options[], bonneReponse } OU { reponses: [{libelle, esCorrect}] }
+const lireIndexBonneReponse = (q, options) => {
+  const brut = q.bonneReponse ?? q.indexBonneReponse ?? q.reponseCorrecte;
+  if (typeof brut === "number" && Number.isInteger(brut)) return brut;
+  if (typeof brut === "string" && brut.trim()) {
+    const s = brut.trim();
+    if (/^[A-Da-d]$/.test(s)) return s.toUpperCase().charCodeAt(0) - 65;
+    if (/^\d+$/.test(s)) return Number(s);
+    const idx = options.findIndex((o) => o.toLowerCase() === s.toLowerCase());
+    if (idx >= 0) return idx;
+  }
+  return 0;
+};
+
 const normaliserQuizFinModule = (quizFin = []) => {
   let liste = quizFin;
   if (typeof liste === "string") {
@@ -371,7 +444,7 @@ const normaliserQuizFinModule = (quizFin = []) => {
     let bonneReponse = 0;
     if (Array.isArray(q.options)) {
       options = q.options.map((o) => String(typeof o === "string" ? o : o.libelle || o.texte || "").trim()).filter(Boolean);
-      bonneReponse = Number(q.bonneReponse ?? 0) || 0;
+      bonneReponse = lireIndexBonneReponse(q, options);
     } else if (Array.isArray(q.reponses)) {
       options = q.reponses.map((r) => String(typeof r === "string" ? r : r.libelle || r.texte || "").trim()).filter(Boolean);
       const idx = q.reponses.findIndex((r) => typeof r === "object" && (r.esCorrect ?? r.estCorrecte ?? r.correct ?? r.isCorrect));
@@ -385,6 +458,7 @@ const normaliserQuizFinModule = (quizFin = []) => {
     return {
       question, enonce: question, options, bonneReponse,
       typeQuestion: q.typeQuestion || "choix_multiple",
+      difficulte: normaliserDifficulte(q.difficulte),
       points: Number(q.points) > 0 ? Number(q.points) : 1,
       explication: String(q.explication || ""),
       reponses: options.map((libelle, i) => ({ libelle, esCorrect: i === bonneReponse })),
@@ -397,9 +471,11 @@ const normaliserBloc = (bloc, index) => {
     ? bloc.type
     : "texte";
 
-  // AJOUT : on garde ton ancien champ "contenu", on AJOUTE "texte" / "consigne" / "points"
-  // pour que moduleController.nettoyerBlocs ne filtre plus le bloc (avant il voyait texte vide)
-  const texteCommun = String(bloc.texte ?? bloc.contenu ?? bloc.description ?? "").trim();
+  // On garde le champ "contenu", on AJOUTE "texte" / "consigne" / "points"
+  // pour que moduleController.nettoyerBlocs ne filtre pas le bloc
+  const texteCommun = String(
+    bloc.texte || bloc.contenu || bloc.description || bloc.explication || ""
+  ).trim();
 
   if (type === "code") {
     return {
@@ -408,7 +484,6 @@ const normaliserBloc = (bloc, index) => {
       langage: bloc.langage || "javascript",
       code: bloc.code || bloc.contenu || "",
       explication: bloc.explication || "",
-      // champs ajoutés pour moduleController
       contenu: bloc.contenu || bloc.code || texteCommun,
       texte: texteCommun,
       consigne: "",
@@ -423,22 +498,30 @@ const normaliserBloc = (bloc, index) => {
 
   if (type === "exercice") {
     const options = Array.isArray(bloc.options)
-      ? bloc.options.map((o) => String(typeof o === "string" ? o : o.libelle || "").trim()).filter(Boolean)
+      ? bloc.options.map((o) => String(typeof o === "string" ? o : o.libelle || o.texte || "").trim()).filter(Boolean)
       : [];
+    const optionsFinales = options.length >= 2 ? options : ["Option A", "Option B"];
+
+    // la bonne réponse doit être EXACTEMENT l'une des options
+    let bonne = String(bloc.bonneReponse ?? bloc.solution ?? "").trim();
+    if (!optionsFinales.includes(bonne)) {
+      const proche = optionsFinales.find((o) => o.toLowerCase() === bonne.toLowerCase());
+      bonne = proche || optionsFinales[0];
+    }
+
     return {
       type: "exercice",
       titre: bloc.titre || `Exercice ${index + 1}`,
       consigne: bloc.consigne || bloc.contenu || "",
       solution: bloc.solution || "",
-      // champs ajoutés pour moduleController
       contenu: bloc.contenu || bloc.consigne || texteCommun,
       texte: texteCommun,
       code: String(bloc.code || ""),
       langage: String(bloc.langage || ""),
       codeAvant: String(bloc.codeAvant || ""),
       codeApres: String(bloc.codeApres || ""),
-      options: options.length >= 2 ? options : ["Option A", "Option B"],
-      bonneReponse: String(bloc.bonneReponse ?? bloc.solution ?? options[0] ?? "Option A"),
+      options: optionsFinales,
+      bonneReponse: bonne,
       points: [],
       prochaineLecon: String(bloc.prochaineLecon || ""),
     };
@@ -451,7 +534,6 @@ const normaliserBloc = (bloc, index) => {
       type: "resume",
       titre: bloc.titre || `À retenir ${index + 1}`,
       contenu: bloc.contenu || texteCommun,
-      // champs ajoutés pour moduleController
       texte: texteCommun,
       code: "",
       langage: "",
@@ -469,7 +551,6 @@ const normaliserBloc = (bloc, index) => {
     type,
     titre: bloc.titre || `Partie ${index + 1}`,
     contenu: bloc.contenu || bloc.texte || "",
-    // champ ajouté pour moduleController
     texte: texteCommun,
     code: String(bloc.code || ""),
     langage: String(bloc.langage || ""),
@@ -481,6 +562,42 @@ const normaliserBloc = (bloc, index) => {
     points: [],
     prochaineLecon: String(bloc.prochaineLecon || ""),
   };
+};
+
+// Liens de recherche (YouTube / Google) : l'IA ne peut pas vérifier de vraies URL, donc on ne les invente jamais
+const genererLienReel = (terme, type = "video") => {
+  const recherche = encodeURIComponent(terme || "formation");
+
+  if (type === "video") {
+    return `https://www.youtube.com/results?search_query=${recherche}`;
+  }
+
+  if (type === "pdf") {
+    return `https://www.google.com/search?q=${recherche}+filetype%3Apdf`;
+  }
+
+  return `https://www.google.com/search?q=${recherche}`;
+};
+
+// Ressources (vidéo / pdf / lien) proposées par l'IA : { type, titre, recherche } -> { type, titre, url }
+const construireRessources = (module = {}) => {
+  const brutes = Array.isArray(module.ressources) ? module.ressources : [];
+
+  return brutes
+    .map((r) => {
+      const type = ["video", "pdf", "url"].includes(r?.type) ? r.type : "url";
+      const titre = String(r?.titre || "").trim();
+      if (!titre) return null;
+      const recherche = String(r?.recherche || titre).trim();
+      return {
+        type,
+        titre: titre.slice(0, 100),
+        description: "",
+        url: genererLienReel(recherche, type),
+      };
+    })
+    .filter(Boolean)
+    .slice(0, 5);
 };
 
 const normaliserModulePourBDD = (module = {}, index = 1) => {
@@ -539,39 +656,33 @@ const normaliserModulePourBDD = (module = {}, index = 1) => {
     ];
   }
 
-  let quizFin = normaliserQuestions(
+  // quizFin au format moduleController (question / options[4] / bonneReponse + difficulte)
+  let quizFinModule = normaliserQuizFinModule(
     contenuSource.quizFin || module.quizFin || module.questions || []
   );
 
-  if (quizFin.length === 0) {
-    quizFin = [
+  if (quizFinModule.length === 0) {
+    quizFinModule = normaliserQuizFinModule([
       {
-        typeQuestion: "choix_multiple",
         enonce: `Quel est l'objectif principal du module « ${titreModule} » ?`,
-        points: 1,
-        explication: "",
-        reponses: [
-          {
-            libelle: descriptionModule || "Comprendre les notions abordées",
-            esCorrect: true,
-          },
-          {
-            libelle: "Ignorer les notions abordées",
-            esCorrect: false,
-          },
-          {
-            libelle: "Éviter la pratique",
-            esCorrect: false,
-          },
+        difficulte: "facile",
+        options: [
+          descriptionModule || "Comprendre les notions abordées",
+          "Ignorer les notions abordées",
+          "Éviter la pratique",
+          "Ne rien apprendre",
         ],
+        bonneReponse: 0,
       },
-    ];
+    ]);
   }
 
-  // AJOUT : quizFin au format moduleController, en plus de ton format
-  const quizFinModule = normaliserQuizFinModule(quizFin);
+  // ancien format gardé (enonce / reponses[{libelle, esCorrect}])
+  const quizFin = normaliserQuestions(quizFinModule);
 
   const texte = contenuSource.texte || descriptionModule;
+
+  const ressources = construireRessources(module);
 
   return {
     titreModule,
@@ -585,188 +696,23 @@ const normaliserModulePourBDD = (module = {}, index = 1) => {
       texte,
       blocs,
       quizFin: quizFinModule, // format moduleController : question/options/bonneReponse
-      quizFinOriginal: quizFin, // ton ancien format gardé
+      quizFinOriginal: quizFin, // ancien format gardé
     },
-    contenus: Array.isArray(module.contenus) ? module.contenus : [],
+    contenus: ressources.length
+      ? ressources
+      : Array.isArray(module.contenus)
+        ? module.contenus
+        : [],
   };
 };
 
-const normaliserFormation = (formation = {}) => {
-  const modules = Array.isArray(formation.modules)
-    ? formation.modules.map((m, i) => normaliserModulePourBDD(m, i + 1))
-    : [];
-
-  return {
-    titre: formation.titre || formation.nomFormation || "Nouvelle formation",
-    description: formation.description || "",
-    objectifs: Array.isArray(formation.objectifs)
-      ? formation.objectifs
-      : [],
-    niveau: formation.niveau || "Débutant",
-    duree: formation.duree || "",
-    publie: false, // AJOUT : naît en BROUILLON, l'apprenant ne la voit qu'après Publier
-    actif: true,
-    modules,
-  };
-};
-
-const systemeFormation = (langue) => `
-Tu es un ingénieur pédagogique expert de Learning Pro.
-Tu crées des formations professionnelles, structurées et complètes.
-Réponds exclusivement en ${langue}.
-Retourne uniquement un JSON valide, sans markdown.
-
-Structure obligatoire :
-{
-  "titre": "...",
-  "description": "...",
-  "objectifs": ["..."],
-  "niveau": "Débutant, Intermédiaire ou Avancé",
-  "duree": "...",
-  "modules": [
-    {
-      "titreModule": "...",
-      "descriptionModule": "...",
-      "ordre": 1,
-      "contenu": {
-        "type": "texte",
-        "texte": "...",
-        "blocs": [
-          {"type":"texte","titre":"...","contenu":"...","texte":"..."},
-          {"type":"code","titre":"...","langage":"javascript","code":"...","explication":"...","texte":"..."},
-          {"type":"exercice","titre":"...","consigne":"...","solution":"..."},
-          {"type":"resume","titre":"...","contenu":"...","texte":"...","points":["..."]}
-        ],
-        "quizFin": [
-          {
-            "typeQuestion":"choix_multiple",
-            "enonce":"...",
-            "question":"...",
-            "points":1,
-            "explication":"...",
-            "options":["...","...","...","..."],
-            "bonneReponse":0,
-            "reponses":[
-              {"libelle":"...","esCorrect":true},
-              {"libelle":"...","esCorrect":false},
-              {"libelle":"...","esCorrect":false},
-              {"libelle":"...","esCorrect":false}
-            ]
-          }
-        ]
-      }
-    }
-  ]
-}
-
-Règles :
-- Crée des contenus pédagogiques réels, détaillés et utiles.
-- Chaque module doit comporter au moins trois blocs pédagogiques.
-- Chaque module doit avoir au moins trois questions dans quizFin.
-- Chaque question quizFin a EXACTEMENT 4 options / 4 reponses.
-- Les exemples et exercices doivent correspondre au sujet.
-- N'invente pas de liens de téléchargement.
-- N'utilise pas de modèle Leçon séparé.
-- La structure est Formation → Modules → Quiz final → Certificat.
-`;
-
-const systemeModule = (langue) => `
-Tu es un formateur professionnel et ingénieur pédagogique de Learning Pro.
-Réponds exclusivement en ${langue}.
-Retourne uniquement un JSON valide, sans markdown.
-
-Structure :
-{
-  "titreModule":"...",
-  "descriptionModule":"...",
-  "ordre":1,
-  "contenu":{
-    "type":"texte",
-    "texte":"...",
-    "blocs":[
-      {"type":"texte","titre":"Introduction","contenu":"...","texte":"..."},
-      {"type":"texte","titre":"Développement","contenu":"...","texte":"..."},
-      {"type":"code","titre":"Exemple pratique","langage":"javascript","code":"...","explication":"..."},
-      {"type":"exercice","titre":"Mise en pratique","consigne":"...","solution":"..."},
-      {"type":"resume","titre":"À retenir","contenu":"...","texte":"...","points":["..."]}
-    ],
-    "quizFin":[
-      {
-        "typeQuestion":"choix_multiple",
-        "enonce":"...",
-        "question":"...",
-        "points":1,
-        "explication":"...",
-        "options":["...","...","...","..."],
-        "bonneReponse":0,
-        "reponses":[
-          {"libelle":"...","esCorrect":true},
-          {"libelle":"...","esCorrect":false},
-          {"libelle":"...","esCorrect":false},
-          {"libelle":"...","esCorrect":false}
-        ]
-      }
-    ]
-  }
-}
-
-Règles :
-- Fournis un véritable cours, pas seulement une liste de ressources.
-- Développe les notions avec des explications compréhensibles.
-- Ajoute des exemples concrets et des exercices corrigés.
-- Prévois au moins trois blocs pédagogiques et trois questions.
-- Chaque question quizFin a EXACTEMENT 4 options.
-- Ne crée pas de table Leçon séparée.
-`;
-
-const systemeQuiz = (langue) => `
-Tu es un expert en conception d'évaluations pédagogiques.
-Réponds exclusivement en ${langue}.
-Retourne uniquement un JSON valide :
-
-{
-  "nomQuiz":"...",
-  "descriptionQuiz":"...",
-  "duree":20,
-  "seuilReussite":70,
-  "questions":[
-    {
-      "typeQuestion":"choix_multiple",
-      "enonce":"...",
-      "points":1,
-      "explication":"...",
-      "reponses":[
-        {"libelle":"...","esCorrect":true},
-        {"libelle":"...","esCorrect":false},
-        {"libelle":"...","esCorrect":false}
-      ]
-    }
-  ]
-}
-
-Règles :
-- Crée des questions précises et sans ambiguïté.
-- Une seule bonne réponse pour chaque choix multiple.
-- Utilise aussi le type vrai_faux lorsque pertinent.
-- Ne donne pas des réponses identiques ou absurdes.
-`;
-
-const genererLienReel = (terme, type = "video") => {
-  const recherche = encodeURIComponent(terme || "formation");
-
-  if (type === "video") {
-    return `https://www.youtube.com/results?search_query=${recherche}`;
-  }
-
-  if (type === "pdf") {
-    return `https://www.google.com/search?q=${recherche}+filetype%3Apdf`;
-  }
-
-  return `https://www.google.com/search?q=${recherche}`;
-};
-
+// Garde les ressources proposées par l'IA ; sinon ajoute vidéo / pdf / lien de recherche par défaut
 const completerContenus = (module) => {
   const titre = module.titreModule || module.titre || "Cours";
+
+  if (Array.isArray(module.contenus) && module.contenus.length > 0) {
+    return { ...module };
+  }
 
   return {
     ...module,
@@ -790,19 +736,326 @@ const completerContenus = (module) => {
   };
 };
 
+const normaliserFormation = (formation = {}) => {
+  const modules = Array.isArray(formation.modules)
+    ? formation.modules.map((m, i) =>
+        completerContenus(normaliserModulePourBDD(m, i + 1))
+      )
+    : [];
+
+  return {
+    titre: formation.titre || formation.nomFormation || "Nouvelle formation",
+    description: formation.description || "",
+    objectifs: Array.isArray(formation.objectifs)
+      ? formation.objectifs
+      : [],
+    niveau: formation.niveau || "Débutant",
+    duree: formation.duree || "",
+    publie: false, // naît en BROUILLON, l'apprenant ne la voit qu'après Publier
+    actif: true,
+    modules,
+  };
+};
+
+/* ============================================================
+   PROMPTS
+   ============================================================ */
+const REGLES_CONTENU = `
+Règles de contenu (OBLIGATOIRES pour chaque module) :
+- Chaque module contient AU MOINS 6 blocs, dans cet ordre : 1 "texte" (introduction), 1 "texte" (notions clés expliquées), 1 "code" (exemple concret), 1 "exercice" (exercice à trou cliquable), 1 "texte" (cas pratique ou erreurs fréquentes), 1 "resume".
+- Bloc "code" : pour un sujet de programmation, du vrai code commenté ; pour un autre sujet (bureautique, langues, gestion, design, etc.), mets dans "code" une formule, une commande, un modèle de phrase ou un exemple chiffré, et indique le logiciel ou la langue dans "langage". "texte" = explication de l'exemple.
+- Bloc "exercice" : "consigne" claire ; "codeAvant" et "codeApres" = le texte ou le code autour du trou à compléter ("codeAvant" peut être vide) ; "options" = 3 ou 4 propositions ; "bonneReponse" = EXACTEMENT l'une des options ; "solution" = courte justification.
+- Bloc "resume" : "points" = 3 à 5 points à retenir ; "prochaineLecon" = une phrase qui annonce la suite.
+- "ressources" : 3 par module (1 "video", 1 "pdf", 1 "url") avec "titre" et "recherche" (mots-clés précis pour les retrouver). N'invente JAMAIS d'URL.
+- "quizFin" : 3 questions par module, une "facile", une "moyen", une "difficile" (champ "difficulte"), chacune avec EXACTEMENT 4 "options" et "bonneReponse" = index de la bonne option (0 à 3).
+- Les contenus sont réels, détaillés, adaptés au niveau, avec des exemples qui correspondent au sujet.
+- N'utilise pas de modèle Leçon séparé : la structure est Formation → Modules → Quiz final → Certificat.
+`;
+
+const SCHEMA_MODULE = `{
+  "titreModule": "...",
+  "descriptionModule": "...",
+  "ordre": 1,
+  "contenu": {
+    "type": "texte",
+    "texte": "résumé du module en 2 phrases",
+    "blocs": [
+      {"type":"texte","titre":"Introduction","texte":"..."},
+      {"type":"texte","titre":"...","texte":"..."},
+      {"type":"code","titre":"...","langage":"...","code":"...","texte":"explication de l'exemple"},
+      {"type":"exercice","titre":"...","consigne":"...","codeAvant":"...","codeApres":"...","options":["...","...","..."],"bonneReponse":"...","solution":"..."},
+      {"type":"texte","titre":"Cas pratique","texte":"..."},
+      {"type":"resume","titre":"À retenir","points":["...","...","..."],"prochaineLecon":"..."}
+    ],
+    "quizFin": [
+      {"enonce":"...","difficulte":"facile","options":["...","...","...","..."],"bonneReponse":0,"explication":"..."},
+      {"enonce":"...","difficulte":"moyen","options":["...","...","...","..."],"bonneReponse":1,"explication":"..."},
+      {"enonce":"...","difficulte":"difficile","options":["...","...","...","..."],"bonneReponse":2,"explication":"..."}
+    ]
+  },
+  "ressources": [
+    {"type":"video","titre":"...","recherche":"..."},
+    {"type":"pdf","titre":"...","recherche":"..."},
+    {"type":"url","titre":"...","recherche":"..."}
+  ]
+}`;
+
+const systemeFormation = (langue) => `
+Tu es un ingénieur pédagogique expert de Learning Pro.
+Tu crées des formations professionnelles, structurées et complètes.
+Réponds exclusivement en ${langue}.
+Retourne uniquement un JSON valide, sans markdown.
+
+Structure obligatoire :
+{
+  "titre": "...",
+  "description": "...",
+  "objectifs": ["..."],
+  "niveau": "Débutant, Intermédiaire ou Avancé",
+  "duree": "...",
+  "modules": [
+    ${SCHEMA_MODULE}
+  ]
+}
+${REGLES_CONTENU}
+`;
+
+const systemeModule = (langue) => `
+Tu es un formateur professionnel et ingénieur pédagogique de Learning Pro.
+Réponds exclusivement en ${langue}.
+Retourne uniquement un JSON valide, sans markdown.
+
+Structure d'UN module :
+${SCHEMA_MODULE}
+${REGLES_CONTENU}
+- Fournis un véritable cours, pas seulement une liste de ressources.
+`;
+
+const systemeQuiz = (langue, difficulte = "mixte") => `
+Tu es un expert en conception d'évaluations pédagogiques.
+Réponds exclusivement en ${langue}.
+Retourne uniquement un JSON valide :
+
+{
+  "nomQuiz":"...",
+  "descriptionQuiz":"...",
+  "duree":20,
+  "seuilReussite":70,
+  "difficulte":"${difficulte}",
+  "questions":[
+    {
+      "typeQuestion":"choix_multiple",
+      "enonce":"...",
+      "points":1,
+      "difficulte":"facile",
+      "explication":"...",
+      "reponses":[
+        {"libelle":"...","esCorrect":true},
+        {"libelle":"...","esCorrect":false},
+        {"libelle":"...","esCorrect":false}
+      ]
+    }
+  ]
+}
+
+Règles :
+- Crée des questions précises et sans ambiguïté.
+- Une seule bonne réponse pour chaque choix multiple.
+- Utilise aussi le type vrai_faux lorsque pertinent.
+- Ne donne pas des réponses identiques ou absurdes.
+- Chaque question a un champ "difficulte" : "facile", "moyen" ou "difficile".
+- Niveau demandé : ${
+  difficulte === "mixte"
+    ? "mixte (environ 40 % facile, 40 % moyen, 20 % difficile)"
+    : `toutes les questions sont de difficulté "${difficulte}"`
+}.
+`;
+
+const systemeQuizFinal = (langue, nombre, difficulte) => `
+Tu es un expert en conception d'évaluations finales et de certifications.
+Réponds exclusivement en ${langue}.
+Retourne uniquement un JSON valide :
+
+{
+  "nomQuiz":"Évaluation finale – ...",
+  "descriptionQuiz":"...",
+  "duree":30,
+  "seuilReussite":70,
+  "difficulte":"${difficulte}",
+  "questions":[
+    {
+      "typeQuestion":"choix_multiple",
+      "enonce":"...",
+      "points":1,
+      "difficulte":"facile",
+      "explication":"...",
+      "reponses":[
+        {"libelle":"...","esCorrect":true},
+        {"libelle":"...","esCorrect":false},
+        {"libelle":"...","esCorrect":false},
+        {"libelle":"...","esCorrect":false}
+      ]
+    }
+  ]
+}
+
+Règles :
+- Crée EXACTEMENT ${nombre} questions qui couvrent TOUS les modules de la formation, de façon équilibrée.
+- Cette évaluation décide du certificat : questions précises, sans ambiguïté, qui vérifient une vraie compréhension.
+- "choix_multiple" : exactement 4 réponses dont UNE seule correcte. "vrai_faux" : 2 réponses (Vrai / Faux), au maximum 20 % des questions.
+- Chaque question a un champ "difficulte" : "facile", "moyen" ou "difficile".
+- Niveau demandé : ${
+  difficulte === "mixte"
+    ? "mixte (environ 40 % facile, 40 % moyen, 20 % difficile)"
+    : `toutes les questions sont de difficulté "${difficulte}"`
+}.
+- Mélange la position de la bonne réponse. Pas de réponses absurdes ou identiques.
+- Ne copie pas mot pour mot les questions des quiz de modules : reformule ou approfondis.
+`;
+
+/* ============================================================
+   CONTEXTE FORMATION (formation existante + ses modules)
+   ============================================================ */
+const erreurHttp = (message, status) => {
+  const e = new Error(message);
+  e.status = status;
+  return e;
+};
+
+const numeroFormation = (f) => f?.numFormation ?? f?.id ?? f?.numformation;
+
+const chargerContexteFormation = async (numFormation, idFormateur) => {
+  if (!FormationModel || !ModuleModel) {
+    throw erreurHttp("Modèles Formation / Module introuvables dans ../models/index.", 500);
+  }
+
+  const formation = await FormationModel.findByPk(numFormation);
+  if (!formation) throw erreurHttp("Formation introuvable.", 404);
+
+  if (
+    formation.idFormateur != null &&
+    idFormateur &&
+    Number(formation.idFormateur) !== Number(idFormateur)
+  ) {
+    throw erreurHttp("Cette formation ne t'appartient pas.", 403);
+  }
+
+  const modules = await ModuleModel.findAll({
+    where: { numFormation },
+    order: [["ordre", "ASC"]],
+  });
+
+  return { formation, modules };
+};
+
+const prochainOrdre = (modules = []) =>
+  modules.reduce((max, m) => Math.max(max, Number(m.ordre) || 0), 0) + 1;
+
+// Liste lisible des modules (titre, description et titres des blocs) pour guider l'IA
+const resumerModulesPourPrompt = (modules = []) =>
+  modules
+    .map((m, i) => {
+      let titres = [];
+      try {
+        const c = typeof m.contenu === "string" ? JSON.parse(m.contenu) : m.contenu;
+        titres = (c?.blocs || []).map((b) => b?.titre).filter(Boolean).slice(0, 8);
+      } catch (_) {}
+      const desc = m.descriptionModule ? ` — ${m.descriptionModule}` : "";
+      const notions = titres.length ? ` (notions : ${titres.join(", ")})` : "";
+      return `${m.ordre ?? i + 1}. ${m.titreModule}${desc}${notions}`;
+    })
+    .join("\n");
+
+const texteContexteFormation = ({ formation, modules }) => `
+Formation concernée : « ${formation.titre} »
+Description : ${formation.description || "—"}
+Modules déjà existants :
+${modules.length ? resumerModulesPourPrompt(modules) : "(aucun)"}
+Le nouveau module doit COMPLÉTER cette formation : ne répète pas les modules existants, et poursuis la progression.`;
+
+/* ============================================================
+   QUIZ FINAL (certificat)
+   ============================================================ */
+const genererQuizFinalPourFormation = async ({
+  formation,
+  modules,
+  nombreQuestions,
+  difficulte,
+}) => {
+  if (!modules || modules.length === 0) {
+    throw erreurHttp(
+      "Cette formation n'a encore aucun module : ajoute d'abord des modules, puis génère le quiz final.",
+      400
+    );
+  }
+
+  const n = Math.min(Math.max(Number(nombreQuestions) || 10, 3), 30);
+  const niveau = ["facile", "moyen", "difficile", "mixte"].includes(difficulte)
+    ? difficulte
+    : "mixte";
+
+  const langue = LANGUES[detecterLangue(`${formation.titre} ${formation.description || ""}`)] || "français";
+
+  const prompt = `
+Formation : ${formation.titre}
+Description : ${formation.description || "—"}
+Modules :
+${resumerModulesPourPrompt(modules)}
+
+Nombre de questions : ${n}
+Difficulté : ${niveau}
+`;
+
+  const resultat = await demanderJSON(
+    systemeQuizFinal(langue, n, niveau),
+    prompt,
+    0.6,
+    { maxTokens: 9000, timeout: 90000 }
+  );
+
+  let questions = normaliserQuestions(resultat.data.questions || []);
+
+  if (questions.length === 0) {
+    throw erreurHttp("L'IA n'a généré aucune question pour le quiz final.", 502);
+  }
+
+  questions = questions.slice(0, n).map((q) => {
+    const d = niveau === "mixte" ? q.difficulte : niveau;
+    return { ...q, difficulte: d, points: POINTS_PAR_DIFFICULTE[d] || 1 };
+  });
+
+  const quiz = {
+    nomQuiz: String(resultat.data.nomQuiz || `Évaluation finale – ${formation.titre}`).slice(0, 100),
+    descriptionQuiz: String(resultat.data.descriptionQuiz || ""),
+    duree: Number(resultat.data.duree) || Math.max(10, n * 2),
+    seuilReussite: Number(resultat.data.seuilReussite) || 70,
+    difficulte: niveau,
+  };
+
+  return { quiz, questions, sourceIA: resultat.source };
+};
+
 const creerQuizBDD = async ({
   questions,
   nomQuiz,
   descriptionQuiz,
   duree,
   seuilReussite,
+  difficulte,
   codeModule,
   numFormation,
   idFormateur,
+  lancerErreur = false, // true : remonte l'erreur au lieu de retourner null
 }) => {
-  if (!idFormateur || (!codeModule && !numFormation)) return null;
+  if (!idFormateur || (!codeModule && !numFormation)) {
+    if (lancerErreur) throw erreurHttp("Formateur ou formation non identifié.", 400);
+    return null;
+  }
 
-  if (!Array.isArray(questions) || questions.length === 0) return null;
+  if (!Array.isArray(questions) || questions.length === 0) {
+    if (lancerErreur) throw erreurHttp("Aucune question à enregistrer.", 400);
+    return null;
+  }
 
   const typeQuiz = codeModule ? "module" : "final";
 
@@ -819,6 +1072,7 @@ const creerQuizBDD = async ({
         codeModule: codeModule || null,
         numFormation: numFormation || null,
         idFormateur,
+        ...champDifficulte(QuizModel, difficulte),
       },
       { transaction }
     );
@@ -830,6 +1084,7 @@ const creerQuizBDD = async ({
           enonce: q.enonce,
           points: q.points,
           codeQuiz: quiz.codeQuiz,
+          ...champDifficulte(QuestionModel, q.difficulte),
         },
         { transaction }
       );
@@ -855,19 +1110,69 @@ const creerQuizBDD = async ({
       duree: quiz.duree,
       seuilReussite: quiz.seuilReussite,
       typeQuiz: quiz.typeQuiz,
+      difficulte: difficulte || null,
     };
   } catch (error) {
     await transaction.rollback();
     console.error("Erreur création quiz BDD:", error.message);
+    if (lancerErreur) throw error;
     return null;
   }
 };
 
-const detecterAction = (message = "") => {
+const verifierPasDeQuizFinal = async (numFormation) => {
+  const existant = await QuizModel.findOne({
+    where: { numFormation, typeQuiz: "final" },
+  });
+  if (existant) {
+    throw erreurHttp(
+      "Cette formation a déjà un quiz final. Modifie-le depuis la page Quiz et évaluations.",
+      409
+    );
+  }
+};
+
+// Génère ET enregistre le quiz final d'une formation existante
+const creerQuizFinalAutomatique = async (numFormation, idFormateur, options = {}) => {
+  const contexte = await chargerContexteFormation(numFormation, idFormateur);
+  await verifierPasDeQuizFinal(numFormation);
+
+  const gen = await genererQuizFinalPourFormation({
+    formation: contexte.formation,
+    modules: contexte.modules,
+    nombreQuestions: options.nombreQuestions,
+    difficulte: options.difficulte,
+  });
+
+  const enregistre = await creerQuizBDD({
+    ...gen.quiz,
+    questions: gen.questions,
+    numFormation,
+    idFormateur,
+    lancerErreur: true,
+  });
+
+  return { quiz: enregistre, questions: gen.questions, sourceIA: gen.sourceIA };
+};
+
+/* ============================================================
+   DÉTECTION D'INTENTION (chat)
+   ============================================================ */
+const detecterAction = (message = "", numFormation = null) => {
   const t = message.toLowerCase();
 
   if (/^(salut|bonjour|bonsoir|hello|hi|hey|salama|manao ahoana)\b/.test(t)) {
     return "salutation";
+  }
+
+  // Quiz final / évaluation finale / certificat
+  const veutQuizFinal =
+    /(quiz|questionnaire|évaluation|evaluation|examen|qcm).{0,30}(final|finale|certificat)|(final|finale|certificat).{0,30}(quiz|questionnaire|évaluation|evaluation|examen|qcm)/i.test(t);
+  if (veutQuizFinal) {
+    // formation choisie, ou aucune mention de « formation » -> quiz final d'une formation existante
+    if (numFormation || !/formation/.test(t)) return "quiz_final";
+    // « crée une formation avec un quiz final » -> formation complète (le quiz final est généré ensuite)
+    return "creer_formation";
   }
 
   if (
@@ -890,6 +1195,11 @@ const detecterAction = (message = "") => {
     /(quiz|questionnaire|évaluation|evaluation|qcm|questions)/i.test(t)
   ) return "generer_quiz";
 
+  // « une formation avec 3 modules » = formation complète (pluriel), sauf si une formation est choisie
+  if (!numFormation && /(formation|parcours)/i.test(t) && /\bmodules\b/i.test(t)) {
+    return "creer_formation";
+  }
+
   if (
     /(module|chapitre|cours|contenu pédagogique|contenu pedagogique)/i.test(t)
   ) return "creer_module";
@@ -908,7 +1218,7 @@ const reponseChat = (reponse, action, extras = {}) => ({
   ...extras,
 });
 
-// AJOUT - sans enlever quoi que ce soit : récupère idFormateur depuis les 2 formats de token
+// récupère idFormateur depuis les 2 formats de token
 const getIdFormateur = (req) =>
   req.utilisateur?.idUtilisateur ||
   req.utilisateur?.id ||
@@ -917,9 +1227,7 @@ const getIdFormateur = (req) =>
   req.body?.idFormateur ||
   null;
 
-// AJOUT - C'EST LA FONCTION QUI MANQUAIT : crée Formation + Modules en BDD, en une transaction
-// Avant : aiController retournait juste un JSON, le frontend devait créer formation puis modules séparément -> modules perdus
-// Après : cette fonction crée les 2, avec le même idFormateur, donc Publier marchera après
+// Crée Formation + Modules en BDD, en une transaction (chaque module dans un savepoint)
 const creerFormationCompleteBDD = async (formationNormalisee, idFormateur) => {
   if (!FormationModel || !ModuleModel) throw new Error("Modèles Formation / Module introuvables dans ../models/index.");
   if (!idFormateur) throw new Error("Formateur non identifié. Reconnecte-toi puis réessaie.");
@@ -942,23 +1250,26 @@ const creerFormationCompleteBDD = async (formationNormalisee, idFormateur) => {
       { transaction }
     );
 
-    const numFormation = formationCreee.numFormation ?? formationCreee.id ?? formationCreee.numformation;
+    const numFormation = numeroFormation(formationCreee);
     const modulesCrees = [];
     const modulesEnEchec = [];
 
     for (let i = 0; i < formationNormalisee.modules.length; i++) {
       const m = formationNormalisee.modules[i];
       try {
-        const cree = await ModuleModel.create(
-          {
-            titreModule: m.titreModule,
-            descriptionModule: m.descriptionModule,
-            ordre: m.ordre,
-            numFormation,
-            idFormateur, // CRITIQUE : même propriétaire que la formation, sinon Publier / moduleController rejette en 403
-            contenu: JSON.stringify(m.contenu),
-          },
-          { transaction }
+        // savepoint : un module qui échoue n'annule pas les autres
+        const cree = await sequelize.transaction({ transaction }, async (t) =>
+          ModuleModel.create(
+            {
+              titreModule: m.titreModule,
+              descriptionModule: m.descriptionModule,
+              ordre: m.ordre,
+              numFormation,
+              idFormateur, // même propriétaire que la formation, sinon Publier / moduleController rejette en 403
+              contenu: JSON.stringify({ ...m.contenu, contenus: m.contenus || [] }),
+            },
+            { transaction: t }
+          )
         );
         modulesCrees.push(cree);
       } catch (e) {
@@ -978,6 +1289,25 @@ const creerFormationCompleteBDD = async (formationNormalisee, idFormateur) => {
   }
 };
 
+// Après la création directe d'une formation : génère aussi son quiz final si demandé
+const ajouterQuizFinalSiDemande = async (body, cree, idFormateur) => {
+  if (body?.genererQuizFinal !== true) return {};
+  try {
+    const qf = await creerQuizFinalAutomatique(numeroFormation(cree.formation), idFormateur, {
+      nombreQuestions: body?.nombreQuestionsFinal,
+      difficulte: body?.difficulteFinal,
+    });
+    return { quizFinal: qf.quiz, quizFinalQuestions: qf.questions.length };
+  } catch (e) {
+    return { quizFinalErreur: e.message };
+  }
+};
+
+const envoyerErreur = (res, error, prefixe = "") =>
+  res.status(Number.isInteger(error?.status) ? error.status : 500).json({
+    message: prefixe + error.message,
+  });
+
 exports.chatIA = async (req, res) => {
   try {
     const message = String(req.body?.message || "").trim();
@@ -990,13 +1320,14 @@ exports.chatIA = async (req, res) => {
 
     const langue = detecterLangue(message);
     const langueComplete = LANGUES[langue] || "français";
-    const action = detecterAction(message);
+    const numFormation = Number(req.body?.numFormation) || null;
+    const action = detecterAction(message, numFormation);
 
     if (action === "salutation") {
       const salutation = obtenirSalutation();
 
       const messages = {
-        fr: `${salutation} ! Je suis l'assistant IA de Learning Pro. Je peux vous aider à créer des formations, des modules pédagogiques, des quiz et à améliorer vos contenus. Que souhaitez-vous faire ?`,
+        fr: `${salutation} ! Je suis l'assistant IA de Learning Pro. Je peux vous aider à créer des formations, des modules pédagogiques, des quiz (y compris le quiz final de certification) et à améliorer vos contenus. Que souhaitez-vous faire ?`,
         en: `${salutation}! I am the Learning Pro AI assistant. I can help you create training courses, modules, quizzes and improve your educational content. How can I help you?`,
         mg: `${salutation} ! Izaho no mpanampy AI an'ny Learning Pro. Afaka manampy anao hamorona fiofanana, modules ary quiz aho. Inona no azoko anampiana anao?`,
         es: `${salutation}. Soy el asistente de Learning Pro. Puedo ayudarte a crear cursos, módulos y cuestionarios.`,
@@ -1009,31 +1340,72 @@ exports.chatIA = async (req, res) => {
       );
     }
 
+    if (action === "quiz_final") {
+      if (!numFormation) {
+        return res.json(
+          reponseChat(
+            "Pour créer le quiz final, choisis d'abord la formation concernée dans la liste « Formation concernée » en haut du chat, puis redemande-le.",
+            "quiz_final"
+          )
+        );
+      }
+
+      const idFormateur = getIdFormateur(req);
+      const contexte = await chargerContexteFormation(numFormation, idFormateur);
+      await verifierPasDeQuizFinal(numFormation);
+
+      const gen = await genererQuizFinalPourFormation({
+        formation: contexte.formation,
+        modules: contexte.modules,
+        nombreQuestions: detecterNombreQuestions(message, 10),
+        difficulte: detecterDifficulte(message),
+      });
+
+      return res.json(
+        reponseChat(
+          `Voici le quiz final de « ${contexte.formation.titre} » : ${gen.questions.length} question(s), difficulté ${gen.quiz.difficulte}. Vérifie-le puis enregistre-le : il servira d'évaluation pour le certificat.`,
+          "quiz_final",
+          {
+            quizFinal: {
+              numFormation,
+              quiz: gen.quiz,
+              questions: gen.questions,
+            },
+            sourceIA: gen.sourceIA,
+          }
+        )
+      );
+    }
+
     if (action === "creer_formation") {
       const resultat = await demanderJSON(
         systemeFormation(langueComplete),
-        `Crée une formation complète à partir de cette demande : ${message}`
+        `Crée une formation complète à partir de cette demande : ${message}`,
+        0.7,
+        { maxTokens: 12000, timeout: 90000 }
       );
 
       const formation = normaliserFormation(resultat.data);
 
-      // MODIFIÉ - sans enlever le retour JSON : si le frontend demande la création directe,
-      // on crée VRAIMENT Formation + Modules en BDD, pas seulement un JSON
+      // Si le frontend demande la création directe, on crée VRAIMENT Formation + Modules en BDD
       const demanderCreation =
         req.body?.creerDirectement === true ||
         req.body?.creeDirectement === true ||
         req.body?.creerEnBDD === true;
 
       if (demanderCreation) {
-        const cree = await creerFormationCompleteBDD(formation, getIdFormateur(req));
+        const idFormateur = getIdFormateur(req);
+        const cree = await creerFormationCompleteBDD(formation, idFormateur);
+        const extra = await ajouterQuizFinalSiDemande(req.body, cree, idFormateur);
         return res.json(
           reponseChat(
-            `Formation créée avec ${cree.modulesCrees.length} module(s). Elle est en brouillon, publie-la pour que les apprenants la voient.${cree.modulesEnEchec.length ? ` ${cree.modulesEnEchec.length} module(s) en échec : ` + cree.modulesEnEchec.map((m) => m.titre + " -> " + m.erreur).join(" | ") : ""}`,
+            `Formation créée avec ${cree.modulesCrees.length} module(s). Elle est en brouillon, publie-la pour que les apprenants la voient.${cree.modulesEnEchec.length ? ` ${cree.modulesEnEchec.length} module(s) en échec : ` + cree.modulesEnEchec.map((m) => m.titre + " -> " + m.erreur).join(" | ") : ""}${extra.quizFinal ? ` Quiz final créé (${extra.quizFinalQuestions} questions).` : ""}${extra.quizFinalErreur ? ` Quiz final non créé : ${extra.quizFinalErreur}` : ""}`,
             "creer_formation",
             {
               formation: cree.formation,
               modulesCrees: cree.modulesCrees.length,
               modulesEnEchec: cree.modulesEnEchec,
+              ...extra,
               sourceIA: resultat.source,
             }
           )
@@ -1042,7 +1414,7 @@ exports.chatIA = async (req, res) => {
 
       return res.json(
         reponseChat(
-          `Voici une proposition de formation complète : ${formation.titre}. Elle contient ${formation.modules.length} module(s) avec leurs contenus pédagogiques et leurs quiz. Vous pouvez maintenant l'utiliser dans Learning Pro.`,
+          `Voici une proposition de formation complète : ${formation.titre}. Elle contient ${formation.modules.length} module(s) avec leçons variées (texte, code, exercices, résumé), ressources et quiz par module. Vous pouvez maintenant l'utiliser dans Learning Pro.`,
           "creer_formation",
           {
             formation,
@@ -1053,21 +1425,42 @@ exports.chatIA = async (req, res) => {
     }
 
     if (action === "creer_module") {
+      // Si une formation existante est choisie : l'IA connaît ses modules et propose le bon ordre
+      let contexte = null;
+      if (numFormation) {
+        contexte = await chargerContexteFormation(numFormation, getIdFormateur(req));
+      }
+
+      const promptModule = contexte
+        ? `Crée un module pédagogique complet à partir de cette demande : ${message}\n${texteContexteFormation(contexte)}`
+        : `Crée un module pédagogique complet à partir de cette demande : ${message}`;
+
       const resultat = await demanderJSON(
         systemeModule(langueComplete),
-        `Crée un module pédagogique complet à partir de cette demande : ${message}`
+        promptModule,
+        0.7,
+        { maxTokens: 8000, timeout: 90000 }
       );
 
       const module = completerContenus(
         normaliserModulePourBDD(resultat.data, 1)
       );
 
+      if (contexte) {
+        const ordre = prochainOrdre(contexte.modules);
+        module.ordre = ordre;
+        module.ordreModule = ordre;
+      }
+
       return res.json(
         reponseChat(
-          `Voici le module « ${module.titreModule} ». Il comprend un cours structuré, des exemples, un exercice et un quiz de fin.`,
+          contexte
+            ? `Voici le module « ${module.titreModule} » pour la formation « ${contexte.formation.titre} » (ordre ${module.ordre}). Il comprend un cours varié (texte, code, exercice, résumé), des ressources et un quiz de fin.`
+            : `Voici le module « ${module.titreModule} ». Il comprend un cours structuré, des exemples, un exercice et un quiz de fin.`,
           "creer_module",
           {
             module,
+            numFormation: numFormation || null,
             sourceIA: resultat.source,
           }
         )
@@ -1075,18 +1468,25 @@ exports.chatIA = async (req, res) => {
     }
 
     if (action === "generer_quiz") {
+      const difficulteDemandee = detecterDifficulte(message);
+
       const resultat = await demanderJSON(
-        systemeQuiz(langueComplete),
+        systemeQuiz(langueComplete, difficulteDemandee),
         `Crée un quiz adapté à cette demande : ${message}`
       );
 
-      const questions = normaliserQuestions(resultat.data.questions || []);
+      const questions = normaliserQuestions(resultat.data.questions || []).map((q) => ({
+        ...q,
+        difficulte:
+          difficulteDemandee === "mixte" ? q.difficulte : difficulteDemandee,
+      }));
 
       const quiz = {
         nomQuiz: resultat.data.nomQuiz || "Quiz généré par IA",
         descriptionQuiz: resultat.data.descriptionQuiz || "",
         duree: Number(resultat.data.duree) || 20,
         seuilReussite: Number(resultat.data.seuilReussite) || 70,
+        difficulte: difficulteDemandee,
       };
 
       let quizBDD = null;
@@ -1101,7 +1501,7 @@ exports.chatIA = async (req, res) => {
           questions,
           codeModule: req.body?.codeModule,
           numFormation: req.body?.numFormation,
-          idFormateur: req.user?.idUtilisateur,
+          idFormateur: getIdFormateur(req),
         });
       }
 
@@ -1201,9 +1601,7 @@ exports.chatIA = async (req, res) => {
   } catch (error) {
     console.error("Erreur chat IA:", error);
 
-    return res.status(500).json({
-      message: "Erreur chat IA : " + error.message,
-    });
+    return envoyerErreur(res, error, "Erreur chat IA : ");
   }
 };
 
@@ -1213,20 +1611,31 @@ exports.generateQuiz = async (req, res) => {
       req.body?.description || req.body?.sujet || req.body?.nomQuiz || ""
     );
 
+    const difficulteDemandee = ["facile", "moyen", "difficile", "mixte"].includes(
+      req.body?.difficulte
+    )
+      ? req.body.difficulte
+      : "mixte";
+
     const prompt = `
 Sujet : ${req.body?.sujet || req.body?.nomQuiz || "Formation générale"}
 Description : ${req.body?.description || ""}
 Nombre de questions : ${Number(req.body?.nombreQuestions) || 10}
 Type : ${req.body?.typeQuiz || "choix_multiple"}
 Niveau : ${req.body?.niveau || "Intermédiaire"}
+Difficulté : ${difficulteDemandee}
 `;
 
     const resultat = await demanderJSON(
-      systemeQuiz(LANGUES[langue]),
+      systemeQuiz(LANGUES[langue], difficulteDemandee),
       prompt
     );
 
-    const questions = normaliserQuestions(resultat.data.questions || []);
+    const questions = normaliserQuestions(resultat.data.questions || []).map((q) => ({
+      ...q,
+      difficulte:
+        difficulteDemandee === "mixte" ? q.difficulte : difficulteDemandee,
+    }));
 
     const quiz = {
       nomQuiz: resultat.data.nomQuiz || req.body?.nomQuiz || "Quiz IA",
@@ -1234,6 +1643,7 @@ Niveau : ${req.body?.niveau || "Intermédiaire"}
       duree: Number(req.body?.duree || resultat.data.duree) || 20,
       seuilReussite:
         Number(req.body?.seuilReussite || resultat.data.seuilReussite) || 70,
+      difficulte: difficulteDemandee,
     };
 
     let quizBDD = null;
@@ -1244,7 +1654,7 @@ Niveau : ${req.body?.niveau || "Intermédiaire"}
         questions,
         codeModule: req.body?.codeModule,
         numFormation: req.body?.numFormation,
-        idFormateur: req.user?.idUtilisateur,
+        idFormateur: getIdFormateur(req),
       });
     }
 
@@ -1281,19 +1691,24 @@ Durée : ${req.body?.duree || "À définir"}
 
     const resultat = await demanderJSON(
       systemeFormation(LANGUES[langue]),
-      prompt
+      prompt,
+      0.7,
+      { maxTokens: 12000, timeout: 90000 }
     );
 
     const formation = normaliserFormation(resultat.data);
 
-    // MODIFIÉ - sans enlever le retour JSON : si creerDirectement, crée Formation + Modules en BDD
+    // Si creerDirectement, crée Formation + Modules (+ quiz final si genererQuizFinal) en BDD
     if (req.body?.creerDirectement === true || req.body?.creeDirectement === true || req.body?.creerEnBDD === true) {
-      const cree = await creerFormationCompleteBDD(formation, getIdFormateur(req));
+      const idFormateur = getIdFormateur(req);
+      const cree = await creerFormationCompleteBDD(formation, idFormateur);
+      const extra = await ajouterQuizFinalSiDemande(req.body, cree, idFormateur);
       return res.json({
         success: true,
         formation: cree.formation,
         modulesCrees: cree.modulesCrees.length,
         modulesEnEchec: cree.modulesEnEchec,
+        ...extra,
         action: "creer_formation",
         source: VERSION,
         sourceIA: resultat.source,
@@ -1322,27 +1737,43 @@ exports.generateModule = async (req, res) => {
       req.body?.description || req.body?.titre || req.body?.prompt || ""
     );
 
+    // Si numFormation est fourni : l'IA connaît la formation et ses modules, et propose le bon ordre
+    const numFormation = Number(req.body?.numFormation) || null;
+    const contexte = numFormation
+      ? await chargerContexteFormation(numFormation, getIdFormateur(req))
+      : null;
+
     const prompt = `
 Demande : ${req.body?.prompt || ""}
 Titre : ${req.body?.titre || req.body?.titreModule || ""}
 Description : ${req.body?.description || req.body?.descriptionModule || ""}
-Ordre : ${Number(req.body?.ordre) || 1}
+Ordre : ${contexte ? prochainOrdre(contexte.modules) : Number(req.body?.ordre) || 1}
 Formation : ${req.body?.formation || ""}
 Niveau : ${req.body?.niveau || "Débutant"}
+${contexte ? texteContexteFormation(contexte) : ""}
 `;
 
     const resultat = await demanderJSON(
       systemeModule(LANGUES[langue]),
-      prompt
+      prompt,
+      0.7,
+      { maxTokens: 8000, timeout: 90000 }
     );
 
     const module = completerContenus(
       normaliserModulePourBDD(resultat.data, 1)
     );
 
+    if (contexte) {
+      const ordre = prochainOrdre(contexte.modules);
+      module.ordre = ordre;
+      module.ordreModule = ordre;
+    }
+
     return res.json({
       success: true,
       module,
+      numFormation,
       action: "creer_module",
       source: VERSION,
       sourceIA: resultat.source,
@@ -1350,27 +1781,103 @@ Niveau : ${req.body?.niveau || "Débutant"}
   } catch (error) {
     console.error("Erreur generateModule:", error);
 
-    return res.status(500).json({
-      message: "Erreur génération module : " + error.message,
-    });
+    return envoyerErreur(res, error, "Erreur génération module : ");
   }
 };
 
-// AJOUT - nouvel export, ne remplace rien : le frontend appelle celui-ci pour créer Formation + Modules d'un coup
+// Crée Formation + Modules d'un coup (le frontend peut appeler celui-ci)
 exports.creerFormationIA = async (req, res) => {
   try {
     const formation = normaliserFormation(req.body?.formation || req.body || {});
-    const cree = await creerFormationCompleteBDD(formation, getIdFormateur(req));
+    const idFormateur = getIdFormateur(req);
+    const cree = await creerFormationCompleteBDD(formation, idFormateur);
+    const extra = await ajouterQuizFinalSiDemande(req.body, cree, idFormateur);
     return res.json({
       success: true,
       formation: cree.formation,
       modulesCrees: cree.modulesCrees.length,
       modulesEnEchec: cree.modulesEnEchec,
+      ...extra,
       message: `Formation créée avec ${cree.modulesCrees.length} module(s). Publie-la pour que les apprenants la voient.`,
     });
   } catch (e) {
     console.error("creerFormationIA:", e);
     return res.status(500).json({ message: e.message });
+  }
+};
+
+// NOUVEAU : quiz final d'une formation existante (pour le certificat)
+// - sans "questions" dans le body : l'IA génère le quiz à partir des modules, puis il est enregistré
+// - avec "questions" (quiz déjà vérifié par le formateur) : enregistré tel quel
+exports.creerQuizFinalIA = async (req, res) => {
+  try {
+    const idFormateur = getIdFormateur(req);
+    const numFormation = Number(req.body?.numFormation);
+
+    if (!idFormateur) {
+      return res.status(401).json({
+        message: "Formateur non identifié. Reconnecte-toi puis réessaie.",
+      });
+    }
+
+    if (!numFormation) {
+      return res.status(400).json({ message: "numFormation est obligatoire." });
+    }
+
+    const questionsFournies = Array.isArray(req.body?.questions)
+      ? req.body.questions
+      : [];
+
+    if (questionsFournies.length === 0) {
+      const cree = await creerQuizFinalAutomatique(numFormation, idFormateur, {
+        nombreQuestions: req.body?.nombreQuestions,
+        difficulte: req.body?.difficulte,
+      });
+
+      return res.json({
+        success: true,
+        quiz: cree.quiz,
+        questions: cree.questions,
+        message: `Quiz final créé (${cree.questions.length} questions).`,
+        source: VERSION,
+        sourceIA: cree.sourceIA,
+      });
+    }
+
+    await chargerContexteFormation(numFormation, idFormateur);
+    await verifierPasDeQuizFinal(numFormation);
+
+    const q = req.body?.quiz || {};
+    const questions = normaliserQuestions(questionsFournies).map((x) => ({
+      ...x,
+      points:
+        Number(questionsFournies[0]?.points) > 0
+          ? x.points
+          : POINTS_PAR_DIFFICULTE[x.difficulte] || 1,
+    }));
+
+    const enregistre = await creerQuizBDD({
+      nomQuiz: String(q.nomQuiz || "Évaluation finale").slice(0, 100),
+      descriptionQuiz: q.descriptionQuiz || "",
+      duree: q.duree,
+      seuilReussite: q.seuilReussite,
+      difficulte: q.difficulte,
+      questions,
+      numFormation,
+      idFormateur,
+      lancerErreur: true,
+    });
+
+    return res.json({
+      success: true,
+      quiz: enregistre,
+      questions,
+      message: `Quiz final enregistré (${questions.length} questions).`,
+      source: VERSION,
+    });
+  } catch (e) {
+    console.error("creerQuizFinalIA:", e);
+    return envoyerErreur(res, e);
   }
 };
 
