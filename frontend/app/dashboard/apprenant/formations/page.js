@@ -1,3 +1,4 @@
+
 "use client";
 
 import { Suspense, createElement, useCallback, useEffect, useState } from "react";
@@ -56,7 +57,6 @@ function obtenirToken() {
 
 async function requete(url, options = {}) {
   const token = obtenirToken();
-
   const headers = {
     ...(token ? { Authorization: `Bearer ${token}` } : {}),
     ...options.headers
@@ -95,13 +95,14 @@ function liste(data, cle) {
   if (Array.isArray(data?.modules)) return data.modules;
   if (Array.isArray(data?.data)) return data.data;
   if (Array.isArray(data?.rows)) return data.rows;
+  if (Array.isArray(data?.result)) return data.result;
   return [];
 }
 
 function parserObjet(valeur) {
   let resultat = valeur;
 
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < 5; i++) {
     if (typeof resultat !== "string") break;
 
     const texte = resultat.trim();
@@ -122,11 +123,11 @@ function obtenirUrl(url) {
 
   const valeur = String(url).trim();
 
-  if (/^(https?:\/\/|blob:|data:)/i.test(valeur)) return valeur;
+  if (/^(https?:\/\/|blob:|data:|file:)/i.test(valeur)) return valeur;
   if (valeur.startsWith("/")) return valeur;
 
   if (
-    /^(www\.)/i.test(valeur) ||
+    /^www\./i.test(valeur) ||
     /^[a-z0-9-]+\.[a-z]{2,}(\/|$)/i.test(valeur)
   ) {
     return `https://${valeur}`;
@@ -145,6 +146,7 @@ function lireContenuModule(module) {
     module.fichier ??
     module.mediaUrl ??
     module.lien ??
+    module.lienSuggere ??
     module.url ??
     "";
 
@@ -152,12 +154,11 @@ function lireContenuModule(module) {
 
   if (typeof contenu === "string") {
     const texte = contenu.trim();
-
     if (!texte) return {};
 
     const reparsed = parserObjet(texte);
 
-    if (reparsed && typeof reparsed === "object") {
+    if (reparsed && typeof reparsed === "object" && !Array.isArray(reparsed)) {
       contenu = reparsed;
     } else {
       return {
@@ -192,12 +193,18 @@ function lireContenuModule(module) {
     url:
       contenu.url ||
       contenu.src ||
+      contenu.path ||
+      contenu.chemin ||
+      contenu.fichier ||
       contenu.lien ||
       contenu.lienSuggere ||
       contenu.urlContenu ||
+      contenu.mediaUrl ||
       module.url ||
       module.urlContenu ||
       module.mediaUrl ||
+      module.cheminFichier ||
+      module.fichier ||
       module.lien ||
       module.lienSuggere ||
       ""
@@ -216,6 +223,7 @@ function obtenirContenu(module) {
     contenu.lien ||
     contenu.lienSuggere ||
     contenu.urlContenu ||
+    contenu.mediaUrl ||
     module?.url ||
     module?.urlContenu ||
     module?.mediaUrl ||
@@ -244,7 +252,8 @@ function obtenirType(module, url = "") {
     Array.isArray(contenu.blocs) ||
     Array.isArray(contenu.contenus) ||
     Array.isArray(contenu.contenuBlocs) ||
-    Array.isArray(module?.blocs)
+    Array.isArray(module?.blocs) ||
+    Array.isArray(module?.contenus)
   ) {
     return "texte";
   }
@@ -253,10 +262,7 @@ function obtenirType(module, url = "") {
 
   if (
     type.includes("video") ||
-    type === "mp4" ||
-    type === "webm" ||
-    type === "youtube" ||
-    type === "vimeo"
+    ["mp4", "webm", "youtube", "vimeo"].includes(type)
   ) {
     return "video";
   }
@@ -274,10 +280,7 @@ function obtenirType(module, url = "") {
 
   if (chemin.endsWith(".pdf")) return "pdf";
   if (/\.(mp4|webm|ogg|mov|m4v)$/i.test(chemin)) return "video";
-
   if (/youtube\.com|youtu\.be|vimeo\.com/i.test(url)) return "video";
-
-  if (url) return "lien";
 
   if (
     contenu.texte ||
@@ -289,7 +292,7 @@ function obtenirType(module, url = "") {
     return "texte";
   }
 
-  return "lien";
+  return url ? "lien" : "texte";
 }
 
 function normaliserListeOptions(options) {
@@ -409,7 +412,8 @@ function normaliserBloc(bloc) {
       donnees.reponseCorrecte ??
       donnees.solution ??
       null,
-    points
+    points,
+    prochaineLecon: donnees.prochaineLecon ?? donnees.prochaine_lecon ?? ""
   };
 }
 
@@ -455,7 +459,7 @@ function obtenirBlocs(module) {
 
 function obtenirQuizFin(module) {
   const contenu = lireContenuModule(module);
-  const quiz = parserObjet(contenu.quizFin ?? contenu.quiz ?? []);
+  const quiz = parserObjet(contenu.quizFin ?? contenu.quiz ?? contenu.questionsFin ?? []);
   return Array.isArray(quiz) ? quiz : [];
 }
 
@@ -487,15 +491,11 @@ function obtenirVimeoEmbed(url) {
 
 function obtenirDriveEmbed(url) {
   const valeur = String(url);
-
   const fichier = valeur.match(/drive\.google\.com\/file\/d\/([^/?]+)/);
   const ouvert = valeur.match(/[?&]id=([^&]+)/);
-
   const id = fichier?.[1] || ouvert?.[1];
 
-  return id
-    ? `https://drive.google.com/file/d/${id}/preview`
-    : "";
+  return id ? `https://drive.google.com/file/d/${id}/preview` : "";
 }
 
 function obtenirNomFormation(formation) {
@@ -558,6 +558,14 @@ function obtenirBonneReponseIndex(options, bonneReponse) {
     bonneReponse = obtenirTexteOption(bonneReponse);
   }
 
+  if (typeof bonneReponse === "number") {
+    return Number.isInteger(bonneReponse) &&
+      bonneReponse >= 0 &&
+      bonneReponse < options.length
+      ? bonneReponse
+      : -1;
+  }
+
   const attendu = String(bonneReponse).trim();
 
   const indexTexte = options.findIndex(
@@ -573,9 +581,7 @@ function obtenirBonneReponseIndex(options, bonneReponse) {
 
   if (/^\d+$/.test(attendu)) {
     const nombre = Number(attendu);
-
-    if (nombre >= 0 && nombre < options.length) return nombre;
-    if (nombre >= 1 && nombre <= options.length) return nombre - 1;
+    return nombre >= 0 && nombre < options.length ? nombre : -1;
   }
 
   return -1;
@@ -616,9 +622,7 @@ function QuizModule({ quiz, onReussi }) {
   return (
     <section className={styles.contentCard}>
       <div className={styles.contentHeading}>
-        <span className={styles.contentIcon}>
-          <Icon name="award" />
-        </span>
+        <span className={styles.contentIcon}><Icon name="award" /></span>
         <div>
           <h2>Quiz de fin de module</h2>
           <p>
@@ -717,7 +721,8 @@ function ExerciceInteractif({ bloc }) {
     []
   );
 
-  const bonneReponse = bloc.bonneReponse ??
+  const bonneReponse =
+    bloc.bonneReponse ??
     bloc.reponseCorrecte ??
     bloc.bonne_reponse ??
     bloc.solution ??
@@ -739,7 +744,6 @@ function ExerciceInteractif({ bloc }) {
     if (choix === null) return;
 
     const option = options[choix];
-
     let correcte = choix === bonneReponseIndex;
 
     if (
@@ -963,10 +967,7 @@ function LecteurLecons({ blocs, quizFin, onQuizReussi }) {
         </button>
 
         <div className={styles.lessonProgressTrack}>
-          <div
-            className={styles.lessonProgressFill}
-            style={{ width: `${progress}%` }}
-          />
+          <div className={styles.lessonProgressFill} style={{ width: `${progress}%` }} />
         </div>
 
         <button
@@ -1006,23 +1007,17 @@ function LecteurLecons({ blocs, quizFin, onQuizReussi }) {
               {" • "}{etape + 1}/{blocs.length}
             </span>
 
-            {bloc.titre && (
-              <h2 className={styles.lessonTitle}>{bloc.titre}</h2>
-            )}
+            {bloc?.titre && <h2 className={styles.lessonTitle}>{bloc.titre}</h2>}
 
-            {typeBloc === "texte" && bloc.texte && (
+            {typeBloc === "texte" && bloc?.texte && (
               <p className={styles.lessonText}>{bloc.texte}</p>
             )}
 
             {typeBloc === "code" && (
               <div>
-                {bloc.texte && (
-                  <p className={styles.lessonText}>{bloc.texte}</p>
-                )}
+                {bloc.texte && <p className={styles.lessonText}>{bloc.texte}</p>}
                 <div className={styles.lessonCodeWrap}>
-                  <div className={styles.lessonCodeHead}>
-                    {bloc.langage || "code"}
-                  </div>
+                  <div className={styles.lessonCodeHead}>{bloc.langage || "code"}</div>
                   <pre className={styles.lessonCode}>{bloc.code || ""}</pre>
                 </div>
               </div>
@@ -1033,12 +1028,17 @@ function LecteurLecons({ blocs, quizFin, onQuizReussi }) {
             {typeBloc === "resume" && (
               <div className={styles.lessonText}>
                 {bloc.texte || bloc.consigne || ""}
-                {bloc.points.length > 0 && (
+                {bloc.points?.length > 0 && (
                   <ul>
                     {bloc.points.map((point, index) => (
                       <li key={index}>{obtenirTexteOption(point)}</li>
                     ))}
                   </ul>
+                )}
+                {bloc.prochaineLecon && (
+                  <p style={{ marginTop: 16 }}>
+                    <strong>Dans la prochaine leçon :</strong> {bloc.prochaineLecon}
+                  </p>
                 )}
               </div>
             )}
@@ -1071,9 +1071,7 @@ function ModuleContenu({ module, onQuizReussi }) {
     if (!blocs.length && !quizFin.length) {
       return (
         <div className={styles.contentEmpty}>
-          <span className={styles.emptyIcon}>
-            <Icon name="file" size={28} />
-          </span>
+          <span className={styles.emptyIcon}><Icon name="file" size={28} /></span>
           <h3>Contenu indisponible</h3>
           <p>Ce module ne contient pas encore de leçon.</p>
         </div>
@@ -1092,9 +1090,7 @@ function ModuleContenu({ module, onQuizReussi }) {
   if (!url) {
     return (
       <div className={styles.contentEmpty}>
-        <span className={styles.emptyIcon}>
-          <Icon name="file" size={28} />
-        </span>
+        <span className={styles.emptyIcon}><Icon name="file" size={28} /></span>
         <h3>Contenu indisponible</h3>
         <p>Ce module ne contient pas encore de document ou de ressource.</p>
       </div>
@@ -1215,6 +1211,14 @@ function ModuleDetail({ moduleId }) {
     let annule = false;
 
     async function chargerModule() {
+      setChargement(true);
+      setErreur("");
+      setMessage("");
+      setModule(null);
+      setFormation(null);
+      setModulesFormation([]);
+      setQuizReussi(false);
+
       try {
         const [modulesData, formationsData] = await Promise.all([
           requete("/modules"),
@@ -1243,11 +1247,20 @@ function ModuleDetail({ moduleId }) {
           .filter((item) => String(item.numFormation) === String(resultat.numFormation))
           .sort((a, b) => (Number(a.ordre) || 0) - (Number(b.ordre) || 0));
 
+        const indexModule = modulesDeLaFormation.findIndex(
+          (item) =>
+            String(item.codeModule ?? item.idModule ?? item.id) === String(moduleId)
+        );
+
+        const verrouille =
+          indexModule > 0 &&
+          !estTermine(modulesDeLaFormation[indexModule - 1]);
+
         let moduleCharge = resultat;
 
         if (estTermine(resultat)) {
           setQuizReussi(true);
-        } else {
+        } else if (!verrouille) {
           const debut = await requete(
             `/modules/${encodeURIComponent(moduleId)}/commencer`,
             { method: "POST" }
@@ -1308,6 +1321,22 @@ function ModuleDetail({ moduleId }) {
         }
       }));
 
+      setModulesFormation((anciens) =>
+        anciens.map((item) =>
+          String(item.codeModule ?? item.idModule ?? item.id) === String(moduleId)
+            ? {
+                ...item,
+                statut: "terminee",
+                termine: true,
+                suiviModule: resultat.suiviModule || {
+                  ...(item.suiviModule || {}),
+                  statut: "terminee"
+                }
+              }
+            : item
+        )
+      );
+
       setMessage(
         resultat.message ||
         "Module terminé avec succès. Votre progression a été mise à jour."
@@ -1357,7 +1386,8 @@ function ModuleDetail({ moduleId }) {
   if (!module) return null;
 
   const indexModule = modulesFormation.findIndex(
-    (item) => String(item.codeModule ?? item.idModule ?? item.id) === String(moduleId)
+    (item) =>
+      String(item.codeModule ?? item.idModule ?? item.id) === String(moduleId)
   );
 
   const verrouille =
@@ -1449,6 +1479,7 @@ function ModuleDetail({ moduleId }) {
           )}
 
           <ModuleContenu
+            key={String(moduleId)}
             module={module}
             onQuizReussi={() => setQuizReussi(true)}
           />
@@ -1646,9 +1677,14 @@ function CatalogueFormations() {
       const id = module.codeModule ?? module.idModule ?? module.id;
 
       if (id !== undefined && id !== null) {
+        const ancien = map.get(String(id)) || {};
+
         map.set(String(id), {
-          ...(map.get(String(id)) || {}),
-          ...module
+          ...ancien,
+          ...module,
+          suiviModule: module.suiviModule || ancien.suiviModule,
+          statut: module.statut || ancien.statut,
+          termine: module.termine ?? ancien.termine
         });
       }
     });
@@ -1740,7 +1776,14 @@ function CatalogueFormations() {
             <strong>
               {formations
                 .filter((item) => item.inscrit)
-                .reduce((total, item) => total + Number(item.modulesTermines || 0), 0)}
+                .reduce((total, item) => {
+                  const listeModules = modulesFormation(item);
+                  return total + (
+                    listeModules.length
+                      ? listeModules.filter(estTermine).length
+                      : Number(item.modulesTermines || 0)
+                  );
+                }, 0)}
             </strong>
             <span>Modules terminés</span>
           </div>
@@ -1802,13 +1845,12 @@ function CatalogueFormations() {
             const listeModules = modulesFormation(formation);
             const ouverte = String(formationActive) === String(id);
 
-            const modulesTermines = Number(
-              formation.modulesTermines ?? listeModules.filter(estTermine).length
-            );
+            const modulesTermines = listeModules.length
+              ? listeModules.filter(estTermine).length
+              : Number(formation.modulesTermines || 0);
 
-            const totalModules = Number(
-              formation.totalModules ?? listeModules.length
-            );
+            const totalModules = listeModules.length ||
+              Number(formation.totalModules || 0);
 
             const progression = Math.max(
               0,
@@ -1826,7 +1868,6 @@ function CatalogueFormations() {
               (totalModules > 0 && modulesTermines >= totalModules);
 
             const quizFinal = obtenirQuizFinal(formation);
-
             const quizFinalAccessible =
               formation.inscrit &&
               tousModulesTermines &&
