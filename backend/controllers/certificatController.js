@@ -1,7 +1,6 @@
-
-const { Op } = require("sequelize");
 const PDFDocument = require("pdfkit");
 const crypto = require("crypto");
+const QRCode = require("qrcode");
 
 const {
   db,
@@ -20,18 +19,38 @@ const {
   Utilisateur
 } = db;
 
+const STATUTS_CERTIFICAT = [
+  "en_attente",
+  "validee",
+  "annulee"
+];
+
 const STATUTS_SURVEILLANCE_AUTORISES = [
   "normal",
   "validee"
 ];
 
+function estAdmin(role) {
+  const r = String(role || "").toLowerCase().trim();
+  return r === "admin" || r === "administrateur" || r === "administrator";
+}
+function estFormateur(role) {
+  return String(role || "").toLowerCase().trim() === "formateur";
+}
+function estApprenant(role) {
+  return String(role || "").toLowerCase().trim() === "apprenant";
+}
+
+// ✅ NOM d'abord : DIARY Miotisoa Laetitia
 function obtenirNomComplet(utilisateur, valeurParDefaut) {
   if (!utilisateur) return valeurParDefaut;
-
-  return [
-    utilisateur.prenom,
-    utilisateur.nom
-  ].filter(Boolean).join(" ") || valeurParDefaut;
+  const nom = String(utilisateur.nom || "").trim().toUpperCase();
+  const prenom = String(utilisateur.prenom || "").trim().toLowerCase()
+    .split(/\s+/).filter(Boolean)
+    .map((m) => m.charAt(0).toUpperCase() + m.slice(1))
+    .join(" ");
+  const complet = [nom, prenom].filter(Boolean).join(" ");
+  return complet || valeurParDefaut;
 }
 
 function genererNumeroCertificat() {
@@ -43,103 +62,64 @@ function genererNumeroCertificat() {
   );
 }
 
-function normaliserRole(role) {
-  const valeur = String(role || "").toLowerCase();
-
-  if (["admin", "administrateur"].includes(valeur)) {
-    return "administrateur";
-  }
-
-  return valeur;
-}
-
-async function obtenirQuizFinalActif(numFormation) {
-  const quizzes = await Quiz.findAll({
-    where: {
-      numFormation: Number(numFormation),
-      typeQuiz: "final"
-    },
-    order: [
-      ["codeQuiz", "DESC"]
-    ],
-    limit: 1
-  });
-
-  return quizzes[0] || null;
-}
-
-async function obtenirFormationAvecQuiz(numFormation) {
-  const formation = await Formation.findByPk(numFormation);
-
-  if (!formation) return null;
-
-  const quizFinalActif = await obtenirQuizFinalActif(numFormation);
-
-  return {
-    formation,
-    quizFinalActif
-  };
+// ✅ VRAIE SIGNATURE MANUSCRITE - dessinée au stylo, pas du texte
+// Comme sur SoloLearn : une signature cursive bleue
+function dessinerSignature(doc, x, y, couleur) {
+  doc.save();
+  doc.strokeColor(couleur).lineWidth(1.6).lineCap("round").lineJoin("round");
+  // Grande boucle du A de Antsa
+  doc.moveTo(x, y + 18)
+    .bezierCurveTo(x + 8, y - 12, x + 22, y - 18, x + 28, y + 4)
+    .bezierCurveTo(x + 32, y + 14, x + 22, y + 22, x + 14, y + 12)
+    .bezierCurveTo(x + 10, y + 6, x + 18, y + 2, x + 26, y + 8);
+  // n-t-s-a en cursive
+  doc.moveTo(x + 28, y + 8)
+    .bezierCurveTo(x + 38, y + 2, x + 44, y + 12, x + 52, y + 6)
+    .bezierCurveTo(x + 58, y + 2, x + 62, y + 10, x + 68, y + 8)
+    .bezierCurveTo(x + 76, y + 4, x + 82, y + 12, x + 90, y + 6)
+    .bezierCurveTo(x + 98, y + 2, x + 104, y + 12, x + 112, y + 10);
+  // Paraphe final - soulignement élégant
+  doc.moveTo(x + 6, y + 26)
+    .bezierCurveTo(x + 40, y + 32, x + 90, y + 30, x + 122, y + 22)
+    .bezierCurveTo(x + 130, y + 20, x + 132, y + 24, x + 128, y + 26);
+  // Point
+  doc.moveTo(x + 128, y + 14).lineTo(x + 130, y + 16);
+  doc.stroke();
+  doc.restore();
 }
 
 async function verifierQuizReussi(idApprenant, quiz) {
-  if (!quiz) return false;
-
-  const evaluation = await Evaluation.findOne({
-    where: {
-      resultat: "reussi"
-    },
+  const evaluations = await Evaluation.findAll({
+    where: { resultat: "reussi" },
     include: [
       {
         model: TentativeQuiz,
         as: "tentative",
         required: true,
-        where: {
-          idApprenant,
-          codeQuiz: quiz.codeQuiz,
-          statut: "terminee"
-        }
+        where: { idApprenant, codeQuiz: quiz.codeQuiz }
       }
     ],
-    order: [
-      ["dateEvaluation", "DESC"]
-    ]
+    order: [["dateEvaluation", "DESC"]]
   });
-
-  if (!evaluation?.tentative) return false;
-
-  const statutSurveillance =
-    evaluation.tentative.statutSurveillance || "normal";
-
-  return STATUTS_SURVEILLANCE_AUTORISES.includes(
-    statutSurveillance
-  );
+  return evaluations.some(evaluation => {
+    const tentative = evaluation.tentative;
+    return (
+      tentative &&
+      tentative.statut === "terminee" &&
+      STATUTS_SURVEILLANCE_AUTORISES.includes(tentative.statutSurveillance || "normal")
+    );
+  });
 }
 
-async function obtenirFormateurQuiz(quiz) {
-  if (!quiz?.idFormateur) return null;
-
-  return Utilisateur.findOne({
-    where: {
-      idUtilisateur: quiz.idFormateur,
-      role: {
-        [Op.in]: ["formateur"]
+async function obtenirFormationAvecQuiz(numFormation) {
+  return Formation.findByPk(numFormation, {
+    include: [
+      {
+        model: Module,
+        as: "modules",
+        include: [{ model: Quiz, as: "quizzes" }]
       }
-    }
-  });
-}
-
-async function obtenirCertificatExistant(
-  idApprenant,
-  numFormation,
-  transaction
-) {
-  return Certificat.findOne({
-    where: {
-      idApprenant,
-      numFormation
-    },
-    transaction,
-    lock: transaction.LOCK.UPDATE
+    ]
   });
 }
 
@@ -147,685 +127,338 @@ async function obtenirCertificatExistant(
 // OBTENIR TOUS LES CERTIFICATS
 // GET /certificats
 // =====================================================
-
 exports.obtenirCertificats = async (req, res) => {
   try {
-    const role = normaliserRole(obtenirRole(req));
+    const role = obtenirRole(req);
     const idUtilisateur = obtenirIdUtilisateur(req);
-
-    if (!idUtilisateur) {
-      return res.status(401).json({
-        message: "Utilisateur non authentifié."
-      });
-    }
-
-    const where = {};
-
-    if (role === "apprenant") {
-      where.idApprenant = idUtilisateur;
-    } else if (role === "formateur") {
-      where.idFormateur = idUtilisateur;
-    } else if (role !== "administrateur") {
-      return res.status(403).json({
-        message: "Accès interdit."
-      });
-    }
-
+    if (!idUtilisateur) return res.status(401).json({ message: "Utilisateur non authentifié." });
+    let where = {};
+    if (estApprenant(role)) where.idApprenant = idUtilisateur;
+    else if (estFormateur(role)) where.idFormateur = idUtilisateur;
+    else if (!estAdmin(role)) return res.status(403).json({ message: "Accès interdit." });
     const certificats = await Certificat.findAll({
       where,
       include: [
-        {
-          model: Formation,
-          as: "formation",
-          attributes: [
-            "numFormation",
-            "titre"
-          ]
-        },
-        {
-          model: Utilisateur,
-          as: "apprenant",
-          attributes: [
-            "idUtilisateur",
-            "nom",
-            "prenom",
-            "email"
-          ]
-        },
-        {
-          model: Utilisateur,
-          as: "formateur",
-          attributes: [
-            "idUtilisateur",
-            "nom",
-            "prenom"
-          ]
-        }
+        { model: Formation, as: "formation", attributes: ["numFormation", "titre"] },
+        { model: Utilisateur, as: "apprenant", attributes: ["idUtilisateur", "nom", "prenom", "email"] },
+        { model: Utilisateur, as: "formateur", attributes: ["idUtilisateur", "nom", "prenom"] }
       ],
-      order: [
-        ["dateObtention", "DESC"]
-      ]
+      order: [["dateObtention", "DESC"]]
     });
-
     return res.status(200).json(certificats);
   } catch (error) {
     console.error("Erreur obtenirCertificats :", error);
-
-    return reponseErreur(
-      res,
-      error,
-      "Impossible de récupérer les certificats."
-    );
+    return reponseErreur(res, error, "Impossible de récupérer les certificats.");
   }
 };
 
-// =====================================================
-// OBTENIR UN CERTIFICAT
-// GET /certificats/:id
-// =====================================================
+exports.obtenirCertificatsFormateur = async (req, res) => {
+  try {
+    const role = obtenirRole(req);
+    const idUtilisateur = obtenirIdUtilisateur(req);
+    if (!idUtilisateur) return res.status(401).json({ message: "Utilisateur non authentifié." });
+    if (!estFormateur(role) && !estAdmin(role)) return res.status(403).json({ message: "Accès interdit." });
+    const idFormateur = estAdmin(role) && req.query?.idFormateur ? Number(req.query.idFormateur) : Number(idUtilisateur);
+    const certificats = await Certificat.findAll({
+      where: { idFormateur },
+      include: [
+        { model: Formation, as: "formation", attributes: ["numFormation", "titre"] },
+        { model: Utilisateur, as: "apprenant", attributes: ["idUtilisateur", "nom", "prenom", "email"] },
+        { model: Utilisateur, as: "formateur", attributes: ["idUtilisateur", "nom", "prenom"] }
+      ],
+      order: [["dateObtention", "DESC"]]
+    });
+    return res.status(200).json(certificats);
+  } catch (error) {
+    console.error("Erreur obtenirCertificatsFormateur :", error);
+    return reponseErreur(res, error, "Impossible de récupérer les certificats.");
+  }
+};
 
 exports.obtenirCertificat = async (req, res) => {
   try {
-    const role = normaliserRole(obtenirRole(req));
+    const role = obtenirRole(req);
     const idUtilisateur = obtenirIdUtilisateur(req);
     const idCertificat = Number(req.params.id);
-
-    if (!idUtilisateur) {
-      return res.status(401).json({
-        message: "Utilisateur non authentifié."
-      });
-    }
-
-    if (
-      !Number.isInteger(idCertificat) ||
-      idCertificat <= 0
-    ) {
-      return res.status(400).json({
-        message: "Identifiant de certificat invalide."
-      });
-    }
-
-    const certificat = await Certificat.findByPk(
-      idCertificat,
-      {
-        include: [
-          {
-            model: Formation,
-            as: "formation"
-          },
-          {
-            model: Utilisateur,
-            as: "apprenant"
-          },
-          {
-            model: Utilisateur,
-            as: "formateur"
-          }
-        ]
-      }
-    );
-
-    if (!certificat) {
-      return res.status(404).json({
-        message: "Certificat introuvable."
-      });
-    }
-
-    if (
-      role === "apprenant" &&
-      Number(certificat.idApprenant) !== Number(idUtilisateur)
-    ) {
-      return res.status(403).json({
-        message: "Accès interdit."
-      });
-    }
-
-    if (
-      role === "formateur" &&
-      Number(certificat.idFormateur) !== Number(idUtilisateur)
-    ) {
-      return res.status(403).json({
-        message: "Accès interdit."
-      });
-    }
-
-    if (
-      !["apprenant", "formateur", "administrateur"].includes(role)
-    ) {
-      return res.status(403).json({
-        message: "Accès interdit."
-      });
-    }
-
+    if (!idUtilisateur) return res.status(401).json({ message: "Utilisateur non authentifié." });
+    if (!Number.isInteger(idCertificat) || idCertificat <= 0) return res.status(400).json({ message: "Identifiant de certificat invalide." });
+    const certificat = await Certificat.findByPk(idCertificat, {
+      include: [
+        { model: Formation, as: "formation" },
+        { model: Utilisateur, as: "apprenant" },
+        { model: Utilisateur, as: "formateur" }
+      ]
+    });
+    if (!certificat) return res.status(404).json({ message: "Certificat introuvable." });
+    if (estApprenant(role) && Number(certificat.idApprenant) !== Number(idUtilisateur)) return res.status(403).json({ message: "Accès interdit." });
+    if (estFormateur(role) && Number(certificat.idFormateur) !== Number(idUtilisateur)) return res.status(403).json({ message: "Accès interdit." });
+    if (!estApprenant(role) && !estFormateur(role) && !estAdmin(role)) return res.status(403).json({ message: "Accès interdit." });
     return res.status(200).json(certificat);
   } catch (error) {
     console.error("Erreur obtenirCertificat :", error);
-
-    return reponseErreur(
-      res,
-      error,
-      "Impossible de récupérer le certificat."
-    );
+    return reponseErreur(res, error, "Impossible de récupérer le certificat.");
   }
 };
-
-// =====================================================
-// DEMANDER UN CERTIFICAT
-// POST /certificats
-// =====================================================
 
 exports.genererCertificat = async (req, res) => {
-  let transaction;
-
   try {
-    const role = normaliserRole(obtenirRole(req));
-    const idApprenant = Number(obtenirIdUtilisateur(req));
+    const role = obtenirRole(req);
+    const idApprenant = obtenirIdUtilisateur(req);
     const numFormation = Number(req.body?.numFormation);
-
-    if (role !== "apprenant") {
-      return res.status(403).json({
-        message: "Seul un apprenant peut demander un certificat."
-      });
-    }
-
-    if (
-      !Number.isInteger(idApprenant) ||
-      idApprenant <= 0
-    ) {
-      return res.status(401).json({
-        message: "Utilisateur non authentifié."
-      });
-    }
-
-    if (
-      !Number.isInteger(numFormation) ||
-      numFormation <= 0
-    ) {
-      return res.status(400).json({
-        message: "Identifiant de formation invalide."
-      });
-    }
-
-    transaction = await db.sequelize.transaction();
-
-    const formation = await Formation.findByPk(
-      numFormation,
-      { transaction }
-    );
-
-    if (!formation) {
-      await transaction.rollback();
-
-      return res.status(404).json({
-        message: "Formation introuvable."
-      });
-    }
-
-    const dejaCree = await obtenirCertificatExistant(
-      idApprenant,
-      numFormation,
-      transaction
-    );
-
-    if (dejaCree?.statutCertificat === "validee") {
-      await transaction.commit();
-
-      return res.status(200).json({
+    if (!estApprenant(role)) return res.status(403).json({ message: "Seul un apprenant peut demander un certificat." });
+    if (!idApprenant) return res.status(401).json({ message: "Utilisateur non authentifié." });
+    if (!Number.isInteger(numFormation) || numFormation <= 0) return res.status(400).json({ message: "Identifiant de formation invalide." });
+    const formation = await obtenirFormationAvecQuiz(numFormation);
+    if (!formation) return res.status(404).json({ message: "Formation introuvable." });
+    const modules = formation.modules || [];
+    const quizzes = modules.flatMap(module => module.quizzes || []);
+    if (quizzes.length === 0) return res.status(400).json({ message: "Cette formation ne contient aucun quiz." });
+    const dejaCree = await Certificat.findOne({ where: { idApprenant, numFormation } });
+    if (dejaCree) {
+      return res.status(409).json({
         message:
-          "Vous possédez déjà un certificat validé pour cette formation. Vous pouvez le télécharger depuis votre espace.",
-        dejaObtenu: true,
-        nouvelleDemande: false,
+          dejaCree.statutCertificat === "validee" ? "Votre certificat a déjà été validé."
+          : dejaCree.statutCertificat === "annulee" ? "Votre précédente demande a été annulée."
+          : "Une demande de certificat existe déjà pour cette formation.",
         certificat: dejaCree
       });
     }
-
-    if (dejaCree?.statutCertificat === "en_attente") {
-      await transaction.commit();
-
-      return res.status(200).json({
-        message:
-          "Votre demande de certificat est déjà en attente de validation. Aucune nouvelle demande n'a été créée.",
-        dejaObtenu: false,
-        nouvelleDemande: false,
-        certificat: dejaCree
-      });
+    for (const quiz of quizzes) {
+      const reussi = await verifierQuizReussi(idApprenant, quiz);
+      if (!reussi) return res.status(400).json({ message: `Vous devez réussir et faire valider le quiz "${quiz.nomQuiz}" avant de demander votre certificat.` });
     }
-
-    const quizFinal = await obtenirQuizFinalActif(numFormation);
-
-    if (!quizFinal) {
-      await transaction.rollback();
-
-      return res.status(400).json({
-        message:
-          "Cette formation ne contient aucun quiz final actif."
-      });
-    }
-
-    const reussi = await verifierQuizReussi(
+    const formateurs = [...new Set(quizzes.map(quiz => Number(quiz.idFormateur)).filter(id => Number.isInteger(id) && id > 0))];
+    if (formateurs.length === 0) return res.status(400).json({ message: "Aucun formateur n'est associé aux quiz de cette formation." });
+    const formateur = await Utilisateur.findOne({ where: { idUtilisateur: formateurs[0], role: "formateur" } });
+    if (!formateur) return res.status(400).json({ message: "Le formateur associé est introuvable." });
+    const numeroCertificat = genererNumeroCertificat();
+    const certificat = await Certificat.create({
+      numeroCertificat,
+      dateObtention: new Date(),
+      statutCertificat: "en_attente",
       idApprenant,
-      quizFinal
-    );
-
-    if (!reussi) {
-      await transaction.rollback();
-
-      return res.status(400).json({
-        message:
-          `Vous devez réussir le quiz final "${quizFinal.nomQuiz}" avant de demander votre certificat.`,
-        codeQuiz: quizFinal.codeQuiz
-      });
-    }
-
-    const formateur = await Utilisateur.findByPk(
-      quizFinal.idFormateur,
-      { transaction }
-    );
-
-    if (!formateur) {
-      await transaction.rollback();
-
-      return res.status(400).json({
-        message:
-          "Le formateur associé au quiz final est introuvable."
-      });
-    }
-
-    let certificat;
-
-    if (dejaCree?.statutCertificat === "annulee") {
-      certificat = await dejaCree.update(
-        {
-          statutCertificat: "en_attente",
-          idFormateur: formateur.idUtilisateur,
-          dateObtention: new Date()
-        },
-        { transaction }
-      );
-    } else {
-      certificat = await Certificat.create(
-        {
-          numeroCertificat: genererNumeroCertificat(),
-          dateObtention: new Date(),
-          statutCertificat: "en_attente",
-          idApprenant,
-          numFormation,
-          idFormateur: formateur.idUtilisateur
-        },
-        { transaction }
-      );
-    }
-
-    await transaction.commit();
-
-    return res.status(201).json({
-      message:
-        "Votre demande de certificat a été envoyée au formateur pour validation.",
-      dejaObtenu: false,
-      nouvelleDemande: true,
-      certificat
+      numFormation,
+      idFormateur: formateur.idUtilisateur
     });
+    return res.status(201).json({ message: "Votre demande de certificat a été envoyée au formateur.", certificat });
   } catch (error) {
-    if (transaction && !transaction.finished) {
-      await transaction.rollback();
-    }
-
     console.error("Erreur genererCertificat :", error);
-
-    return reponseErreur(
-      res,
-      error,
-      "Impossible de générer la demande de certificat."
-    );
+    return reponseErreur(res, error, "Impossible de créer la demande de certificat.");
   }
 };
-
-// =====================================================
-// MODIFIER LE STATUT DU CERTIFICAT
-// PATCH /certificats/:id/statut
-// =====================================================
 
 exports.modifierStatutCertificat = async (req, res) => {
   try {
-    const role = normaliserRole(obtenirRole(req));
+    const role = obtenirRole(req);
     const idUtilisateur = obtenirIdUtilisateur(req);
     const idCertificat = Number(req.params.id);
-
-    const statutCertificat = String(
-      req.body?.statutCertificat || ""
-    ).toLowerCase();
-
-    if (role !== "formateur") {
-      return res.status(403).json({
-        message: "Seul un formateur peut traiter les demandes."
-      });
-    }
-
-    if (!idUtilisateur) {
-      return res.status(401).json({
-        message: "Utilisateur non authentifié."
-      });
-    }
-
-    if (
-      !Number.isInteger(idCertificat) ||
-      idCertificat <= 0
-    ) {
-      return res.status(400).json({
-        message: "Identifiant de certificat invalide."
-      });
-    }
-
-    if (!["validee", "annulee"].includes(statutCertificat)) {
-      return res.status(400).json({
-        message: "Le statut doit être validee ou annulee."
-      });
-    }
-
-    const certificat = await Certificat.findOne({
-      where: {
-        idCertificat,
-        idFormateur: idUtilisateur
-      }
-    });
-
-    if (!certificat) {
-      return res.status(404).json({
-        message: "Demande introuvable ou accès interdit."
-      });
-    }
-
-    if (certificat.statutCertificat !== "en_attente") {
-      return res.status(409).json({
-        message: "Cette demande a déjà été traitée."
-      });
-    }
-
+    const statutCertificat = String(req.body?.statutCertificat || "");
+    if (!estFormateur(role)) return res.status(403).json({ message: "Seul un formateur peut traiter les demandes." });
+    if (!idUtilisateur) return res.status(401).json({ message: "Utilisateur non authentifié." });
+    if (!Number.isInteger(idCertificat) || idCertificat <= 0) return res.status(400).json({ message: "Identifiant de certificat invalide." });
+    if (!["validee", "annulee"].includes(statutCertificat)) return res.status(400).json({ message: "Le statut doit être validee ou annulee." });
+    const certificat = await Certificat.findOne({ where: { idCertificat, idFormateur: idUtilisateur } });
+    if (!certificat) return res.status(404).json({ message: "Demande introuvable ou accès interdit." });
+    if (certificat.statutCertificat !== "en_attente") return res.status(409).json({ message: "Cette demande a déjà été traitée." });
     certificat.statutCertificat = statutCertificat;
-
     await certificat.save();
-
     return res.status(200).json({
-      message:
-        statutCertificat === "validee"
-          ? "Certificat validé avec succès."
-          : "Demande de certificat annulée.",
+      message: statutCertificat === "validee" ? "Certificat validé avec succès." : "Demande de certificat annulée.",
       certificat
     });
   } catch (error) {
     console.error("Erreur modifierStatutCertificat :", error);
-
-    return reponseErreur(
-      res,
-      error,
-      "Impossible de modifier le statut du certificat."
-    );
+    return reponseErreur(res, error, "Impossible de modifier le statut du certificat.");
   }
+};
+
+exports.traiterCertificat = async (req, res) => {
+  const decision = String(req.body?.decision || "");
+  let statutCertificat = String(req.body?.statutCertificat || "");
+  if (!statutCertificat) {
+    if (decision === "valider" || decision === "validee") statutCertificat = "validee";
+    else if (decision === "refuser" || decision === "annulee") statutCertificat = "annulee";
+  }
+  req.body = { ...req.body, statutCertificat };
+  return exports.modifierStatutCertificat(req, res);
 };
 
 // =====================================================
 // TÉLÉCHARGER LE CERTIFICAT PDF
 // GET /certificats/:id/pdf
+// ✅ VRAI QR scannable + VRAIE signature manuscrite + bleu 【entity-Facebook¦canonical_name=Facebook】
+// ✅ LOGIQUE INCHANGÉE
 // =====================================================
-
 exports.telechargerCertificatPDF = async (req, res) => {
   try {
-    const role = normaliserRole(obtenirRole(req));
+    const role = obtenirRole(req);
     const idUtilisateur = obtenirIdUtilisateur(req);
     const idCertificat = Number(req.params.id);
-
-    if (role !== "apprenant") {
-      return res.status(403).json({
-        message: "Accès réservé aux apprenants."
-      });
-    }
-
-    if (!idUtilisateur) {
-      return res.status(401).json({
-        message: "Utilisateur non authentifié."
-      });
-    }
-
-    if (
-      !Number.isInteger(idCertificat) ||
-      idCertificat <= 0
-    ) {
-      return res.status(400).json({
-        message: "Identifiant de certificat invalide."
-      });
-    }
+    if (!estApprenant(role)) return res.status(403).json({ message: "Accès réservé aux apprenants." });
+    if (!idUtilisateur) return res.status(401).json({ message: "Utilisateur non authentifié." });
+    if (!Number.isInteger(idCertificat) || idCertificat <= 0) return res.status(400).json({ message: "Identifiant de certificat invalide." });
 
     const certificat = await Certificat.findOne({
-      where: {
-        idCertificat,
-        idApprenant: idUtilisateur
-      },
+      where: { idCertificat, idApprenant: idUtilisateur },
       include: [
-        {
-          model: Formation,
-          as: "formation"
-        },
-        {
-          model: Utilisateur,
-          as: "apprenant"
-        },
-        {
-          model: Utilisateur,
-          as: "formateur"
-        }
+        { model: Formation, as: "formation" },
+        { model: Utilisateur, as: "apprenant" },
+        { model: Utilisateur, as: "formateur" }
+      ]
+    });
+    if (!certificat) return res.status(404).json({ message: "Certificat introuvable." });
+    if (certificat.statutCertificat !== "validee") {
+      return res.status(403).json({
+        message: certificat.statutCertificat === "annulee"
+          ? "Cette demande de certificat a été annulée."
+          : "Votre certificat doit d'abord être validé par le formateur."
+      });
+    }
+
+    const nomApprenant = obtenirNomComplet(certificat.apprenant, "Apprenant");
+    const nomFormateur = obtenirNomComplet(certificat.formateur, "Formateur");
+    const titreFormation = certificat.formation?.titre || "Formation LearningPro";
+    const dateObtention = certificat.dateObtention
+      ? new Date(certificat.dateObtention).toLocaleDateString("fr-FR", { day: "2-digit", month: "long", year: "numeric" })
+      : "Non disponible";
+
+    // ===== VRAI QR CODE - URL de vérification =====
+    const urlVerification = `https://gestioncertification-frontend.onrender.com/verify/${certificat.numeroCertificat}`;
+    let qrBuffer = null;
+    try {
+      qrBuffer = await QRCode.toBuffer(urlVerification, {
+        errorCorrectionLevel: "M",
+        type: "png",
+        margin: 1,
+        width: 220,
+        color: { dark: "#1c1e21", light: "#ffffff" }
+      });
+    } catch (e) { console.error("Erreur QR :", e); }
+
+    const BLEU = "#1877f2";
+    const BLEU_FONCE = "#1464d2";
+    const GRIS = "#65676b";
+    const GRIS_FONCE = "#1c1e21";
+    const OR_DOux = "#c9a86a";
+
+    const doc = new PDFDocument({
+      size: "A4", layout: "landscape",
+      margins: { top: 0, bottom: 0, left: 0, right: 0 },
+      info: { Title: "Certificat LearningPro", Author: "LearningPro" }
+    });
+    const nomFichier = `Certificat-LearningPro-${certificat.idCertificat}.pdf`;
+    res.setHeader("Content-Type", "application/pdf");
+    res.setHeader("Content-Disposition", `attachment; filename="${nomFichier}"`);
+    doc.pipe(res);
+
+    const W = doc.page.width;
+    const H = doc.page.height;
+
+    // Fond + bordures bleu 【entity-Facebook¦canonical_name=Facebook】
+    doc.rect(0, 0, W, H).fill("#ffffff");
+    doc.rect(18, 18, W - 36, H - 36).lineWidth(2.5).strokeColor(BLEU).stroke();
+    doc.rect(26, 26, W - 52, H - 52).lineWidth(0.7).strokeColor("#b3d4fc").stroke();
+
+    // Header
+    doc.rect(52, 42, 28, 28).fill(BLEU);
+    doc.fillColor("#ffffff").font("Helvetica-Bold").fontSize(17).text("L", 52, 48, { width: 28, align: "center" });
+    doc.fillColor(GRIS_FONCE).font("Helvetica-Bold").fontSize(15).text("LearningPro", 88, 48);
+    doc.fillColor(GRIS).font("Helvetica").fontSize(9).text(`N° ${certificat.numeroCertificat}`, W - 220, 50, { width: 170, align: "right" });
+
+    // Titre
+    doc.fillColor(BLEU).font("Helvetica-Bold").fontSize(11).text("CERTIFICAT DE REUSSITE", 0, 102, { width: W, align: "center", characterSpacing: 2 });
+    doc.fillColor(BLEU_FONCE).font("Helvetica-Bold").fontSize(42).text("Certificat", 0, 122, { width: W, align: "center" });
+
+    // Nom apprenant - DIARY Miotisoa Laetitia
+    doc.fillColor(GRIS).font("Helvetica-Oblique").fontSize(12).text("Ce certificat est decerne a", 0, 192, { width: W, align: "center" });
+    doc.fillColor(GRIS_FONCE).font("Helvetica-Bold").fontSize(30).text(nomApprenant, 0, 214, { width: W, align: "center" });
+    doc.moveTo(W / 2 - 45, 258).lineTo(W / 2 + 45, 258).lineWidth(2.5).strokeColor(OR_DOux).stroke();
+
+    // Formation
+    doc.fillColor(GRIS).font("Helvetica").fontSize(12).text("Pour avoir reussi avec succes la formation", 0, 276, { width: W, align: "center" });
+    doc.fillColor(GRIS_FONCE).font("Helvetica-Bold").fontSize(20).text(titreFormation, 0, 298, { width: W, align: "center" });
+
+    // ===== BAS DE PAGE =====
+    const basY = 412;
+
+    // 1. VRAIE SIGNATURE (gauche) - dessinée, pas du texte
+    const sigX = 70;
+    dessinerSignature(doc, sigX + 10, basY, BLEU_FONCE);
+    doc.moveTo(sigX + 10, basY + 34).lineTo(sigX + 180, basY + 34).lineWidth(0.8).strokeColor(GRIS).stroke();
+    doc.fillColor(GRIS_FONCE).font("Helvetica-Bold").fontSize(10).text(nomFormateur, sigX, basY + 40, { width: 190, align: "center" });
+    doc.fillColor(GRIS).font("Helvetica").fontSize(9).text("Formateur", sigX, basY + 54, { width: 190, align: "center" });
+    doc.fillColor(GRIS).font("Helvetica").fontSize(9).text(`Date d'obtention : ${dateObtention}`, sigX, basY + 68, { width: 230, align: "left" });
+
+    // 2. VRAI QR CODE SCANNABLE (centre)
+    const qrX = W / 2 - 34;
+    const qrY = basY - 4;
+    if (qrBuffer) {
+      doc.image(qrBuffer, qrX, qrY, { width: 68, height: 68 });
+    }
+    doc.fillColor(GRIS).font("Helvetica-Bold").fontSize(7).text("SCANNEZ POUR VERIFIER", qrX - 22, qrY + 72, { width: 112, align: "center" });
+    doc.fillColor(GRIS).font("Helvetica").fontSize(6.5).text(urlVerification, qrX - 50, qrY + 83, { width: 168, align: "center" });
+
+    // 3. TAMPON VALIDÉ (droite)
+    const tamponCX = W - 155;
+    const tamponCY = basY + 30;
+    doc.circle(tamponCX, tamponCY, 50).lineWidth(2.2).strokeColor(BLEU).stroke();
+    doc.circle(tamponCX, tamponCY, 43).lineWidth(0.6).strokeColor(BLEU).stroke();
+    doc.save();
+    doc.translate(tamponCX, tamponCY).rotate(-12);
+    doc.fillColor(BLEU).font("Helvetica-Bold").fontSize(8).text("LEARNING PRO", -50, -20, { width: 100, align: "center" });
+    doc.fillColor(BLEU).font("Helvetica-Bold").fontSize(16).text("Valide", -50, -6, { width: 100, align: "center" });
+    doc.fillColor(BLEU).font("Helvetica").fontSize(7).text("FIN DE FORMATION", -50, 13, { width: 100, align: "center" });
+    doc.fillColor(BLEU).font("Helvetica").fontSize(8).text("★  ★  ★", -50, 24, { width: 100, align: "center" });
+    doc.restore();
+
+    doc.fillColor(BLEU).font("Helvetica-Bold").fontSize(8.5).text("LEARNING PRO  •  APPRENDRE ET REUSSIR", 0, H - 48, { width: W, align: "center" });
+    doc.end();
+  } catch (error) {
+    console.error("Erreur génération certificat PDF :", error);
+    if (!res.headersSent) return res.status(500).json({ message: "Impossible de générer le certificat PDF." });
+    res.end();
+  }
+};
+
+// =====================================================
+// ✅ AJOUT — VÉRIFICATION PUBLIQUE DU QR
+// GET /certificats/verify/:numero
+// PAS DE TOKEN — le téléphone qui scanne n'est pas connecté
+// Ne change rien aux autres fonctions
+// =====================================================
+exports.verifierCertificatPublic = async (req, res) => {
+  try {
+    const numero = String(req.params.numero || "").trim();
+    if (!numero) return res.status(400).json({ valide: false, message: "Numéro de certificat manquant." });
+
+    const certificat = await Certificat.findOne({
+      where: { numeroCertificat: numero },
+      include: [
+        { model: Formation, as: "formation" },
+        { model: Utilisateur, as: "apprenant" },
+        { model: Utilisateur, as: "formateur" }
       ]
     });
 
     if (!certificat) {
-      return res.status(404).json({
-        message: "Certificat introuvable."
-      });
+      return res.status(404).json({ valide: false, message: "Certificat introuvable." });
     }
 
-    if (certificat.statutCertificat !== "validee") {
-      return res.status(403).json({
-        message:
-          certificat.statutCertificat === "annulee"
-            ? "Cette demande de certificat a été annulée."
-            : "Votre certificat est en attente de validation par le formateur."
-      });
-    }
-
-    const nomApprenant = obtenirNomComplet(
-      certificat.apprenant,
-      "Apprenant"
-    );
-
-    const nomFormateur = obtenirNomComplet(
-      certificat.formateur,
-      "Formateur"
-    );
-
-    const titreFormation =
-      certificat.formation?.titre || "Formation LearningPro";
-
-    const dateObtention = certificat.dateObtention
-      ? new Date(certificat.dateObtention).toLocaleDateString(
-          "fr-FR",
-          {
-            day: "2-digit",
-            month: "long",
-            year: "numeric"
-          }
-        )
-      : "Non disponible";
-
-    const doc = new PDFDocument({
-      size: "A4",
-      layout: "landscape",
-      margins: {
-        top: 45,
-        bottom: 45,
-        left: 55,
-        right: 55
+    return res.status(200).json({
+      valide: certificat.statutCertificat === "validee",
+      numeroCertificat: certificat.numeroCertificat,
+      statutCertificat: certificat.statutCertificat,
+      dateObtention: certificat.dateObtention,
+      apprenant: {
+        nom: certificat.apprenant?.nom || "",
+        prenom: certificat.apprenant?.prenom || "",
+        nomComplet: obtenirNomComplet(certificat.apprenant, "")
       },
-      info: {
-        Title: "Certificat LearningPro",
-        Author: "LearningPro"
-      }
+      formation: { titre: certificat.formation?.titre || "" },
+      formateur: { nomComplet: obtenirNomComplet(certificat.formateur, "") }
     });
-
-    const nomFichier =
-      `Certificat-LearningPro-${certificat.idCertificat}.pdf`;
-
-    res.setHeader(
-      "Content-Type",
-      "application/pdf"
-    );
-
-    res.setHeader(
-      "Content-Disposition",
-      `attachment; filename="${nomFichier}"`
-    );
-
-    doc.pipe(res);
-
-    const largeur = doc.page.width;
-    const hauteur = doc.page.height;
-
-    doc.rect(20, 20, largeur - 40, hauteur - 40)
-      .lineWidth(4)
-      .strokeColor("#1b7546")
-      .stroke();
-
-    doc.rect(29, 29, largeur - 58, hauteur - 58)
-      .lineWidth(1)
-      .strokeColor("#c4a45b")
-      .stroke();
-
-    doc.fillColor("#1b7546")
-      .font("Helvetica-Bold")
-      .fontSize(17)
-      .text("LEARNING PRO", 0, 65, {
-        align: "center"
-      });
-
-    doc.fillColor("#a17c35")
-      .font("Helvetica-Bold")
-      .fontSize(12)
-      .text("CERTIFICAT DE RÉUSSITE", 0, 115, {
-        align: "center",
-        characterSpacing: 3
-      });
-
-    doc.fillColor("#243f30")
-      .font("Times-Bold")
-      .fontSize(34)
-      .text("Certificat", 0, 150, {
-        align: "center"
-      });
-
-    doc.fillColor("#68766c")
-      .font("Helvetica")
-      .fontSize(13)
-      .text("Ce certificat est décerné à", 0, 205, {
-        align: "center"
-      });
-
-    doc.fillColor("#1b7546")
-      .font("Times-Bold")
-      .fontSize(27)
-      .text(nomApprenant, 65, 238, {
-        width: largeur - 130,
-        align: "center"
-      });
-
-    doc.moveTo(180, 280)
-      .lineTo(largeur - 180, 280)
-      .lineWidth(1)
-      .strokeColor("#c4a45b")
-      .stroke();
-
-    doc.fillColor("#68766c")
-      .font("Helvetica")
-      .fontSize(13)
-      .text(
-        "Pour avoir réussi avec succès la formation",
-        0,
-        300,
-        {
-          align: "center"
-        }
-      );
-
-    doc.fillColor("#243f30")
-      .font("Helvetica-Bold")
-      .fontSize(20)
-      .text(titreFormation, 75, 330, {
-        width: largeur - 150,
-        align: "center"
-      });
-
-    doc.fillColor("#68766c")
-      .font("Helvetica")
-      .fontSize(11)
-      .text(`Formateur : ${nomFormateur}`, 0, 385, {
-        align: "center"
-      });
-
-    doc.text(
-      `Date d'obtention : ${dateObtention}`,
-      0,
-      405,
-      {
-        align: "center"
-      }
-    );
-
-    doc.fillColor("#1b7546")
-      .font("Helvetica-Bold")
-      .fontSize(10)
-      .text("CERTIFICAT N°", 80, 460);
-
-    doc.fillColor("#344d3c")
-      .font("Helvetica")
-      .fontSize(10)
-      .text(certificat.numeroCertificat, 80, 477);
-
-    doc.moveTo(largeur - 230, 455)
-      .lineTo(largeur - 80, 455)
-      .lineWidth(1)
-      .strokeColor("#829087")
-      .stroke();
-
-    doc.fillColor("#344d3c")
-      .font("Helvetica-Bold")
-      .fontSize(10)
-      .text("LE FORMATEUR", largeur - 230, 465, {
-        width: 150,
-        align: "center"
-      });
-
-    doc.fillColor("#1b7546")
-      .font("Helvetica-Bold")
-      .fontSize(9)
-      .text(
-        "LEARNING PRO • APPRENDRE ET RÉUSSIR",
-        0,
-        hauteur - 65,
-        {
-          align: "center"
-        }
-      );
-
-    doc.end();
   } catch (error) {
-    console.error(
-      "Erreur génération certificat PDF :",
-      error
-    );
-
-    if (!res.headersSent) {
-      return res.status(500).json({
-        message: "Impossible de générer le certificat PDF."
-      });
-    }
-
-    res.end();
+    console.error("Erreur verifierCertificatPublic :", error);
+    return res.status(500).json({ valide: false, message: "Erreur de vérification." });
   }
 };
