@@ -1,3 +1,4 @@
+// frontend/app/dashboard/formateur/modules/modifier/page.js
 "use client";
 
 import { Suspense, useEffect, useState } from "react";
@@ -26,6 +27,7 @@ const NOUVEAU_BLOC = (type = "texte") => ({
   points: [""], prochaineLecon: "",
 });
 const NOUVELLE_QUESTION = () => ({ question: "", options: ["", "", "", ""], bonneReponse: 0 });
+const NOUVEAU_CONTENU = (type = "video") => ({ type, titre: "", url: "", description: "" });
 
 // Le backend peut renvoyer contenu en string JSON, en objet, ou en texte brut
 function parserContenu(brut) {
@@ -35,22 +37,72 @@ function parserContenu(brut) {
   catch { return { type: "texte", texte: String(brut) }; }
 }
 
+// FIX CONTENU : normalise video / pdf / url depuis tous les formats
+// Backend nouveau : contenus: [{type:"video", url}]
+// Ancien : {type:"video", url} seul
+// Ancien IA : {type:"lien", lien} / {type:"link", link} / {type:"document", url}
+function normaliserContenus(contenu) {
+  if (Array.isArray(contenu?.contenus) && contenu.contenus.length) {
+    return contenu.contenus.map((c) => {
+      if (typeof c === "string") {
+        const url = c.trim();
+        let type = "url";
+        if (/youtube|youtu\.be|\.mp4|\.webm/i.test(url)) type = "video";
+        else if (/\.pdf/i.test(url)) type = "pdf";
+        return { type, titre: "", url, description: "" };
+      }
+      let raw = String(c?.type || c?.typeContenu || "url").toLowerCase().trim();
+      if (raw === "lien" || raw === "link") raw = "url";
+      if (raw === "document" || raw === "fichier") raw = "pdf";
+      if (raw === "youtube") raw = "video";
+      if (!["video", "pdf", "url"].includes(raw)) raw = "url";
+      return {
+        type: raw,
+        titre: String(c?.titre || c?.nom || ""),
+        url: String(c?.url || c?.lien || c?.link || c?.src || ""),
+        description: String(c?.description || ""),
+      };
+    }).filter((c) => c.url.trim());
+  }
+  if (Array.isArray(contenu?.ressources) && contenu.ressources.length) {
+    return normaliserContenus({ contenus: contenu.ressources });
+  }
+  if (contenu?.url && ["video", "pdf", "url"].includes(String(contenu?.type || "").toLowerCase())) {
+    return [{ type: String(contenu.type).toLowerCase(), titre: String(contenu.titre || ""), url: String(contenu.url), description: String(contenu.description || "") }];
+  }
+  if (typeof contenu?.texte === "string" && /^https?:\/\//i.test(contenu.texte.trim())) {
+    const url = contenu.texte.trim();
+    let type = "url";
+    if (/youtube|youtu\.be|\.mp4/i.test(url)) type = "video";
+    else if (/\.pdf/i.test(url)) type = "pdf";
+    return [{ type, titre: "", url, description: "" }];
+  }
+  return [];
+}
+
 function normaliserBlocs(contenu) {
   if (Array.isArray(contenu?.blocs) && contenu.blocs.length) {
-    return contenu.blocs.map((b) => ({
-      type: TYPES_BLOC.includes(String(b.type || "").toLowerCase()) ? String(b.type).toLowerCase() : "texte",
-      titre: String(b.titre || ""),
-      texte: String(b.texte || ""),
-      code: String(b.code || ""),
-      langage: String(b.langage || ""),
-      consigne: String(b.consigne || ""),
-      codeAvant: String(b.codeAvant || ""),
-      codeApres: String(b.codeApres || ""),
-      options: Array.isArray(b.options) && b.options.length ? b.options.map((o) => String(o ?? "")) : ["", ""],
-      bonneReponse: String(b.bonneReponse ?? ""),
-      points: Array.isArray(b.points) && b.points.length ? b.points.map((p) => String(p ?? "")) : [""],
-      prochaineLecon: String(b.prochaineLecon || ""),
-    }));
+    return contenu.blocs.map((b) => {
+      // FIX : mappe les anciens types IA cours/lesson/introduction -> texte
+      let t = String(b.type || "texte").toLowerCase().trim();
+      const map = { cours: "texte", lesson: "texte", lecon: "texte", leçon: "texte", introduction: "texte", chapitre: "texte", article: "texte", text: "texte", texte_long: "texte" };
+      if (map[t]) t = map[t];
+      return {
+        type: TYPES_BLOC.includes(t) ? t : "texte",
+        titre: String(b.titre || ""),
+        // FIX : b.texte OU b.contenu OU b.description, sinon bloc IA = vide
+        texte: String(b.texte ?? b.contenu ?? b.description ?? b.explication ?? ""),
+        code: String(b.code || ""),
+        langage: String(b.langage || ""),
+        consigne: String(b.consigne || b.question || ""),
+        codeAvant: String(b.codeAvant || ""),
+        codeApres: String(b.codeApres || ""),
+        options: Array.isArray(b.options) && b.options.length ? b.options.map((o) => String(typeof o === "string" ? o : o?.libelle ?? o?.texte ?? "")) : ["", ""],
+        bonneReponse: String(b.bonneReponse ?? b.solution ?? ""),
+        points: Array.isArray(b.points) && b.points.length ? b.points.map((p) => String(p ?? "")) : [""],
+        prochaineLecon: String(b.prochaineLecon || ""),
+      };
+    });
   }
   // Ancien format : un seul texte
   return [{ ...NOUVEAU_BLOC("texte"), texte: String(contenu?.texte || contenu?.contenu || "") }];
@@ -58,11 +110,23 @@ function normaliserBlocs(contenu) {
 
 function normaliserQuiz(contenu) {
   if (Array.isArray(contenu?.quizFin) && contenu.quizFin.length) {
-    return contenu.quizFin.map((q) => ({
-      question: String(q.question || ""),
-      options: Array.isArray(q.options) ? [...q.options.map((o) => String(o ?? "")), "", "", "", ""].slice(0, 4) : ["", "", "", ""],
-      bonneReponse: Number(q.bonneReponse) || 0,
-    }));
+    return contenu.quizFin.map((q) => {
+      let options = [];
+      let bonneReponse = 0;
+      if (Array.isArray(q.options)) {
+        options = q.options.map((o) => String(typeof o === "string" ? o : o?.libelle ?? o?.texte ?? ""));
+        bonneReponse = Number(q.bonneReponse) || 0;
+      } else if (Array.isArray(q.reponses)) {
+        options = q.reponses.map((r) => String(typeof r === "string" ? r : r?.libelle ?? r?.texte ?? ""));
+        const idx = q.reponses.findIndex((r) => typeof r === "object" && (r?.esCorrect ?? r?.estCorrecte ?? r?.correct ?? r?.isCorrect));
+        bonneReponse = idx >= 0 ? idx : 0;
+      }
+      return {
+        question: String(q.question || q.enonce || ""),
+        options: [...options, "", "", "", ""].slice(0, 4),
+        bonneReponse,
+      };
+    });
   }
   return [NOUVELLE_QUESTION()];
 }
@@ -78,6 +142,7 @@ function FormulaireModification() {
   const [succes, setSucces] = useState("");
   const [form, setForm] = useState({ titreModule: "", descriptionModule: "", ordre: "1", numFormation: "", typeContenu: "texte", urlContenu: "" });
   const [blocs, setBlocs] = useState([NOUVEAU_BLOC("texte")]);
+  const [contenus, setContenus] = useState([]);
   const [quizFin, setQuizFin] = useState([NOUVELLE_QUESTION()]);
   const isTexte = form.typeContenu === "texte";
 
@@ -90,22 +155,26 @@ function FormulaireModification() {
         if (!token) throw new Error("Session expirée. Veuillez vous reconnecter.");
         const res = await fetch(`${API}/modules/${encodeURIComponent(idModule)}`, { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" });
         const data = await res.json().catch(() => ({}));
-        // FIX 500 : on ne laisse plus la page crasher, on affiche le message backend
         if (!res.ok) throw new Error(data.message || data.error || `Erreur serveur ${res.status} : impossible de charger ce module. Vérifie les logs Render du backend pour GET /modules/${idModule}.`);
-        // FIX : le backend peut renvoyer {module}, {modules:[...]}, ou le module direct
         const m = data.module || (Array.isArray(data.modules) ? data.modules[0] : null) || data;
-        if (!m || !m.titreModule && !m.numFormation && !m.contenu) throw new Error("Module introuvable (réponse vide du backend).");
+        if (!m || (!m.titreModule && !m.numFormation && !m.contenu)) throw new Error("Module introuvable (réponse vide du backend).");
         const contenu = parserContenu(m.contenu);
+        const contenusInit = normaliserContenus(contenu);
+        const blocsInit = normaliserBlocs(contenu);
+        // Si le module n'a QUE video/pdf/url (pas de blocs texte), on affiche ce type
+        const aQueExterne = contenusInit.length > 0 && !blocsInit.some((b) => String(b.texte || b.consigne || b.code || "").trim() || (b.points || []).some((p) => String(p || "").trim()));
         if (!actif) return;
         setForm({
           titreModule: String(m.titreModule || ""),
           descriptionModule: String(m.descriptionModule || ""),
           ordre: String(m.ordre || "1"),
           numFormation: String(m.numFormation || ""),
-          typeContenu: contenu?.type || "texte",
-          urlContenu: String(contenu?.url || ""),
+          // FIX : si que externe -> video/pdf/url, sinon texte (blocs + contenus ensemble)
+          typeContenu: aQueExterne ? contenusInit[0].type : "texte",
+          urlContenu: String(aQueExterne ? contenusInit[0].url : contenusInit[0]?.url || contenu?.url || ""),
         });
-        setBlocs(normaliserBlocs(contenu));
+        setBlocs(blocsInit);
+        setContenus(contenusInit);
         setQuizFin(normaliserQuiz(contenu));
       } catch (e) { if (actif) setErreur(e.message); }
       finally { if (actif) setChargement(false); }
@@ -150,6 +219,11 @@ function FormulaireModification() {
   const ajouterQuestion = () => setQuizFin((p) => [...p, NOUVELLE_QUESTION()]);
   const supprimerQuestion = (i) => { if (quizFin.length > 1) setQuizFin((p) => p.filter((_, j) => j !== i)); };
 
+  // Contenus video / pdf / url
+  const modifierContenu = (i, field, value) => setContenus((p) => p.map((c, j) => (j === i ? { ...c, [field]: value } : c)));
+  const ajouterContenu = (type = "video") => setContenus((p) => [...p, NOUVEAU_CONTENU(type)]);
+  const supprimerContenu = (i) => setContenus((p) => p.filter((_, j) => j !== i));
+
   const enregistrer = async (e) => {
     e.preventDefault();
     setErreur(""); setSucces("");
@@ -160,7 +234,6 @@ function FormulaireModification() {
 
     let contenu;
     if (isTexte) {
-      // Même validation que création, bloc par bloc avec numéro
       const nettoyes = blocs
         .map((b) => ({
           type: String(b.type || "texte").toLowerCase().trim(),
@@ -180,10 +253,17 @@ function FormulaireModification() {
           if (b.type === "texte") return !!b.texte.trim();
           if (b.type === "code") return !!b.code.trim() || !!b.texte.trim();
           if (b.type === "exercice") return !!b.consigne.trim() || !!b.texte.trim();
-          if (b.type === "resume") return b.points.length > 0 || !!b.prochaineLecon.trim();
+          if (b.type === "resume") return b.points.length > 0 || !!b.prochaineLecon.trim() || !!b.texte.trim();
           return false;
         });
-      if (!nettoyes.length) return setErreur("Ajoute au moins une leçon.");
+      // FIX : en mode texte, on autorise blocs vides SI il y a des contenus video/pdf/url
+      const contenusValides = contenus.map((c) => ({
+        type: c.type,
+        titre: String(c.titre || "").trim(),
+        url: String(c.url || "").trim(),
+        description: String(c.description || "").trim(),
+      })).filter((c) => c.url);
+      if (!nettoyes.length && !contenusValides.length) return setErreur("Ajoute au moins une leçon ou une ressource vidéo / PDF / lien.");
       for (let idx = 0; idx < nettoyes.length; idx++) {
         const b = nettoyes[idx]; const n = idx + 1;
         if (!TYPES_BLOC.includes(b.type)) return setErreur(`Leçon ${n} : Type de bloc invalide.`);
@@ -192,21 +272,59 @@ function FormulaireModification() {
         if (b.type === "exercice" && !b.consigne.trim() && !b.texte.trim()) return setErreur(`Leçon ${n} (Exercice) : la consigne est obligatoire.`);
         if (b.type === "exercice" && b.options.length < 2) return setErreur(`Leçon ${n} (Exercice) : ajoute au moins 2 options.`);
         if (b.type === "exercice" && !b.bonneReponse) return setErreur(`Leçon ${n} (Exercice) : choisis la bonne réponse.`);
-        if (b.type === "resume" && !b.points.length) return setErreur(`Leçon ${n} (Résumé) : ajoute au moins 1 point à retenir.`);
+        if (b.type === "resume" && !b.points.length && !b.texte.trim()) return setErreur(`Leçon ${n} (Résumé) : ajoute au moins 1 point à retenir.`);
       }
       const quizValide = quizFin
         .map((q) => ({ question: String(q.question || "").trim(), options: (q.options || []).map((o) => String(o || "").trim()), bonneReponse: Number(q.bonneReponse) || 0 }))
         .filter((q) => q.question);
-      if (!quizValide.length) return setErreur("Ajoute au moins une question complète pour le quiz de fin.");
+      // FIX : quizFin n'est plus bloquant côté backend, on ne bloque pas si vide
+      // Mais si une question est commencée, elle doit être complète
       for (let idx = 0; idx < quizValide.length; idx++) {
         const q = quizValide[idx];
         if (q.options.length !== 4 || q.options.some((o) => !o)) return setErreur(`Question ${idx + 1} du quiz : remplis les 4 options.`);
         if (!Number.isInteger(q.bonneReponse) || q.bonneReponse < 0 || q.bonneReponse > 3) return setErreur(`Question ${idx + 1} du quiz : choisis la bonne réponse.`);
       }
-      contenu = { type: "texte", texte: nettoyes.map((b) => b.texte || b.consigne || b.code || b.points.join(" ")).join("\n\n"), blocs: nettoyes, quizFin: quizValide };
+      // FIX CONTENU : on envoie TOUJOURS blocs + contenus + quizFin ensemble
+      contenu = {
+        type: "texte",
+        texte: nettoyes.map((b) => b.texte || b.consigne || b.code || b.points.join(" ")).join("\n\n"),
+        blocs: nettoyes,
+        contenus: contenusValides,
+        quizFin: quizValide,
+      };
     } else {
       if (!form.urlContenu.trim()) return setErreur("Ajoute le lien du contenu.");
-      contenu = { type: form.typeContenu, url: form.urlContenu.trim() };
+      // FIX CONTENU : en mode video/pdf/url seul, on garde aussi les blocs existants
+      // et on envoie le format unifié {type:"texte", contenus:[...]} que le backend comprend
+      const blocsExistants = blocs
+        .map((b) => ({
+          type: String(b.type || "texte").toLowerCase().trim(),
+          titre: String(b.titre || "").trim(),
+          texte: String(b.texte || ""),
+          code: String(b.code || ""),
+          langage: String(b.langage || "").trim(),
+          consigne: String(b.consigne || ""),
+          codeAvant: String(b.codeAvant || ""),
+          codeApres: String(b.codeApres || ""),
+          options: (b.options || []).map((o) => String(o || "").trim()).filter(Boolean),
+          bonneReponse: String(b.bonneReponse || "").trim(),
+          points: (b.points || []).map((p) => String(p || "").trim()).filter(Boolean),
+          prochaineLecon: String(b.prochaineLecon || ""),
+        }))
+        .filter((b) => {
+          if (b.type === "texte") return !!b.texte.trim();
+          if (b.type === "code") return !!b.code.trim() || !!b.texte.trim();
+          if (b.type === "exercice") return !!b.consigne.trim() || !!b.texte.trim();
+          if (b.type === "resume") return b.points.length > 0 || !!b.prochaineLecon.trim() || !!b.texte.trim();
+          return false;
+        });
+      contenu = {
+        type: "texte",
+        texte: blocsExistants.map((b) => b.texte).join("\n"),
+        blocs: blocsExistants,
+        contenus: [{ type: form.typeContenu, titre: "", url: form.urlContenu.trim(), description: "" }],
+        quizFin: [],
+      };
     }
 
     setEnvoi(true);
@@ -285,7 +403,18 @@ function FormulaireModification() {
             </div>
             <div className={styles.typeGrid}>
               {TYPE_CONTENU.map(({ v, Icon, t, d }) => (
-                <button key={v} type="button" className={`${styles.typeCard} ${form.typeContenu === v ? styles.typeActive : ""}`} onClick={() => setForm((a) => ({ ...a, typeContenu: v }))}>
+                <button key={v} type="button" className={`${styles.typeCard} ${form.typeContenu === v ? styles.typeActive : ""}`} onClick={() => {
+                  // FIX : quand on passe de video/pdf/url -> texte, on garde l'URL en contenus
+                  if (v === "texte" && !isTexte && form.urlContenu.trim()) {
+                    setContenus((p) => p.length ? p : [{ type: form.typeContenu, titre: "", url: form.urlContenu.trim(), description: "" }]);
+                  }
+                  // Quand on passe de texte -> video/pdf/url, on met le 1er contenu en URL principale
+                  if (v !== "texte" && isTexte && contenus.length > 0) {
+                    setForm((a) => ({ ...a, typeContenu: v, urlContenu: contenus[0].url || "" }));
+                    return;
+                  }
+                  setForm((a) => ({ ...a, typeContenu: v }));
+                }}>
                   <span className={styles.typeEmoji}><Icon size={24} /></span>
                   <strong>{t}</strong><small>{d}</small>
                   {form.typeContenu === v && <span className={styles.typeCheck}><Check size={14} /></span>}
@@ -397,6 +526,39 @@ function FormulaireModification() {
                   <button type="button" className={styles.addBtn} onClick={() => ajouterBloc("code")}><Plus size={15} /> Code</button>
                   <button type="button" className={styles.addBtn} onClick={() => ajouterBloc("exercice")}><Plus size={15} /> Exercice</button>
                   <button type="button" className={styles.addBtn} onClick={() => ajouterBloc("resume")}><Plus size={15} /> Résumé</button>
+                </div>
+
+                {/* FIX CONTENU : ressources video / pdf / lien attachées au cours texte */}
+                <div className={styles.blocHint} style={{ marginTop: 18 }}><strong>Ressources — {contenus.length}</strong><span>Vidéo / PDF / Lien affichés sous le cours côté apprenant. Optionnel.</span></div>
+                {contenus.map((c, i) => (
+                  <div key={i} className={styles.blocCard}>
+                    <div className={styles.blocHead}>
+                      <span className={styles.blocNum}>Ressource {i + 1}</span>
+                      <div className={styles.blocTypes}>
+                        {[{ v: "video", Icon: Video, t: "Vidéo" }, { v: "pdf", Icon: FileText, t: "PDF" }, { v: "url", Icon: Link2, t: "Lien" }].map(({ v, Icon, t }) => (
+                          <button key={v} type="button" className={`${styles.miniType} ${c.type === v ? styles.miniActive : ""}`} onClick={() => modifierContenu(i, "type", v)}>
+                            <Icon size={14} /> {t}
+                          </button>
+                        ))}
+                      </div>
+                      <div className={styles.blocActions}>
+                        <button type="button" className={styles.deleteBtn} onClick={() => supprimerContenu(i)}><Trash2 size={16} /></button>
+                      </div>
+                    </div>
+                    <div className={styles.formGrid}>
+                      <label className={styles.field}><span>Titre de la ressource</span>
+                        <input type="text" placeholder="Ex : Vidéo d'introduction..." value={c.titre} onChange={(e) => modifierContenu(i, "titre", e.target.value)} />
+                      </label>
+                      <label className={`${styles.field} ${styles.fullWidth}`}><span>URL <b>*</b></span>
+                        <input type="url" placeholder="https://..." value={c.url} onChange={(e) => modifierContenu(i, "url", e.target.value)} />
+                      </label>
+                    </div>
+                  </div>
+                ))}
+                <div className={styles.addRow}>
+                  <button type="button" className={styles.addBtn} onClick={() => ajouterContenu("video")}><Plus size={15} /> Vidéo</button>
+                  <button type="button" className={styles.addBtn} onClick={() => ajouterContenu("pdf")}><Plus size={15} /> PDF</button>
+                  <button type="button" className={styles.addBtn} onClick={() => ajouterContenu("url")}><Plus size={15} /> Lien</button>
                 </div>
               </div>
             )}

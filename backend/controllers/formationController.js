@@ -1,3 +1,4 @@
+// backend/controllers/formationController.js
 const { Op } = require("sequelize");
 
 const { db, reponseErreur } = require("./utilsController");
@@ -35,11 +36,85 @@ const estAdministrateur = (req) => {
   return ["admin", "administrateur"].includes(obtenirRole(req));
 };
 
-// ===== SEUL AJOUT OUTIL : test actif réel =====
-// Gère BOOLEAN MySQL (0/1), string ("0"/"1") et null (ancienne formation = active)
+const estApprenant = (req) => {
+  return ["apprenant", "apprenants", "etudiant", "student"].includes(obtenirRole(req));
+};
+
 const estDesactivee = (formation) => {
   if (!formation) return false;
   return formation.actif === false || formation.actif === 0 || formation.actif === "0" || formation.actif === "false";
+};
+
+// ===== FIX CONTENU : même normaliseur que moduleController =====
+const parseContenu = (contenu) => {
+  if (!contenu) return null;
+  if (typeof contenu === "object") return contenu;
+  if (typeof contenu === "string") {
+    try { return JSON.parse(contenu); }
+    catch { return { type: "texte", texte: contenu, blocs: [], contenus: [], quizFin: [] }; }
+  }
+  return null;
+};
+
+const normaliserContenus = (contenus) => {
+  if (!Array.isArray(contenus)) return [];
+  return contenus.map((c, i) => {
+    if (typeof c === "string") {
+      const url = c.trim();
+      let type = "url";
+      if (/youtube|youtu\.be|\.mp4|\.webm/i.test(url)) type = "video";
+      else if (/\.pdf/i.test(url)) type = "pdf";
+      return { type, titre: `Ressource ${i + 1}`, url, description: "" };
+    }
+    const raw = String(c?.type || "url").toLowerCase().trim();
+    const type = raw === "lien" || raw === "link" ? "url" : ["texte", "video", "pdf", "url"].includes(raw) ? raw : "url";
+    const url = String(c?.url || c?.lien || c?.link || c?.src || "").trim();
+    if (!url) return null;
+    return { type, titre: String(c?.titre || `Ressource ${i + 1}`), url, description: String(c?.description || "") };
+  }).filter(Boolean);
+};
+
+const formaterModule = (m) => {
+  const obj = typeof m.toJSON === "function" ? m.toJSON() : { ...m };
+  const contenuBrut = parseContenu(obj.contenu);
+  // FIX : bloc avec "contenu" au lieu de "texte" -> on récupère le texte
+  const blocs = (contenuBrut?.blocs || []).map((b) => {
+    const texte = String(b?.texte ?? b?.contenu ?? b?.description ?? "");
+    return { ...b, type: String(b?.type || "texte").toLowerCase(), texte, contenu: texte };
+  }).filter((b) => {
+    if (b.type === "texte") return !!b.texte.trim();
+    if (b.type === "code") return !!(b.code || b.texte).trim();
+    if (b.type === "exercice") return !!(b.consigne || b.texte).trim();
+    if (b.type === "resume") return (b.points?.length || 0) > 0 || !!b.texte.trim();
+    return true;
+  });
+  let blocsFinaux = blocs;
+  if (blocsFinaux.length === 0 && String(contenuBrut?.texte || contenuBrut?.contenu || "").trim()) {
+    const txt = String(contenuBrut.texte || contenuBrut.contenu);
+    blocsFinaux = [{ type: "texte", titre: "", texte: txt, contenu: txt }];
+  }
+  const contenus = normaliserContenus(contenuBrut?.contenus || contenuBrut?.ressources || []);
+  if (contenus.length === 0 && contenuBrut?.url) {
+    contenus.push(...normaliserContenus([{ type: contenuBrut.type, titre: contenuBrut.titre, url: contenuBrut.url }]));
+  }
+  const contenu = {
+    type: "texte",
+    texte: blocsFinaux.map((b) => b.texte).join("\n") || String(contenuBrut?.texte || ""),
+    blocs: blocsFinaux,
+    contenus,
+    quizFin: contenuBrut?.quizFin || [],
+    url: contenuBrut?.url || contenus[0]?.url || null,
+  };
+  return {
+    ...obj,
+    contenu,
+    blocs: contenu.blocs,
+    contenus: contenu.contenus,
+    quizFin: contenu.quizFin,
+    lecons: contenu.blocs,
+    typeContenu: contenu.type,
+    urlContenu: contenu.url,
+  };
 };
 
 const verifierAccesFormation = async (req, numFormation) => {
@@ -50,6 +125,12 @@ const verifierAccesFormation = async (req, numFormation) => {
   if (estAdministrateur(req)) {
     return { autorise: true, formation, statut: 200 };
   }
+  if (estApprenant(req)) {
+    if (!formation.publie || estDesactivee(formation)) {
+      return { autorise: false, formation: null, statut: 403 };
+    }
+    return { autorise: true, formation, statut: 200 };
+  }
   const idFormateur = obtenirIdFormateur(req);
   if (!idFormateur || Number(formation.idFormateur) !== Number(idFormateur)) {
     return { autorise: false, formation: null, statut: 403 };
@@ -57,7 +138,6 @@ const verifierAccesFormation = async (req, numFormation) => {
   return { autorise: true, formation, statut: 200 };
 };
 
-// Helper : compte les inscrits par formation -> { numFormation: 110, ... }
 async function compterInscritsParFormation(idsFormations) {
   const resultat = {};
   if (!ModeleInscription || !idsFormations || idsFormations.length === 0) return resultat;
@@ -70,7 +150,6 @@ async function compterInscritsParFormation(idsFormations) {
         raw: true,
       });
     } catch {
-      // Fallback si la colonne s'appelle formationId
       lignes = await ModeleInscription.findAll({
         where: { formationId: { [Op.in]: idsFormations } },
         attributes: [["formationId", "numFormation"]],
@@ -95,7 +174,11 @@ exports.obtenirFormations = async (req, res) => {
     const limite = Math.min(100, Math.max(1, Number(limit) || 10));
     const where = {};
 
-    if (!estAdministrateur(req)) {
+    // FIX PUBLIER N°1 : apprenant voit les formations publiées + actives, pas ses propres formations
+    if (estApprenant(req)) {
+      where.publie = true;
+      where.actif = true;
+    } else if (!estAdministrateur(req)) {
       const idFormateur = obtenirIdFormateur(req);
       if (!idFormateur) {
         return res.status(401).json({ message: "Impossible d'identifier le formateur connecté." });
@@ -126,7 +209,6 @@ exports.obtenirFormations = async (req, res) => {
       distinct: true,
     });
 
-    // ===== TOTAL APPRENANTS - FIX =====
     const ids = rows.map((f) => f.numFormation);
     const compteur = await compterInscritsParFormation(ids);
 
@@ -154,12 +236,16 @@ exports.obtenirFormations = async (req, res) => {
 exports.obtenirStatistiquesFormations = async (req, res) => {
   try {
     const whereFormation = {};
-    if (!estAdministrateur(req)) {
+    if (!estAdministrateur(req) && !estApprenant(req)) {
       const idFormateur = obtenirIdFormateur(req);
       if (!idFormateur) {
         return res.status(401).json({ message: "Impossible d'identifier le formateur connecté." });
       }
       whereFormation.idFormateur = idFormateur;
+    }
+    if (estApprenant(req)) {
+      whereFormation.publie = true;
+      whereFormation.actif = true;
     }
 
     const formations = await Formation.findAll({
@@ -169,11 +255,10 @@ exports.obtenirStatistiquesFormations = async (req, res) => {
     const idsFormations = formations.map((formation) => formation.numFormation);
     const totalFormations = formations.length;
 
-    const totalModules = await Module.count({
+    const totalModules = idsFormations.length ? await Module.count({
       where: { numFormation: { [Op.in]: idsFormations } },
-    });
+    }) : 0;
 
-    // ===== TOTAL INSCRITS POUR LES STATS AUSSI =====
     const compteur = await compterInscritsParFormation(idsFormations);
     const totalInscriptions = Object.values(compteur).reduce((t, v) => t + v, 0);
 
@@ -197,16 +282,17 @@ exports.obtenirFormation = async (req, res) => {
         {
           model: Module,
           as: "modules",
-          attributes: ["codeModule", "titreModule", "descriptionModule", "ordre", "contenu"],
+          attributes: ["codeModule", "titreModule", "descriptionModule", "ordre", "contenu", "idFormateur", "numFormation"],
           required: false,
         },
       ],
+      order: [[{ model: Module, as: "modules" }, "ordre", "ASC"]],
     });
-    // Ajoute aussi le total sur UNE formation
     const compteur = await compterInscritsParFormation([Number(req.params.id)]);
     const plain = typeof formation.toJSON === "function" ? formation.toJSON() : formation;
     const nb = compteur[Number(req.params.id)] || 0;
-    return res.status(200).json({ ...plain, nombreApprenants: nb, nombreInscrits: nb, totalApprenants: nb });
+    const modulesFormates = (plain.modules || []).map(formaterModule);
+    return res.status(200).json({ ...plain, modules: modulesFormates, nombreApprenants: nb, nombreInscrits: nb, totalApprenants: nb });
   } catch (error) {
     return reponseErreur(res, error);
   }
@@ -239,6 +325,7 @@ exports.ajouterFormation = async (req, res) => {
       dateFin: dateFin || null,
       idFormateur: Number(idFormateur),
       actif: true,
+      publie: false,
     });
     return res.status(201).json({ message: "Formation créée avec succès.", formation });
   } catch (error) {
@@ -257,7 +344,6 @@ exports.modifierFormation = async (req, res) => {
     }
     const formation = acces.formation;
 
-    // ===== BOUTON ACTIF : formateur bloqué si admin a désactivé, admin passe =====
     if (!estAdministrateur(req) && estDesactivee(formation)) {
       return res.status(403).json({
         message: "Cette formation a été désactivée par l'administrateur.",

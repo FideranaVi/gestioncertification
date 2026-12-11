@@ -29,5 +29,6 @@ router.get("/debug", aiController.debugIA);
 router.post("/generate-formation", authMiddleware, aiController.generateFormation);
 router.post("/generate-module", authMiddleware, aiController.generateModule);
 router.post("/conseil", authMiddleware, aiController.conseilIA);
+router.post("/creer-formation", authMiddleware, aiController.creerFormationIA);
 
 module.exports = router;

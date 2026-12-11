@@ -1,4 +1,3 @@
-
 const { DataTypes } = require("sequelize");
 const sequelize = require("../config/database");
 
@@ -23,6 +22,10 @@ const Module = sequelize.define("Module", {
   numFormation: {
     type: DataTypes.INTEGER,
     allowNull: false
+  },
+  idFormateur: {
+    type: DataTypes.INTEGER,
+    allowNull: true // mets false après avoir backfill + vérifié orphelins = 0
   },
   contenu: {
     type: DataTypes.TEXT,

@@ -1,3 +1,4 @@
+// frontend/app/dashboard/formateur/modules/creer/page.js
 "use client";
 
 import { Suspense, useEffect, useMemo, useState } from "react";
@@ -40,6 +41,7 @@ const NOUVEAU_BLOC = (type = "texte") => ({
   points: [""], prochaineLecon: "",
 });
 const NOUVELLE_QUESTION = () => ({ question: "", options: ["", "", "", ""], bonneReponse: 0 });
+const NOUVEAU_CONTENU = (type = "video") => ({ type, titre: "", url: "", description: "" });
 
 function FormulaireCreation() {
   const router = useRouter();
@@ -58,6 +60,7 @@ function FormulaireCreation() {
 
   const [form, setForm] = useState({ titreModule: "", descriptionModule: "", ordre: "1", numFormation: "", typeContenu: "texte", urlContenu: "" });
   const [blocs, setBlocs] = useState([NOUVEAU_BLOC("texte")]);
+  const [contenus, setContenus] = useState([]);
   const [quizFin, setQuizFin] = useState([NOUVELLE_QUESTION()]);
   const isTexte = form.typeContenu === "texte";
 
@@ -156,6 +159,23 @@ function FormulaireCreation() {
   const ajouterQuestion = () => setQuizFin((p) => [...p, NOUVELLE_QUESTION()]);
   const supprimerQuestion = (i) => { if (quizFin.length > 1) setQuizFin((p) => p.filter((_, j) => j !== i)); };
 
+  // --- Contenus video / pdf / url ---
+  const modifierContenu = (i, field, value) => setContenus((p) => p.map((c, j) => (j === i ? { ...c, [field]: value } : c)));
+  const ajouterContenu = (type = "video") => setContenus((p) => [...p, NOUVEAU_CONTENU(type)]);
+  const supprimerContenu = (i) => setContenus((p) => p.filter((_, j) => j !== i));
+
+  // FIX : changement de type sans perdre l'URL
+  const changerTypeContenu = (v) => {
+    if (v === "texte" && !isTexte && form.urlContenu.trim()) {
+      setContenus((p) => p.length ? p : [{ type: form.typeContenu, titre: "", url: form.urlContenu.trim(), description: "" }]);
+    }
+    if (v !== "texte" && isTexte && contenus.length > 0) {
+      setForm((a) => ({ ...a, typeContenu: v, urlContenu: contenus[0].url || "" }));
+      return;
+    }
+    setForm((a) => ({ ...a, typeContenu: v }));
+  };
+
   const enregistrer = async (e) => {
     e.preventDefault();
     setErreur(""); setSucces("");
@@ -187,11 +207,19 @@ function FormulaireCreation() {
           if (b.type === "texte") return !!b.texte.trim();
           if (b.type === "code") return !!b.code.trim() || !!b.texte.trim();
           if (b.type === "exercice") return !!b.consigne.trim() || !!b.texte.trim();
-          if (b.type === "resume") return b.points.length > 0 || !!b.prochaineLecon.trim();
+          if (b.type === "resume") return b.points.length > 0 || !!b.prochaineLecon.trim() || !!b.texte.trim();
           return false;
         });
 
-      if (!nettoyes.length) return setErreur("Ajoute au moins une leçon.");
+      // FIX : contenus video/pdf/url validés aussi en mode texte
+      const contenusValides = contenus.map((c) => ({
+        type: c.type,
+        titre: String(c.titre || "").trim(),
+        url: String(c.url || "").trim(),
+        description: String(c.description || "").trim(),
+      })).filter((c) => c.url);
+
+      if (!nettoyes.length && !contenusValides.length) return setErreur("Ajoute au moins une leçon ou une ressource vidéo / PDF / lien.");
 
       for (let idx = 0; idx < nettoyes.length; idx++) {
         const b = nettoyes[idx];
@@ -202,7 +230,7 @@ function FormulaireCreation() {
         if (b.type === "exercice" && !b.consigne.trim() && !b.texte.trim()) return setErreur(`Leçon ${n} (Exercice) : la consigne est obligatoire.`);
         if (b.type === "exercice" && b.options.length < 2) return setErreur(`Leçon ${n} (Exercice) : ajoute au moins 2 options.`);
         if (b.type === "exercice" && !b.bonneReponse) return setErreur(`Leçon ${n} (Exercice) : choisis la bonne réponse.`);
-        if (b.type === "resume" && !b.points.length) return setErreur(`Leçon ${n} (Résumé) : ajoute au moins 1 point à retenir.`);
+        if (b.type === "resume" && !b.points.length && !b.texte.trim()) return setErreur(`Leçon ${n} (Résumé) : ajoute au moins 1 point à retenir.`);
       }
 
       const quizValide = quizFin
@@ -213,7 +241,8 @@ function FormulaireCreation() {
         }))
         .filter((q) => q.question);
 
-      if (!quizValide.length) return setErreur("Ajoute au moins une question complète pour le quiz de fin.");
+      // FIX : quizFin n'est plus bloquant côté backend (comme dans modifier)
+      // Si une question est commencée, elle doit être complète. Si vide, on crée quand même le module.
       for (let idx = 0; idx < quizValide.length; idx++) {
         const q = quizValide[idx];
         if (q.options.length !== 4 || q.options.some((o) => !o)) {
@@ -224,15 +253,48 @@ function FormulaireCreation() {
         }
       }
 
+      // FIX CONTENU : on envoie TOUJOURS blocs + contenus + quizFin ensemble
       contenu = {
         type: "texte",
         texte: nettoyes.map((b) => b.texte || b.consigne || b.code || b.points.join(" ")).join("\n\n"),
         blocs: nettoyes,
+        contenus: contenusValides,
         quizFin: quizValide,
       };
     } else {
       if (!form.urlContenu.trim()) return setErreur("Ajoute le lien du contenu.");
-      contenu = { type: form.typeContenu, url: form.urlContenu.trim() };
+      // FIX CONTENU : format unifié que le backend comprend
+      // Avant : {type:"video", url} seul -> backend jetait blocs/contenus
+      // Après : {type:"texte", blocs, contenus:[{type, url}], quizFin:[]}
+      const blocsExistants = blocs
+        .map((b) => ({
+          type: String(b.type || "texte").toLowerCase().trim(),
+          titre: String(b.titre || "").trim(),
+          texte: String(b.texte || ""),
+          code: String(b.code || ""),
+          langage: String(b.langage || "").trim(),
+          consigne: String(b.consigne || ""),
+          codeAvant: String(b.codeAvant || ""),
+          codeApres: String(b.codeApres || ""),
+          options: (b.options || []).map((o) => String(o || "").trim()).filter(Boolean),
+          bonneReponse: String(b.bonneReponse || "").trim(),
+          points: (b.points || []).map((p) => String(p || "").trim()).filter(Boolean),
+          prochaineLecon: String(b.prochaineLecon || ""),
+        }))
+        .filter((b) => {
+          if (b.type === "texte") return !!b.texte.trim();
+          if (b.type === "code") return !!b.code.trim() || !!b.texte.trim();
+          if (b.type === "exercice") return !!b.consigne.trim() || !!b.texte.trim();
+          if (b.type === "resume") return b.points.length > 0 || !!b.prochaineLecon.trim() || !!b.texte.trim();
+          return false;
+        });
+      contenu = {
+        type: "texte",
+        texte: blocsExistants.map((b) => b.texte).join("\n"),
+        blocs: blocsExistants,
+        contenus: [{ type: form.typeContenu, titre: "", url: form.urlContenu.trim(), description: "" }],
+        quizFin: [],
+      };
     }
 
     setEnvoi(true);
@@ -282,7 +344,7 @@ function FormulaireCreation() {
         <div className={styles.steps}>
           <div className={`${styles.step} ${styles.active}`}><span>1</span><div><strong>Module</strong><small>Infos</small></div></div>
           <div className={styles.stepLine} />
-          <div className={`${styles.step} ${styles.active}`}><span>2</span><div><strong>Contenu</strong><small>{isTexte ? `${blocs.length} leçon(s)` : "Vidéo / PDF / Lien"}</small></div></div>
+          <div className={`${styles.step} ${styles.active}`}><span>2</span><div><strong>Contenu</strong><small>{isTexte ? `${blocs.length} leçon(s)${contenus.length ? ` + ${contenus.length} ressource(s)` : ""}` : "Vidéo / PDF / Lien"}</small></div></div>
           <div className={styles.stepLine} />
           <div className={`${styles.step} ${isTexte ? styles.active : ""}`}><span>3</span><div><strong>Quiz</strong><small>{isTexte ? `${quizFin.length} question(s)` : "Pas pour ce type"}</small></div></div>
         </div>
@@ -373,7 +435,7 @@ function FormulaireCreation() {
 
             <div className={styles.typeGrid}>
               {TYPE_CONTENU.map(({ v, Icon, t, d }) => (
-                <button key={v} type="button" className={`${styles.typeCard} ${form.typeContenu === v ? styles.typeActive : ""}`} onClick={() => setForm((a) => ({ ...a, typeContenu: v }))}>
+                <button key={v} type="button" className={`${styles.typeCard} ${form.typeContenu === v ? styles.typeActive : ""}`} onClick={() => changerTypeContenu(v)}>
                   <span className={styles.typeEmoji}><Icon size={24} /></span>
                   <strong>{t}</strong><small>{d}</small>
                   {form.typeContenu === v && <span className={styles.typeCheck}><Check size={14} /></span>}
@@ -492,6 +554,39 @@ function FormulaireCreation() {
                   <button type="button" className={styles.addBtn} onClick={() => ajouterBloc("code")}><Plus size={15} /> Code</button>
                   <button type="button" className={styles.addBtn} onClick={() => ajouterBloc("exercice")}><Plus size={15} /> Exercice</button>
                   <button type="button" className={styles.addBtn} onClick={() => ajouterBloc("resume")}><Plus size={15} /> Résumé</button>
+                </div>
+
+                {/* FIX CONTENU : ressources video / pdf / lien attachées au cours texte */}
+                <div className={styles.blocHint} style={{ marginTop: 18 }}><strong>Ressources — {contenus.length}</strong><span>Vidéo / PDF / Lien affichés sous le cours côté apprenant. Optionnel.</span></div>
+                {contenus.map((c, i) => (
+                  <div key={i} className={styles.blocCard}>
+                    <div className={styles.blocHead}>
+                      <span className={styles.blocNum}>Ressource {i + 1}</span>
+                      <div className={styles.blocTypes}>
+                        {[{ v: "video", Icon: Video, t: "Vidéo" }, { v: "pdf", Icon: FileText, t: "PDF" }, { v: "url", Icon: Link2, t: "Lien" }].map(({ v, Icon, t }) => (
+                          <button key={v} type="button" className={`${styles.miniType} ${c.type === v ? styles.miniActive : ""}`} onClick={() => modifierContenu(i, "type", v)}>
+                            <Icon size={14} /> {t}
+                          </button>
+                        ))}
+                      </div>
+                      <div className={styles.blocActions}>
+                        <button type="button" className={styles.deleteBtn} onClick={() => supprimerContenu(i)}><Trash2 size={16} /></button>
+                      </div>
+                    </div>
+                    <div className={styles.formGrid}>
+                      <label className={styles.field}><span>Titre de la ressource</span>
+                        <input type="text" placeholder="Ex : Vidéo d'introduction..." value={c.titre} onChange={(e) => modifierContenu(i, "titre", e.target.value)} />
+                      </label>
+                      <label className={`${styles.field} ${styles.fullWidth}`}><span>URL <b>*</b></span>
+                        <input type="url" placeholder="https://..." value={c.url} onChange={(e) => modifierContenu(i, "url", e.target.value)} />
+                      </label>
+                    </div>
+                  </div>
+                ))}
+                <div className={styles.addRow}>
+                  <button type="button" className={styles.addBtn} onClick={() => ajouterContenu("video")}><Plus size={15} /> Vidéo</button>
+                  <button type="button" className={styles.addBtn} onClick={() => ajouterContenu("pdf")}><Plus size={15} /> PDF</button>
+                  <button type="button" className={styles.addBtn} onClick={() => ajouterContenu("url")}><Plus size={15} /> Lien</button>
                 </div>
               </div>
             )}

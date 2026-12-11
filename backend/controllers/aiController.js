@@ -1,9 +1,11 @@
-
+// backend/controllers/aiController.js
 const {
   sequelize,
   Quiz: QuizModel,
   Question: QuestionModel,
   Reponse: ReponseModel,
+  Formation: FormationModel,
+  Module: ModuleModel,
 } = require("../models");
 
 const VERSION = "Learning Pro AI v8.1";
@@ -354,10 +356,50 @@ const normaliserQuestions = (questions = []) => {
   });
 };
 
+// AJOUT - sans enlever ton format : convertit quizFin IA vers format moduleController
+// moduleController veut { question, options[4], bonneReponse: index }
+// Ton ancien format { enonce, reponses: [{libelle, esCorrect}] } est gardé dans normaliserQuestions
+const normaliserQuizFinModule = (quizFin = []) => {
+  let liste = quizFin;
+  if (typeof liste === "string") {
+    try { liste = JSON.parse(liste); } catch { return []; }
+  }
+  if (!Array.isArray(liste)) return [];
+  return liste.map((q, index) => {
+    const question = String(q.question || q.enonce || q.texte || `Question ${index + 1}`).trim();
+    let options = [];
+    let bonneReponse = 0;
+    if (Array.isArray(q.options)) {
+      options = q.options.map((o) => String(typeof o === "string" ? o : o.libelle || o.texte || "").trim()).filter(Boolean);
+      bonneReponse = Number(q.bonneReponse ?? 0) || 0;
+    } else if (Array.isArray(q.reponses)) {
+      options = q.reponses.map((r) => String(typeof r === "string" ? r : r.libelle || r.texte || "").trim()).filter(Boolean);
+      const idx = q.reponses.findIndex((r) => typeof r === "object" && (r.esCorrect ?? r.estCorrecte ?? r.correct ?? r.isCorrect));
+      bonneReponse = idx >= 0 ? idx : 0;
+    }
+    // moduleController exige EXACTEMENT 4 options
+    while (options.length < 4) options.push(`Option ${options.length + 1}`);
+    options = options.slice(0, 4);
+    if (bonneReponse < 0 || bonneReponse > 3) bonneReponse = 0;
+    // On garde les 2 formats pour ne rien casser côté frontend / quiz BDD
+    return {
+      question, enonce: question, options, bonneReponse,
+      typeQuestion: q.typeQuestion || "choix_multiple",
+      points: Number(q.points) > 0 ? Number(q.points) : 1,
+      explication: String(q.explication || ""),
+      reponses: options.map((libelle, i) => ({ libelle, esCorrect: i === bonneReponse })),
+    };
+  }).filter((q) => q.question);
+};
+
 const normaliserBloc = (bloc, index) => {
   const type = ["texte", "code", "exercice", "resume"].includes(bloc.type)
     ? bloc.type
     : "texte";
+
+  // AJOUT : on garde ton ancien champ "contenu", on AJOUTE "texte" / "consigne" / "points"
+  // pour que moduleController.nettoyerBlocs ne filtre plus le bloc (avant il voyait texte vide)
+  const texteCommun = String(bloc.texte ?? bloc.contenu ?? bloc.description ?? "").trim();
 
   if (type === "code") {
     return {
@@ -366,15 +408,60 @@ const normaliserBloc = (bloc, index) => {
       langage: bloc.langage || "javascript",
       code: bloc.code || bloc.contenu || "",
       explication: bloc.explication || "",
+      // champs ajoutés pour moduleController
+      contenu: bloc.contenu || bloc.code || texteCommun,
+      texte: texteCommun,
+      consigne: "",
+      codeAvant: String(bloc.codeAvant || ""),
+      codeApres: String(bloc.codeApres || ""),
+      options: [],
+      bonneReponse: "",
+      points: [],
+      prochaineLecon: String(bloc.prochaineLecon || ""),
     };
   }
 
   if (type === "exercice") {
+    const options = Array.isArray(bloc.options)
+      ? bloc.options.map((o) => String(typeof o === "string" ? o : o.libelle || "").trim()).filter(Boolean)
+      : [];
     return {
       type: "exercice",
       titre: bloc.titre || `Exercice ${index + 1}`,
       consigne: bloc.consigne || bloc.contenu || "",
       solution: bloc.solution || "",
+      // champs ajoutés pour moduleController
+      contenu: bloc.contenu || bloc.consigne || texteCommun,
+      texte: texteCommun,
+      code: String(bloc.code || ""),
+      langage: String(bloc.langage || ""),
+      codeAvant: String(bloc.codeAvant || ""),
+      codeApres: String(bloc.codeApres || ""),
+      options: options.length >= 2 ? options : ["Option A", "Option B"],
+      bonneReponse: String(bloc.bonneReponse ?? bloc.solution ?? options[0] ?? "Option A"),
+      points: [],
+      prochaineLecon: String(bloc.prochaineLecon || ""),
+    };
+  }
+
+  if (type === "resume") {
+    let points = Array.isArray(bloc.points) ? bloc.points.map((p) => String(p).trim()).filter(Boolean) : [];
+    if (!points.length && texteCommun) points = [texteCommun];
+    return {
+      type: "resume",
+      titre: bloc.titre || `À retenir ${index + 1}`,
+      contenu: bloc.contenu || texteCommun,
+      // champs ajoutés pour moduleController
+      texte: texteCommun,
+      code: "",
+      langage: "",
+      consigne: "",
+      codeAvant: "",
+      codeApres: "",
+      options: [],
+      bonneReponse: "",
+      points,
+      prochaineLecon: String(bloc.prochaineLecon || ""),
     };
   }
 
@@ -382,6 +469,17 @@ const normaliserBloc = (bloc, index) => {
     type,
     titre: bloc.titre || `Partie ${index + 1}`,
     contenu: bloc.contenu || bloc.texte || "",
+    // champ ajouté pour moduleController
+    texte: texteCommun,
+    code: String(bloc.code || ""),
+    langage: String(bloc.langage || ""),
+    consigne: "",
+    codeAvant: "",
+    codeApres: "",
+    options: [],
+    bonneReponse: "",
+    points: [],
+    prochaineLecon: String(bloc.prochaineLecon || ""),
   };
 };
 
@@ -427,6 +525,16 @@ const normaliserModulePourBDD = (module = {}, index = 1) => {
         type: "texte",
         titre: "Introduction",
         contenu: texte,
+        texte: String(texte),
+        code: "",
+        langage: "",
+        consigne: "",
+        codeAvant: "",
+        codeApres: "",
+        options: [],
+        bonneReponse: "",
+        points: [],
+        prochaineLecon: "",
       },
     ];
   }
@@ -460,6 +568,9 @@ const normaliserModulePourBDD = (module = {}, index = 1) => {
     ];
   }
 
+  // AJOUT : quizFin au format moduleController, en plus de ton format
+  const quizFinModule = normaliserQuizFinModule(quizFin);
+
   const texte = contenuSource.texte || descriptionModule;
 
   return {
@@ -473,7 +584,8 @@ const normaliserModulePourBDD = (module = {}, index = 1) => {
       type: "texte",
       texte,
       blocs,
-      quizFin,
+      quizFin: quizFinModule, // format moduleController : question/options/bonneReponse
+      quizFinOriginal: quizFin, // ton ancien format gardé
     },
     contenus: Array.isArray(module.contenus) ? module.contenus : [],
   };
@@ -492,6 +604,8 @@ const normaliserFormation = (formation = {}) => {
       : [],
     niveau: formation.niveau || "Débutant",
     duree: formation.duree || "",
+    publie: false, // AJOUT : naît en BROUILLON, l'apprenant ne la voit qu'après Publier
+    actif: true,
     modules,
   };
 };
@@ -518,19 +632,23 @@ Structure obligatoire :
         "type": "texte",
         "texte": "...",
         "blocs": [
-          {"type":"texte","titre":"...","contenu":"..."},
-          {"type":"code","titre":"...","langage":"javascript","code":"...","explication":"..."},
+          {"type":"texte","titre":"...","contenu":"...","texte":"..."},
+          {"type":"code","titre":"...","langage":"javascript","code":"...","explication":"...","texte":"..."},
           {"type":"exercice","titre":"...","consigne":"...","solution":"..."},
-          {"type":"resume","titre":"...","contenu":"..."}
+          {"type":"resume","titre":"...","contenu":"...","texte":"...","points":["..."]}
         ],
         "quizFin": [
           {
             "typeQuestion":"choix_multiple",
             "enonce":"...",
+            "question":"...",
             "points":1,
             "explication":"...",
+            "options":["...","...","...","..."],
+            "bonneReponse":0,
             "reponses":[
               {"libelle":"...","esCorrect":true},
+              {"libelle":"...","esCorrect":false},
               {"libelle":"...","esCorrect":false},
               {"libelle":"...","esCorrect":false}
             ]
@@ -545,6 +663,7 @@ Règles :
 - Crée des contenus pédagogiques réels, détaillés et utiles.
 - Chaque module doit comporter au moins trois blocs pédagogiques.
 - Chaque module doit avoir au moins trois questions dans quizFin.
+- Chaque question quizFin a EXACTEMENT 4 options / 4 reponses.
 - Les exemples et exercices doivent correspondre au sujet.
 - N'invente pas de liens de téléchargement.
 - N'utilise pas de modèle Leçon séparé.
@@ -565,20 +684,24 @@ Structure :
     "type":"texte",
     "texte":"...",
     "blocs":[
-      {"type":"texte","titre":"Introduction","contenu":"..."},
-      {"type":"texte","titre":"Développement","contenu":"..."},
+      {"type":"texte","titre":"Introduction","contenu":"...","texte":"..."},
+      {"type":"texte","titre":"Développement","contenu":"...","texte":"..."},
       {"type":"code","titre":"Exemple pratique","langage":"javascript","code":"...","explication":"..."},
       {"type":"exercice","titre":"Mise en pratique","consigne":"...","solution":"..."},
-      {"type":"resume","titre":"À retenir","contenu":"..."}
+      {"type":"resume","titre":"À retenir","contenu":"...","texte":"...","points":["..."]}
     ],
     "quizFin":[
       {
         "typeQuestion":"choix_multiple",
         "enonce":"...",
+        "question":"...",
         "points":1,
         "explication":"...",
+        "options":["...","...","...","..."],
+        "bonneReponse":0,
         "reponses":[
           {"libelle":"...","esCorrect":true},
+          {"libelle":"...","esCorrect":false},
           {"libelle":"...","esCorrect":false},
           {"libelle":"...","esCorrect":false}
         ]
@@ -592,6 +715,7 @@ Règles :
 - Développe les notions avec des explications compréhensibles.
 - Ajoute des exemples concrets et des exercices corrigés.
 - Prévois au moins trois blocs pédagogiques et trois questions.
+- Chaque question quizFin a EXACTEMENT 4 options.
 - Ne crée pas de table Leçon séparée.
 `;
 
@@ -784,6 +908,76 @@ const reponseChat = (reponse, action, extras = {}) => ({
   ...extras,
 });
 
+// AJOUT - sans enlever quoi que ce soit : récupère idFormateur depuis les 2 formats de token
+const getIdFormateur = (req) =>
+  req.utilisateur?.idUtilisateur ||
+  req.utilisateur?.id ||
+  req.user?.idUtilisateur ||
+  req.user?.id ||
+  req.body?.idFormateur ||
+  null;
+
+// AJOUT - C'EST LA FONCTION QUI MANQUAIT : crée Formation + Modules en BDD, en une transaction
+// Avant : aiController retournait juste un JSON, le frontend devait créer formation puis modules séparément -> modules perdus
+// Après : cette fonction crée les 2, avec le même idFormateur, donc Publier marchera après
+const creerFormationCompleteBDD = async (formationNormalisee, idFormateur) => {
+  if (!FormationModel || !ModuleModel) throw new Error("Modèles Formation / Module introuvables dans ../models/index.");
+  if (!idFormateur) throw new Error("Formateur non identifié. Reconnecte-toi puis réessaie.");
+  if (!formationNormalisee.modules || formationNormalisee.modules.length === 0) {
+    throw new Error("La formation IA n'a aucun module à créer.");
+  }
+
+  const transaction = await sequelize.transaction();
+  try {
+    const formationCreee = await FormationModel.create(
+      {
+        titre: formationNormalisee.titre,
+        description: formationNormalisee.description,
+        dateDebut: new Date(),
+        dateFin: null,
+        idFormateur,
+        actif: true,
+        publie: false, // BROUILLON : apprenant ne voit qu'après Publier
+      },
+      { transaction }
+    );
+
+    const numFormation = formationCreee.numFormation ?? formationCreee.id ?? formationCreee.numformation;
+    const modulesCrees = [];
+    const modulesEnEchec = [];
+
+    for (let i = 0; i < formationNormalisee.modules.length; i++) {
+      const m = formationNormalisee.modules[i];
+      try {
+        const cree = await ModuleModel.create(
+          {
+            titreModule: m.titreModule,
+            descriptionModule: m.descriptionModule,
+            ordre: m.ordre,
+            numFormation,
+            idFormateur, // CRITIQUE : même propriétaire que la formation, sinon Publier / moduleController rejette en 403
+            contenu: JSON.stringify(m.contenu),
+          },
+          { transaction }
+        );
+        modulesCrees.push(cree);
+      } catch (e) {
+        modulesEnEchec.push({ titre: m.titreModule, erreur: e.message });
+      }
+    }
+
+    if (modulesCrees.length === 0) {
+      throw new Error("Formation créée, mais 0 module créé : " + modulesEnEchec.map((x) => x.erreur).join(" | "));
+    }
+
+    await transaction.commit();
+    return { formation: formationCreee, modulesCrees, modulesEnEchec };
+  } catch (e) {
+    await transaction.rollback();
+    throw e;
+  }
+};
+
 exports.chatIA = async (req, res) => {
   try {
     const message = String(req.body?.message || "").trim();
@@ -822,6 +1016,29 @@ exports.chatIA = async (req, res) => {
       );
 
       const formation = normaliserFormation(resultat.data);
+
+      // MODIFIÉ - sans enlever le retour JSON : si le frontend demande la création directe,
+      // on crée VRAIMENT Formation + Modules en BDD, pas seulement un JSON
+      const demanderCreation =
+        req.body?.creerDirectement === true ||
+        req.body?.creeDirectement === true ||
+        req.body?.creerEnBDD === true;
+
+      if (demanderCreation) {
+        const cree = await creerFormationCompleteBDD(formation, getIdFormateur(req));
+        return res.json(
+          reponseChat(
+            `Formation créée avec ${cree.modulesCrees.length} module(s). Elle est en brouillon, publie-la pour que les apprenants la voient.${cree.modulesEnEchec.length ? ` ${cree.modulesEnEchec.length} module(s) en échec : ` + cree.modulesEnEchec.map((m) => m.titre + " -> " + m.erreur).join(" | ") : ""}`,
+            "creer_formation",
+            {
+              formation: cree.formation,
+              modulesCrees: cree.modulesCrees.length,
+              modulesEnEchec: cree.modulesEnEchec,
+              sourceIA: resultat.source,
+            }
+          )
+        );
+      }
 
       return res.json(
         reponseChat(
@@ -1069,6 +1286,20 @@ Durée : ${req.body?.duree || "À définir"}
 
     const formation = normaliserFormation(resultat.data);
 
+    // MODIFIÉ - sans enlever le retour JSON : si creerDirectement, crée Formation + Modules en BDD
+    if (req.body?.creerDirectement === true || req.body?.creeDirectement === true || req.body?.creerEnBDD === true) {
+      const cree = await creerFormationCompleteBDD(formation, getIdFormateur(req));
+      return res.json({
+        success: true,
+        formation: cree.formation,
+        modulesCrees: cree.modulesCrees.length,
+        modulesEnEchec: cree.modulesEnEchec,
+        action: "creer_formation",
+        source: VERSION,
+        sourceIA: resultat.source,
+      });
+    }
+
     return res.json({
       success: true,
       formation,
@@ -1122,6 +1353,24 @@ Niveau : ${req.body?.niveau || "Débutant"}
     return res.status(500).json({
       message: "Erreur génération module : " + error.message,
     });
+  }
+};
+
+// AJOUT - nouvel export, ne remplace rien : le frontend appelle celui-ci pour créer Formation + Modules d'un coup
+exports.creerFormationIA = async (req, res) => {
+  try {
+    const formation = normaliserFormation(req.body?.formation || req.body || {});
+    const cree = await creerFormationCompleteBDD(formation, getIdFormateur(req));
+    return res.json({
+      success: true,
+      formation: cree.formation,
+      modulesCrees: cree.modulesCrees.length,
+      modulesEnEchec: cree.modulesEnEchec,
+      message: `Formation créée avec ${cree.modulesCrees.length} module(s). Publie-la pour que les apprenants la voient.`,
+    });
+  } catch (e) {
+    console.error("creerFormationIA:", e);
+    return res.status(500).json({ message: e.message });
   }
 };
 
