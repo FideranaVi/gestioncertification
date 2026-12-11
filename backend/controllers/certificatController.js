@@ -63,7 +63,6 @@ function genererNumeroCertificat() {
 }
 
 // ✅ VRAIE SIGNATURE MANUSCRITE - dessinée au stylo, pas du texte
-// Comme sur SoloLearn : une signature cursive bleue
 function dessinerSignature(doc, x, y, couleur) {
   doc.save();
   doc.strokeColor(couleur).lineWidth(1.6).lineCap("round").lineJoin("round");
@@ -85,6 +84,26 @@ function dessinerSignature(doc, x, y, couleur) {
   // Point
   doc.moveTo(x + 128, y + 14).lineTo(x + 130, y + 16);
   doc.stroke();
+  doc.restore();
+}
+
+// Étoile vectorielle (le caractère ★ n'existe pas dans les polices standard du PDF)
+function dessinerEtoile(doc, cx, cy, rExt, rInt, couleur) {
+  const points = [];
+  for (let i = 0; i < 10; i++) {
+    const angle = (Math.PI / 5) * i - Math.PI / 2;
+    const r = i % 2 === 0 ? rExt : rInt;
+    points.push([cx + r * Math.cos(angle), cy + r * Math.sin(angle)]);
+  }
+  doc.save();
+  doc.polygon(...points).fill(couleur);
+  doc.restore();
+}
+
+// Petit losange décoratif
+function dessinerLosange(doc, cx, cy, r, couleur) {
+  doc.save();
+  doc.polygon([cx, cy - r], [cx + r, cy], [cx, cy + r], [cx - r, cy]).fill(couleur);
   doc.restore();
 }
 
@@ -286,7 +305,8 @@ exports.traiterCertificat = async (req, res) => {
 // =====================================================
 // TÉLÉCHARGER LE CERTIFICAT PDF
 // GET /certificats/:id/pdf
-// ✅ VRAI QR scannable + VRAIE signature manuscrite + bleu 【entity-Facebook¦canonical_name=Facebook】
+// ✅ VRAI QR scannable + VRAIE signature manuscrite
+// ✅ NOUVEAU STYLE : sobre et professionnel (anthracite + or, fond crème)
 // ✅ LOGIQUE INCHANGÉE
 // =====================================================
 exports.telechargerCertificatPDF = async (req, res) => {
@@ -331,15 +351,16 @@ exports.telechargerCertificatPDF = async (req, res) => {
         type: "png",
         margin: 1,
         width: 220,
-        color: { dark: "#1c1e21", light: "#ffffff" }
+        color: { dark: "#1f2933", light: "#ffffff" }
       });
     } catch (e) { console.error("Erreur QR :", e); }
 
-    const BLEU = "#1877f2";
-    const BLEU_FONCE = "#1464d2";
-    const GRIS = "#65676b";
-    const GRIS_FONCE = "#1c1e21";
-    const OR_DOux = "#c9a86a";
+    // ===== PALETTE : anthracite + or, fond crème =====
+    const ENCRE = "#1f2933";
+    const OR = "#a8863d";
+    const OR_CLAIR = "#d9c79a";
+    const CREME = "#fcfaf5";
+    const GRIS = "#6b7280";
 
     const doc = new PDFDocument({
       size: "A4", layout: "landscape",
@@ -354,64 +375,82 @@ exports.telechargerCertificatPDF = async (req, res) => {
     const W = doc.page.width;
     const H = doc.page.height;
 
-    // Fond + bordures bleu 【entity-Facebook¦canonical_name=Facebook】
-    doc.rect(0, 0, W, H).fill("#ffffff");
-    doc.rect(18, 18, W - 36, H - 36).lineWidth(2.5).strokeColor(BLEU).stroke();
-    doc.rect(26, 26, W - 52, H - 52).lineWidth(0.7).strokeColor("#b3d4fc").stroke();
+    // ----- Fond crème + double cadre -----
+    doc.rect(0, 0, W, H).fill(CREME);
+    doc.rect(16, 16, W - 32, H - 32).lineWidth(2).strokeColor(ENCRE).stroke();
+    doc.rect(25, 25, W - 50, H - 50).lineWidth(0.8).strokeColor(OR).stroke();
 
-    // Header
-    doc.rect(52, 42, 28, 28).fill(BLEU);
-    doc.fillColor("#ffffff").font("Helvetica-Bold").fontSize(17).text("L", 52, 48, { width: 28, align: "center" });
-    doc.fillColor(GRIS_FONCE).font("Helvetica-Bold").fontSize(15).text("LearningPro", 88, 48);
-    doc.fillColor(GRIS).font("Helvetica").fontSize(9).text(`N° ${certificat.numeroCertificat}`, W - 220, 50, { width: 170, align: "right" });
+    // Équerres dorées aux 4 coins
+    const eq = 26, off = 36;
+    doc.lineWidth(2).strokeColor(OR);
+    doc.moveTo(off, off + eq).lineTo(off, off).lineTo(off + eq, off).stroke();
+    doc.moveTo(W - off - eq, off).lineTo(W - off, off).lineTo(W - off, off + eq).stroke();
+    doc.moveTo(off, H - off - eq).lineTo(off, H - off).lineTo(off + eq, H - off).stroke();
+    doc.moveTo(W - off - eq, H - off).lineTo(W - off, H - off).lineTo(W - off, H - off - eq).stroke();
 
-    // Titre
-    doc.fillColor(BLEU).font("Helvetica-Bold").fontSize(11).text("CERTIFICAT DE REUSSITE", 0, 102, { width: W, align: "center", characterSpacing: 2 });
-    doc.fillColor(BLEU_FONCE).font("Helvetica-Bold").fontSize(42).text("Certificat", 0, 122, { width: W, align: "center" });
+    // ----- En-tête -----
+    doc.roundedRect(62, 52, 30, 30, 4).fill(ENCRE);
+    doc.fillColor(OR_CLAIR).font("Times-Bold").fontSize(20).text("L", 62, 57, { width: 30, align: "center" });
+    doc.fillColor(ENCRE).font("Helvetica-Bold").fontSize(15).text("LearningPro", 102, 58);
+    doc.fillColor(GRIS).font("Helvetica").fontSize(8.5).text(`N° ${certificat.numeroCertificat}`, W - 252, 60, { width: 190, align: "right", characterSpacing: 0.5 });
+    doc.moveTo(62, 98).lineTo(W - 62, 98).lineWidth(0.6).strokeColor(OR_CLAIR).stroke();
 
-    // Nom apprenant - DIARY Miotisoa Laetitia
-    doc.fillColor(GRIS).font("Helvetica-Oblique").fontSize(12).text("Ce certificat est decerne a", 0, 192, { width: W, align: "center" });
-    doc.fillColor(GRIS_FONCE).font("Helvetica-Bold").fontSize(30).text(nomApprenant, 0, 214, { width: W, align: "center" });
-    doc.moveTo(W / 2 - 45, 258).lineTo(W / 2 + 45, 258).lineWidth(2.5).strokeColor(OR_DOux).stroke();
+    // ----- Titre -----
+    doc.fillColor(OR).font("Helvetica-Bold").fontSize(10).text("CERTIFICAT DE RÉUSSITE", 0, 118, { width: W, align: "center", characterSpacing: 4 });
+    doc.fillColor(ENCRE).font("Times-Bold").fontSize(48).text("Certificat", 0, 136, { width: W, align: "center" });
 
-    // Formation
-    doc.fillColor(GRIS).font("Helvetica").fontSize(12).text("Pour avoir reussi avec succes la formation", 0, 276, { width: W, align: "center" });
-    doc.fillColor(GRIS_FONCE).font("Helvetica-Bold").fontSize(20).text(titreFormation, 0, 298, { width: W, align: "center" });
+    // Ornement : filets + losange
+    const ornY = 198;
+    doc.moveTo(W / 2 - 90, ornY).lineTo(W / 2 - 10, ornY).lineWidth(0.8).strokeColor(OR).stroke();
+    doc.moveTo(W / 2 + 10, ornY).lineTo(W / 2 + 90, ornY).lineWidth(0.8).strokeColor(OR).stroke();
+    dessinerLosange(doc, W / 2, ornY, 3.5, OR);
+
+    // ----- Nom de l'apprenant -----
+    doc.fillColor(GRIS).font("Times-Italic").fontSize(13).text("Ce certificat est décerné à", 0, 214, { width: W, align: "center" });
+    doc.fillColor(ENCRE).font("Times-Bold").fontSize(32).text(nomApprenant, 60, 238, { width: W - 120, align: "center" });
+    doc.moveTo(W / 2 - 130, 282).lineTo(W / 2 + 130, 282).lineWidth(0.8).strokeColor(OR).stroke();
+
+    // ----- Formation -----
+    doc.fillColor(GRIS).font("Helvetica").fontSize(11).text("Pour avoir réussi avec succès la formation", 0, 298, { width: W, align: "center" });
+    doc.fillColor(ENCRE).font("Times-Bold").fontSize(21).text(titreFormation, 80, 318, { width: W - 160, align: "center" });
 
     // ===== BAS DE PAGE =====
     const basY = 412;
 
-    // 1. VRAIE SIGNATURE (gauche) - dessinée, pas du texte
+    // 1. SIGNATURE (gauche) - dessinée à la main, encre sombre
     const sigX = 70;
-    dessinerSignature(doc, sigX + 10, basY, BLEU_FONCE);
-    doc.moveTo(sigX + 10, basY + 34).lineTo(sigX + 180, basY + 34).lineWidth(0.8).strokeColor(GRIS).stroke();
-    doc.fillColor(GRIS_FONCE).font("Helvetica-Bold").fontSize(10).text(nomFormateur, sigX, basY + 40, { width: 190, align: "center" });
+    dessinerSignature(doc, sigX + 10, basY, ENCRE);
+    doc.moveTo(sigX + 10, basY + 34).lineTo(sigX + 180, basY + 34).lineWidth(0.8).strokeColor(OR).stroke();
+    doc.fillColor(ENCRE).font("Helvetica-Bold").fontSize(10).text(nomFormateur, sigX, basY + 40, { width: 190, align: "center" });
     doc.fillColor(GRIS).font("Helvetica").fontSize(9).text("Formateur", sigX, basY + 54, { width: 190, align: "center" });
-    doc.fillColor(GRIS).font("Helvetica").fontSize(9).text(`Date d'obtention : ${dateObtention}`, sigX, basY + 68, { width: 230, align: "left" });
+    doc.fillColor(GRIS).font("Helvetica").fontSize(9).text(`Date d'obtention : ${dateObtention}`, sigX, basY + 72, { width: 260, align: "left" });
 
-    // 2. VRAI QR CODE SCANNABLE (centre)
+    // 2. QR CODE SCANNABLE (centre) dans un cadre doré
     const qrX = W / 2 - 34;
     const qrY = basY - 4;
     if (qrBuffer) {
+      doc.rect(qrX - 5, qrY - 5, 78, 78).lineWidth(0.8).strokeColor(OR).stroke();
       doc.image(qrBuffer, qrX, qrY, { width: 68, height: 68 });
     }
-    doc.fillColor(GRIS).font("Helvetica-Bold").fontSize(7).text("SCANNEZ POUR VERIFIER", qrX - 22, qrY + 72, { width: 112, align: "center" });
-    doc.fillColor(GRIS).font("Helvetica").fontSize(6.5).text(urlVerification, qrX - 50, qrY + 83, { width: 168, align: "center" });
+    doc.fillColor(ENCRE).font("Helvetica-Bold").fontSize(7).text("SCANNEZ POUR VÉRIFIER", qrX - 22, qrY + 79, { width: 112, align: "center", characterSpacing: 0.6 });
+    doc.fillColor(GRIS).font("Helvetica").fontSize(6.5).text(urlVerification, qrX - 50, qrY + 90, { width: 168, align: "center" });
 
-    // 3. TAMPON VALIDÉ (droite)
-    const tamponCX = W - 155;
-    const tamponCY = basY + 30;
-    doc.circle(tamponCX, tamponCY, 50).lineWidth(2.2).strokeColor(BLEU).stroke();
-    doc.circle(tamponCX, tamponCY, 43).lineWidth(0.6).strokeColor(BLEU).stroke();
+    // 3. SCEAU « VALIDÉ » (droite)
+    const sceauCX = W - 155;
+    const sceauCY = basY + 30;
+    doc.circle(sceauCX, sceauCY, 50).lineWidth(2).strokeColor(OR).stroke();
+    doc.circle(sceauCX, sceauCY, 44).lineWidth(0.6).strokeColor(OR).stroke();
     doc.save();
-    doc.translate(tamponCX, tamponCY).rotate(-12);
-    doc.fillColor(BLEU).font("Helvetica-Bold").fontSize(8).text("LEARNING PRO", -50, -20, { width: 100, align: "center" });
-    doc.fillColor(BLEU).font("Helvetica-Bold").fontSize(16).text("Valide", -50, -6, { width: 100, align: "center" });
-    doc.fillColor(BLEU).font("Helvetica").fontSize(7).text("FIN DE FORMATION", -50, 13, { width: 100, align: "center" });
-    doc.fillColor(BLEU).font("Helvetica").fontSize(8).text("★  ★  ★", -50, 24, { width: 100, align: "center" });
+    doc.translate(sceauCX, sceauCY).rotate(-10);
+    doc.fillColor(OR).font("Helvetica-Bold").fontSize(7.5).text("LEARNING PRO", -50, -24, { width: 100, align: "center", characterSpacing: 1 });
+    doc.fillColor(ENCRE).font("Times-Bold").fontSize(18).text("Validé", -50, -12, { width: 100, align: "center" });
+    doc.fillColor(GRIS).font("Helvetica").fontSize(6.5).text("FIN DE FORMATION", -50, 10, { width: 100, align: "center", characterSpacing: 0.8 });
+    dessinerEtoile(doc, 0, 27, 6, 2.6, OR);
     doc.restore();
 
-    doc.fillColor(BLEU).font("Helvetica-Bold").fontSize(8.5).text("LEARNING PRO  •  APPRENDRE ET REUSSIR", 0, H - 48, { width: W, align: "center" });
+    // ----- Pied de page -----
+    doc.moveTo(W / 2 - 120, H - 62).lineTo(W / 2 + 120, H - 62).lineWidth(0.6).strokeColor(OR_CLAIR).stroke();
+    doc.fillColor(OR).font("Helvetica-Bold").fontSize(8).text("LEARNING PRO  •  APPRENDRE ET RÉUSSIR", 0, H - 52, { width: W, align: "center", characterSpacing: 1.5 });
     doc.end();
   } catch (error) {
     console.error("Erreur génération certificat PDF :", error);
