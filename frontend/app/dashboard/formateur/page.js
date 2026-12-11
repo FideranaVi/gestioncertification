@@ -224,32 +224,59 @@ function lireNotificationsVues() {
   try { return JSON.parse(localStorage.getItem("notificationsVuesFormateur") || "[]"); } catch { return []; }
 }
 
+/* ============================================================
+   CORRECTION IA : on GARDE maintenant le contenu complet généré
+   par l'IA (blocs / leçons + quizFin + ressources).
+   Avant : contenu était remplacé par "[]" -> le backend répondait
+   « Ajoute au moins une leçon » pour chaque module.
+   ============================================================ */
 function normaliserModulesIA(formationIA) {
   const brut = formationIA?.modules || formationIA?.Modules || formationIA?.chapitres || formationIA?.lessons || [];
   if (!Array.isArray(brut)) return [];
   return brut.map((m, i) => {
-    let contenusBruts = m.contenus || m.resources || m.ressources || m.liens || [];
-    if (typeof m.contenu === "string" && m.contenu.trim().startsWith("[")) {
-      try { contenusBruts = JSON.parse(m.contenu); } catch { contenusBruts = []; }
-    } else if (Array.isArray(m.contenu)) {
-      contenusBruts = m.contenu;
+    // contenu peut être un objet (cas normal de l'IA), une chaîne JSON, ou un tableau
+    let contenuObj = m.contenu;
+    if (typeof contenuObj === "string") {
+      try { contenuObj = JSON.parse(contenuObj); }
+      catch { contenuObj = { type: "texte", texte: contenuObj, blocs: [] }; }
     }
+    if (Array.isArray(contenuObj)) contenuObj = { type: "texte", texte: "", blocs: [], contenus: contenuObj };
+    if (!contenuObj || typeof contenuObj !== "object") contenuObj = { type: "texte", texte: "", blocs: [] };
+
+    // ressources vidéo / pdf / lien (ancien format conservé : lienSuggere, lien, url)
+    const ressourcesBrutes =
+      Array.isArray(contenuObj.contenus) && contenuObj.contenus.length
+        ? contenuObj.contenus
+        : (m.contenus || m.resources || m.ressources || m.liens || []);
+    const ressources = (Array.isArray(ressourcesBrutes) ? ressourcesBrutes : [])
+      .map((c) => ({
+        type: c.type || c.categorie || "url",
+        titre: String(c.titre || c.nom || "").slice(0, 100),
+        description: String(c.description || "").slice(0, 250),
+        url: c.url || c.lienSuggere || c.lien || "",
+      }))
+      .filter((c) => c.url);
+
     const titreModule = String(m.titreModule || m.titre || m.nomModule || m.nom || `Module ${i + 1}`).slice(0, 150);
     const descriptionModule = String(m.descriptionModule || m.description || m.resume || "").slice(0, 250);
+    const ordre = Number(m.ordre ?? m.ordreModule ?? i + 1) || i + 1;
+
     return {
       titreModule,
       descriptionModule,
-      ordre: Number(m.ordre ?? m.ordreModule ?? i + 1) || i + 1,
-      contenu: typeof m.contenu === "string" ? m.contenu : JSON.stringify(Array.isArray(contenusBruts) ? contenusBruts : []),
+      ordre,
+      contenu: {
+        type: "texte",
+        texte: String(contenuObj.texte || ""),
+        blocs: Array.isArray(contenuObj.blocs) ? contenuObj.blocs : [],
+        contenus: ressources,
+        quizFin: Array.isArray(contenuObj.quizFin) ? contenuObj.quizFin : [],
+      },
+      // champs gardés pour compatibilité avec l'ancien code
       titre: titreModule.slice(0, 100),
       description: descriptionModule,
-      ordreModule: Number(m.ordre ?? m.ordreModule ?? i + 1) || i + 1,
-      contenus: Array.isArray(contenusBruts) ? contenusBruts.map((c) => ({
-        type: c.type || c.categorie || "link",
-        titre: String(c.titre || c.nom || "").slice(0, 100),
-        description: String(c.description || "").slice(0, 250),
-        lienSuggere: c.lienSuggere || c.lien || c.url || "",
-      })) : [],
+      ordreModule: ordre,
+      contenus: ressources,
     };
   });
 }
@@ -326,23 +353,25 @@ export default function FormateurDashboard() {
     }
   }
 
+  /* CORRECTION IA : le contenu complet (blocs + quizFin + ressources) est envoyé
+     sous forme d'OBJET, exactement comme la page « Créer un module ». */
   async function creerUnModuleIA(moduleIA, numFormation) {
     const titreModule = String(moduleIA.titreModule || moduleIA.titre || "").slice(0, 150);
     const descriptionModule = String(moduleIA.descriptionModule || moduleIA.description || "").slice(0, 250);
     const ordre = Number(moduleIA.ordre || moduleIA.ordreModule || 1) || 1;
-    const contenu = typeof moduleIA.contenu === "string" && moduleIA.contenu
-      ? moduleIA.contenu
-      : JSON.stringify(moduleIA.contenus || []);
+
+    // sécurité : si on reçoit un module non normalisé, on le normalise ici
+    const moduleNormalise =
+      moduleIA.contenu && typeof moduleIA.contenu === "object" && !Array.isArray(moduleIA.contenu)
+        ? moduleIA
+        : normaliserModulesIA({ modules: [moduleIA] })[0];
+
     const payload = {
       titreModule,
       descriptionModule,
       ordre,
-      numFormation,
-      contenu,
-      titre: titreModule.slice(0, 100),
-      description: descriptionModule,
-      ordreModule: ordre,
-      contenus: moduleIA.contenus || [],
+      numFormation: Number(numFormation),
+      contenu: moduleNormalise.contenu,
     };
     return await apiRequest("/modules", { method: "POST", body: JSON.stringify(payload) });
   }
