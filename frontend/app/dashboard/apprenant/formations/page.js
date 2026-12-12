@@ -76,7 +76,6 @@ function parserObjet(valeur) {
   try { return JSON.parse(texte); } catch { return valeur; }
 }
 
-// FIX LIGNE 82 : plus de regex avec des / dedans, juste startsWith
 function obtenirUrl(url) {
   if (!url) return "";
   const valeur = String(url).trim();
@@ -119,7 +118,6 @@ function estVideoPlateforme(url) {
   return u.includes("youtube.com") || u.includes("youtu.be") || u.includes("vimeo.com");
 }
 
-// FIX CONTENU : type d'UNE ressource, jamais du module entier
 function typeRessource(raw, url = "") {
   let type = String(raw || "").toLowerCase().trim();
   if (type === "lien" || type === "link") type = "url";
@@ -132,8 +130,19 @@ function typeRessource(raw, url = "") {
   return "";
 }
 
-// FIX CONTENU : ressources = contenus / ressources / url seul. JAMAIS les blocs.
 function obtenirRessources(module) {
+  // ✅ FIX VIDEO : vidéo dans les blocs IA (avant, on ignorait les blocs)
+  try {
+    const blocsVideo = (obtenirBlocs(module) || []).filter((b) => b.type === "video" && b.url);
+    if (blocsVideo.length) {
+      return blocsVideo.map((b) => ({
+        type: "video",
+        titre: b.titre || "Vidéo du module",
+        url: obtenirUrl(b.url),
+        description: b.texte || b.description || ""
+      }));
+    }
+  } catch {}
   const contenu = lireContenuModule(module);
   let bruts = [];
   if (Array.isArray(contenu.contenus)) bruts = contenu.contenus;
@@ -173,11 +182,18 @@ function obtenirContenu(module) {
   return obtenirUrl(url);
 }
 
-// Type affiché dans la liste : leçons d'abord, sinon 1ère ressource
 function obtenirType(module, url = "") {
   const contenu = lireContenuModule(module);
-  if (Array.isArray(contenu.blocs) && contenu.blocs.length) return "texte";
-  if (Array.isArray(module?.blocs) && module.blocs.length) return "texte";
+  if (Array.isArray(contenu.blocs) && contenu.blocs.length) {
+    const hasVideo = contenu.blocs.some((b) => String(parserObjet(b)?.type || "").toLowerCase().includes("video"));
+    if (hasVideo) return "video";
+    return "texte";
+  }
+  if (Array.isArray(module?.blocs) && module.blocs.length) {
+    const hasVideo = module.blocs.some((b) => String(parserObjet(b)?.type || "").toLowerCase().includes("video"));
+    if (hasVideo) return "video";
+    return "texte";
+  }
   if (contenu.texte || contenu.consigne || contenu.code) return "texte";
   const ressources = obtenirRessources(module);
   if (ressources.length) return ressources[0].type === "url" ? "lien" : ressources[0].type;
@@ -217,11 +233,16 @@ function normaliserBloc(bloc) {
   else if (type.includes("resume") || type.includes("résumé")) type = "resume";
   else if (type.includes("code")) type = "code";
   else if (type.includes("texte")) type = "texte";
+  // ✅ FIX VIDEO : garder le type video / pdf
+  else if (type.includes("video") || type.includes("youtube") || type.includes("vimeo")) type = "video";
+  else if (type.includes("pdf")) type = "pdf";
   const options = normaliserListeOptions(donnees.options ?? donnees.choix ?? donnees.reponses ?? donnees.optionsReponse ?? donnees.choixReponses ?? []);
   const points = normaliserListeOptions(donnees.points ?? donnees.listePoints ?? []);
   return {
     ...donnees, type,
     titre: donnees.titre ?? donnees.nom ?? donnees.titreBloc ?? "",
+    // ✅ FIX VIDEO : garder l'URL (avant elle était perdue)
+    url: donnees.url ?? donnees.lien ?? donnees.link ?? donnees.src ?? donnees.videoUrl ?? donnees.video_url ?? donnees.contenuUrl ?? donnees.fichier ?? "",
     texte: donnees.texte ?? donnees.contenu ?? donnees.description ?? donnees.contenuTexte ?? donnees.explication ?? "",
     code: donnees.code ?? donnees.exempleCode ?? donnees.codeComplet ?? "",
     langage: donnees.langage ?? donnees.language ?? "javascript",
@@ -244,6 +265,11 @@ function obtenirBlocs(module) {
   const type = String(contenu.type || "").toLowerCase();
   if (["texte", "code", "exercice", "resume", "résumé"].includes(type) || contenu.texte || contenu.consigne || contenu.codeAvant || contenu.options) {
     const bloc = normaliserBloc({ ...contenu, type: type || "texte" });
+    return bloc ? [bloc] : [];
+  }
+  // ✅ FIX : si le module entier est une vidéo, on en fait un bloc vidéo
+  if (type.includes("video") || contenu.url || contenu.src) {
+    const bloc = normaliserBloc({ ...contenu, type: "video" });
     return bloc ? [bloc] : [];
   }
   return [];
@@ -455,13 +481,11 @@ function ExerciceInteractif({ bloc }) {
   );
 }
 
-/* LECTEUR DES LEÇONS - SANS useEffect setState */
+/* LECTEUR DES LEÇONS */
 
 function LecteurLecons({ blocs, quizFin, onQuizReussi }) {
   const [etape, setEtape] = useState(0);
-  // PAS de useEffect(() => setEtape(0)) ici : la key dans ModuleContenu remonte le composant à chaque module
   const total = blocs.length + (quizFin.length ? 1 : 0);
-  // Sécurité : si le module a moins de leçons que l'étape en cours, on revient à 0 sans useEffect
   const etapeSecurisee = etape >= total ? 0 : etape;
   const estQuiz = quizFin.length > 0 && etapeSecurisee === blocs.length;
   const bloc = !estQuiz ? blocs[etapeSecurisee] : null;
@@ -482,11 +506,22 @@ function LecteurLecons({ blocs, quizFin, onQuizReussi }) {
         {estQuiz ? <QuizModule quiz={quizFin} onReussi={onQuizReussi} /> : (
           <div>
             <span className={styles.lessonBadge}>
-              <Icon name={typeBloc === "code" ? "code" : typeBloc === "exercice" ? "edit" : "book"} size={14} />
-              {typeBloc === "code" ? "Code" : typeBloc === "exercice" ? "Exercice" : typeBloc === "resume" || typeBloc === "résumé" ? "Résumé" : "Leçon"} {" • "}{etapeSecurisee + 1}/{blocs.length}
+              <Icon name={typeBloc === "code" ? "code" : typeBloc === "exercice" ? "edit" : typeBloc === "video" ? "video" : "book"} size={14} />
+              {typeBloc === "code" ? "Code" : typeBloc === "exercice" ? "Exercice" : typeBloc === "video" ? "Vidéo" : typeBloc === "resume" || typeBloc === "résumé" ? "Résumé" : "Leçon"} {" • "}{etapeSecurisee + 1}/{blocs.length}
             </span>
             {bloc.titre && <h2 className={styles.lessonTitle}>{bloc.titre}</h2>}
             {typeBloc === "texte" && bloc.texte && <p className={styles.lessonText}>{bloc.texte}</p>}
+            {/* ✅ FIX VIDEO : le bloc vidéo affiche enfin le player */}
+            {typeBloc === "video" && (
+              <div>
+                {bloc.texte && <p className={styles.lessonText}>{bloc.texte}</p>}
+                {bloc.url ? (
+                  <RessourceCard ressource={{ type: "video", titre: bloc.titre || "Vidéo du module", url: bloc.url, description: "" }} titreModule="" />
+                ) : (
+                  <p className={styles.lessonText}>Vidéo indisponible pour cette leçon.</p>
+                )}
+              </div>
+            )}
             {typeBloc === "code" && (
               <div>
                 {bloc.texte && <p className={styles.lessonText}>{bloc.texte}</p>}
@@ -580,6 +615,9 @@ function ModuleContenu({ module, onQuizReussi }) {
   const blocs = obtenirBlocs(module);
   const quizFin = obtenirQuizFin(module);
   const ressources = obtenirRessources(module);
+  // ✅ FIX : si la vidéo est déjà dans les blocs, ne pas la doubler en ressource
+  const blocsOntVideo = blocs.some((b) => b.type === "video");
+  const ressourcesAffichees = blocsOntVideo ? [] : ressources;
   if (!blocs.length && !quizFin.length && !ressources.length) {
     return (
       <div className={styles.contentEmpty}>
@@ -594,7 +632,7 @@ function ModuleContenu({ module, onQuizReussi }) {
       {(blocs.length > 0 || quizFin.length > 0) && (
         <LecteurLecons key={module?.codeModule ?? module?.idModule ?? module?.id ?? module?.titreModule} blocs={blocs} quizFin={quizFin} onQuizReussi={onQuizReussi} />
       )}
-      {ressources.map((r, i) => (
+      {ressourcesAffichees.map((r, i) => (
         <RessourceCard key={`${r.url}-${i}`} ressource={r} titreModule={module?.titreModule} />
       ))}
     </div>
