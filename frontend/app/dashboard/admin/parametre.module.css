@@ -1,0 +1,240 @@
+/* ---------- Mode sombre global (Admin) ---------- */
+:global(html.dark),
+:global(html[data-theme="dark"]) {
+  color-scheme: dark;
+  background-color: #0f172a;
+  color: #f1f5f9;
+}
+
+:global(html.dark) [class*="dashboard"],
+:global(html[data-theme="dark"]) [class*="dashboard"] {
+  --ink: #f1f5f9;
+  --text: #cbd5e1;
+  --muted: #94a3b8;
+  --line: #334155;
+  --bg: #0f172a;
+  --card: #1e293b;
+  --hover: #273549;
+  --accent-50: rgba(24, 119, 242, 0.14);
+  --accent-100: rgba(24, 119, 242, 0.24);
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.55);
+  background: #0f172a !important;
+  color: #f1f5f9 !important;
+}
+
+:global(html.dark) [class*="main"],
+:global(html[data-theme="dark"]) [class*="main"] {
+  background: #0f172a !important;
+  color: #f1f5f9 !important;
+}
+
+:global(html.dark) [class*="header"],
+:global(html[data-theme="dark"]) [class*="header"] {
+  background: rgba(30, 41, 59, 0.95) !important;
+  color: #f1f5f9 !important;
+  border-bottom-color: #334155 !important;
+}
+
+:global(html.dark) [class*="sidebar"],
+:global(html[data-theme="dark"]) [class*="sidebar"],
+:global(html.dark) [class*="profilSidebar"],
+:global(html[data-theme="dark"]) [class*="profilSidebar"],
+:global(html[data-theme="dark"]) [class*="pageHead"],
+:global(html[data-theme="dark"]) [class*="pageHead"],
+:global(html[data-theme="dark"]) [class*="statCard"],
+:global(html[data-theme="dark"]) [class*="statCard"],
+:global(html[data-theme="dark"]) [class*="listBox"],
+:global(html[data-theme="dark"]) [class*="listBox"],
+:global(html[data-theme="dark"]) [class*="quickCard"],
+:global(html[data-theme="dark"]) [class*="quickCard"],
+:global(html[data-theme="dark"]) [class*="profileMenu"],
+:global(html[data-theme="dark"]) [class*="profileMenu"],
+:global(html[data-theme="dark"]) [class*="modal"]:not([class*="modalOverlay"]):not([class*="modalHead"]):not([class*="modalBody"]):not([class*="modalActions"]):not([class*="modalAvatar"]):not([class*="modalBadges"]),
+:global(html[data-theme="dark"]) [class*="modal"]:not([class*="modalOverlay"]):not([class*="modalHead"]):not([class*="modalBody"]):not([class*="modalActions"]):not([class*="modalAvatar"]):not([class*="modalBadges"]),
+:global(html[data-theme="dark"]) [class*="detailBox"],
+:global(html[data-theme="dark"]) [class*="detailBox"],
+:global(html[data-theme="dark"]) [class*="errorMessage"],
+:global(html[data-theme="dark"]) [class*="errorMessage"] {
+  background: #1e293b !important;
+  color: #f1f5f9 !important;
+  border-color: #334155 !important;
+}
+
+:global(html.dark) [class*="adminCard"],
+:global(html[data-theme="dark"]) [class*="adminCard"],
+:global(html[data-theme="dark"]) [class*="searchBox"],
+:global(html[data-theme="dark"]) [class*="searchBox"] {
+  background: #0f172a !important;
+  color: #f1f5f9 !important;
+  border-color: #334155 !important;
+}
+
+:global(html.dark) [class*="adminAvatar"],
+:global(html[data-theme="dark"]) [class*="adminAvatar"],
+:global(html[data-theme="dark"]) [class*="logoutButton"],
+:global(html[data-theme="dark"]) [class*="logoutButton"],
+:global(html[data-theme="dark"]) [class*="menuMobileButton"],
+:global(html[data-theme="dark"]) [class*="menuMobileButton"],
+:global(html[data-theme="dark"]) [class*="refreshButton"],
+:global(html[data-theme="dark"]) [class*="refreshButton"],
+:global(html[data-theme="dark"]) [class*="refreshButton2"],
+:global(html[data-theme="dark"]) [class*="refreshButton2"],
+:global(html[data-theme="dark"]) [class*="profile"]:not([class*="profileWrap"]):not([class*="profilePhoto"]):not([class*="profileAvatar"]):not([class*="profileText"]):not([class*="profileMenu"]),
+:global(html[data-theme="dark"]) [class*="profile"]:not([class*="profileWrap"]):not([class*="profilePhoto"]):not([class*="profileAvatar"]):not([class*="profileText"]):not([class*="profileMenu"]),
+:global(html[data-theme="dark"]) [class*="toggleButton"],
+:global(html[data-theme="dark"]) [class*="toggleButton"],
+:global(html[data-theme="dark"]) [class*="voirToutBtn"],
+:global(html[data-theme="dark"]) [class*="voirToutBtn"],
+:global(html[data-theme="dark"]) [class*="modalClose"],
+:global(html[data-theme="dark"]) [class*="modalClose"],
+:global(html[data-theme="dark"]) [class*="modalCancel"],
+:global(html[data-theme="dark"]) [class*="modalCancel"],
+:global(html[data-theme="dark"]) [class*="badgeLight"],
+:global(html[data-theme="dark"]) [class*="badgeLight"],
+:global(html[data-theme="dark"]) [class*="filters"] select,
+:global(html[data-theme="dark"]) [class*="filters"] select {
+  background: #1e293b !important;
+  color: #f1f5f9 !important;
+  border-color: #334155 !important;
+}
+
+:global(html.dark) [class*="navLink"]:hover,
+:global(html[data-theme="dark"]) [class*="navLink"]:hover,
+:global(html[data-theme="dark"]) [class*="profilSidebar"]:hover,
+:global(html[data-theme="dark"]) [class*="profilSidebar"]:hover,
+:global(html[data-theme="dark"]) [class*="logoutButton"]:hover,
+:global(html[data-theme="dark"]) [class*="logoutButton"]:hover,
+:global(html[data-theme="dark"]) [class*="refreshButton"]:hover,
+:global(html[data-theme="dark"]) [class*="refreshButton"]:hover,
+:global(html[data-theme="dark"]) [class*="refreshButton2"]:hover,
+:global(html[data-theme="dark"]) [class*="refreshButton2"]:hover,
+:global(html[data-theme="dark"]) [class*="profile"]:hover,
+:global(html[data-theme="dark"]) [class*="profile"]:hover,
+:global(html[data-theme="dark"]) [class*="profileMenuLink"]:hover,
+:global(html[data-theme="dark"]) [class*="profileMenuLogout"]:hover,
+:global(html[data-theme="dark"]) [class*="toggleButton"]:hover,
+:global(html[data-theme="dark"]) [class*="voirToutBtn"]:hover,
+:global(html[data-theme="dark"]) [class*="modalClose"]:hover,
+:global(html[data-theme="dark"]) [class*="modalCancel"]:hover {
+  background: #273549 !important;
+}
+
+:global(html.dark) [class*="userRow"]:hover,
+:global(html[data-theme="dark"]) [class*="userRow"]:hover {
+  background: rgba(15, 23, 42, 0.65) !important;
+}
+
+/* ---------- Styles Paramètres ---------- */
+.sectionGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sectionTitle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink, #1b1f24);
+}
+
+.choiceGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.choiceBtn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--line, #e5e7eb);
+  border-radius: 8px;
+  background: var(--bg, #f6f7f9);
+  color: var(--text, #374151);
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.choiceBtn:hover {
+  background: var(--hover, #f3f4f6);
+}
+
+.choiceBtnActive {
+  border: 2px solid #1877f2;
+  background: rgba(24, 119, 242, 0.12);
+  color: #1877f2;
+}
+
+.optionsList {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line, #e5e7eb);
+}
+
+.optionRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13.5px;
+  color: var(--text, #374151);
+}
+
+.optionSelect {
+  padding: 6px 10px;
+  border: 1px solid var(--line, #e5e7eb);
+  border-radius: 8px;
+  background: var(--bg, #f6f7f9);
+  color: var(--ink, #1b1f24);
+  font-size: 13.5px;
+  cursor: pointer;
+}
+
+.checkboxRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13.5px;
+  color: var(--text, #374151);
+  cursor: pointer;
+}
+
+.checkboxRow input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  accent-color: #1877f2;
+  cursor: pointer;
+}
+
+.resetBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border: 1px solid var(--line, #e5e7eb);
+  border-radius: 8px;
+  background: var(--card, #ffffff);
+  color: var(--text, #374151);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.resetBtn:hover {
+  background: var(--hover, #f3f4f6);
+}
+
+@media (max-width: 640px) {
+  .choiceGrid {
+    grid-template-columns: 1fr;
+  }
+}

@@ -36,6 +36,7 @@ import {
   RotateCcw,
 } from "lucide-react";
 import styles from "./admin.module.css";
+import paramStyles from "./parametere.module.css";
 import { obtenirApiAdmin } from "@/lib/api";
 
 const API = obtenirApiAdmin();
@@ -92,11 +93,7 @@ const TRADUCTIONS = {
     filterTrainer: "Formateurs",
     filterLearner: "Apprenants",
     filterAdmin: "Admins",
-    colUser: "Utilisateur",
-    colRole: "Rôle",
     colRegistered: "Inscription",
-    colStatus: "Statut",
-    colActions: "Actions",
     loadingUsers: "Chargement des utilisateurs...",
     noUserFound: "Aucun utilisateur trouvé.",
     statusActive: "Actif",
@@ -108,10 +105,6 @@ const TRADUCTIONS = {
     showLess: "Voir moins",
     userDetailsTitle: "Détails de l'utilisateur",
     fieldId: "Identifiant",
-    fieldName: "Nom complet",
-    fieldEmail: "Email",
-    fieldRole: "Rôle",
-    fieldStatus: "Statut",
     fieldRegistered: "Date d'inscription",
     close: "Fermer",
     notifications: "Notifications",
@@ -192,11 +185,7 @@ const TRADUCTIONS = {
     filterTrainer: "Trainers",
     filterLearner: "Learners",
     filterAdmin: "Admins",
-    colUser: "User",
-    colRole: "Role",
     colRegistered: "Registered",
-    colStatus: "Status",
-    colActions: "Actions",
     loadingUsers: "Loading users...",
     noUserFound: "No user found.",
     statusActive: "Active",
@@ -208,10 +197,6 @@ const TRADUCTIONS = {
     showLess: "Show less",
     userDetailsTitle: "User details",
     fieldId: "Identifier",
-    fieldName: "Full name",
-    fieldEmail: "Email",
-    fieldRole: "Role",
-    fieldStatus: "Status",
     fieldRegistered: "Registration date",
     close: "Close",
     notifications: "Notifications",
@@ -319,6 +304,14 @@ function lireParametresInitiaux() {
   } catch {
     return PARAMETRES_DEFAUT;
   }
+}
+
+function appliquerThemeDocument(theme, langue) {
+  if (typeof document === "undefined") return;
+  const estSombre = theme === "dark";
+  document.documentElement.setAttribute("data-theme", estSombre ? "dark" : "light");
+  document.documentElement.classList.toggle("dark", estSombre);
+  if (langue) document.documentElement.lang = langue;
 }
 
 async function requete(url, token, options = {}) {
@@ -475,11 +468,16 @@ export default function AdminDashboard() {
   const t = TRADUCTIONS[parametres.langue] || TRADUCTIONS.fr;
   const estSombre = parametres.theme === "dark";
 
+  useEffect(() => {
+    appliquerThemeDocument(parametres.theme, parametres.langue);
+  }, [parametres.theme, parametres.langue]);
+
   function mettreAJourParametre(cle, valeur) {
     setParametres((prev) => {
       const suivant = { ...prev, [cle]: valeur };
       try {
         localStorage.setItem(CLE_PARAMETRES, JSON.stringify(suivant));
+        appliquerThemeDocument(suivant.theme, suivant.langue);
       } catch {}
       return suivant;
     });
@@ -489,14 +487,9 @@ export default function AdminDashboard() {
     setParametres(PARAMETRES_DEFAUT);
     try {
       localStorage.setItem(CLE_PARAMETRES, JSON.stringify(PARAMETRES_DEFAUT));
+      appliquerThemeDocument(PARAMETRES_DEFAUT.theme, PARAMETRES_DEFAUT.langue);
     } catch {}
   }
-
-  useEffect(() => {
-    if (typeof document === "undefined") return;
-    document.documentElement.setAttribute("data-theme", parametres.theme);
-    document.documentElement.lang = parametres.langue;
-  }, [parametres.theme, parametres.langue]);
 
   function detecterNouveautes(nouvellesFormations, nouveauxUtilisateurs, langueCourante = parametres.langue) {
     const tr = TRADUCTIONS[langueCourante] || TRADUCTIONS.fr;
@@ -744,32 +737,8 @@ export default function AdminDashboard() {
     ? utilisateursFiltres
     : utilisateursFiltres.slice(0, limiteParDefaut);
 
-  const darkVars = estSombre
-    ? {
-        "--ink": "#f1f5f9",
-        "--text": "#cbd5e1",
-        "--muted": "#94a3b8",
-        "--line": "#334155",
-        "--bg": "#0f172a",
-        "--card": "#1e293b",
-        "--hover": "#273549",
-        "--accent-50": "rgba(24, 119, 242, 0.12)",
-        "--accent-100": "rgba(24, 119, 242, 0.2)",
-        backgroundColor: "#0f172a",
-        color: "#f1f5f9",
-      }
-    : undefined;
-
-  const darkSurface = estSombre
-    ? {
-        backgroundColor: "#1e293b",
-        color: "#f1f5f9",
-        borderColor: "#334155",
-      }
-    : undefined;
-
   return (
-    <div className={styles.dashboard} style={darkVars}>
+    <div className={styles.dashboard}>
       <div ref={notifRef} style={{ position: "fixed", top: "12px", right: "12px", zIndex: 9999 }}>
         <button
           type="button"
@@ -979,7 +948,7 @@ export default function AdminDashboard() {
 
       {menuMobile && <div className={styles.overlay} onClick={() => setMenuMobile(false)} />}
 
-      <aside className={`${styles.sidebar} ${menuMobile ? styles.sidebarOpen : ""}`} style={darkSurface}>
+      <aside className={`${styles.sidebar} ${menuMobile ? styles.sidebarOpen : ""}`}>
         <div className={styles.logo}>
           <div className={styles.logoIcon}>
             <GraduationCap size={26} />
@@ -993,7 +962,7 @@ export default function AdminDashboard() {
           </button>
         </div>
 
-        <Link href="/dashboard/admin/profil" className={styles.profilSidebar} style={darkSurface}>
+        <Link href="/dashboard/admin/profil" className={styles.profilSidebar}>
           {admin.photo ? (
             <img src={admin.photo} alt={admin.nom} className={styles.profilSidebarPhoto} />
           ) : (
@@ -1052,7 +1021,7 @@ export default function AdminDashboard() {
 
         <div className={styles.sidebarBottom}>
           <div className={styles.adminCard}>
-            <div className={styles.adminAvatar} style={darkSurface}>
+            <div className={styles.adminAvatar}>
               <ShieldCheck size={21} />
             </div>
             <div className={styles.adminInfo}>
@@ -1060,29 +1029,17 @@ export default function AdminDashboard() {
               <span>{t.platformMgmt}</span>
             </div>
           </div>
-          <button className={styles.logoutButton} onClick={deconnexion} style={darkSurface}>
+          <button className={styles.logoutButton} onClick={deconnexion}>
             <LogOut size={20} />
             <span>{t.logout}</span>
           </button>
         </div>
       </aside>
 
-      <main className={styles.main} style={darkVars}>
-        <header
-          className={styles.header}
-          style={
-            estSombre
-              ? { backgroundColor: "rgba(30, 41, 59, 0.95)", color: "#f1f5f9", borderColor: "#334155" }
-              : undefined
-          }
-        >
+      <main className={styles.main}>
+        <header className={styles.header}>
           <div className={styles.headerLeft}>
-            <button
-              className={styles.menuMobileButton}
-              onClick={() => setMenuMobile(true)}
-              aria-label="Ouvrir le menu"
-              style={darkSurface}
-            >
+            <button className={styles.menuMobileButton} onClick={() => setMenuMobile(true)} aria-label="Ouvrir le menu">
               <Menu size={20} />
             </button>
             <div>
@@ -1098,23 +1055,16 @@ export default function AdminDashboard() {
               title={t.navSettings}
               aria-label={t.navSettings}
               onClick={() => setModalParametres(true)}
-              style={darkSurface}
             >
               <Settings size={18} />
             </button>
 
-            <button
-              className={styles.refreshButton}
-              title={t.refresh}
-              onClick={charger}
-              disabled={chargement}
-              style={darkSurface}
-            >
+            <button className={styles.refreshButton} title={t.refresh} onClick={charger} disabled={chargement}>
               <RefreshCw size={18} />
             </button>
 
             <div className={styles.profileWrap}>
-              <button type="button" className={styles.profile} onClick={() => setMenuProfil((v) => !v)} style={darkSurface}>
+              <button type="button" className={styles.profile} onClick={() => setMenuProfil((v) => !v)}>
                 {admin.photo ? (
                   <img src={admin.photo} alt={admin.nom} className={styles.profilePhoto} />
                 ) : (
@@ -1127,7 +1077,7 @@ export default function AdminDashboard() {
               </button>
 
               {menuProfil && (
-                <div className={styles.profileMenu} style={darkSurface}>
+                <div className={styles.profileMenu}>
                   <div className={styles.profileMenuHead}>
                     {admin.photo ? (
                       <img src={admin.photo} alt={admin.nom} className={styles.profileMenuPhoto} />
@@ -1144,7 +1094,6 @@ export default function AdminDashboard() {
                       </span>
                     </div>
                   </div>
-
                   <Link href="/dashboard/admin/profil" className={styles.profileMenuLink} onClick={() => setMenuProfil(false)}>
                     <User size={17} /> {t.seeProfile}
                   </Link>
@@ -1267,7 +1216,7 @@ export default function AdminDashboard() {
             </div>
 
             <div className={styles.filters}>
-              <div className={styles.searchBox} style={darkSurface}>
+              <div className={styles.searchBox}>
                 <Search size={18} />
                 <input
                   type="text"
@@ -1277,7 +1226,7 @@ export default function AdminDashboard() {
                 />
               </div>
 
-              <select value={filtre} onChange={(e) => setFiltre(e.target.value)} style={darkSurface}>
+              <select value={filtre} onChange={(e) => setFiltre(e.target.value)}>
                 <option value="tous">{t.filterAll}</option>
                 <option value="actif">{t.filterActive}</option>
                 <option value="inactif">{t.filterInactive}</option>
@@ -1286,7 +1235,7 @@ export default function AdminDashboard() {
                 <option value="admin">{t.filterAdmin}</option>
               </select>
 
-              <button type="button" className={styles.refreshButton2} onClick={charger} style={darkSurface}>
+              <button type="button" className={styles.refreshButton2} onClick={charger}>
                 <RefreshCw size={15} /> {t.refresh}
               </button>
             </div>
@@ -1324,7 +1273,6 @@ export default function AdminDashboard() {
                           type="button"
                           className={styles.toggleButton}
                           onClick={() => basculerUtilisateur(u)}
-                          style={darkSurface}
                         >
                           <Power size={14} />
                           <span>{actif ? t.disableUser : t.enableUser}</span>
@@ -1350,7 +1298,6 @@ export default function AdminDashboard() {
                   type="button"
                   className={styles.voirToutBtn}
                   onClick={() => setAfficherTout((v) => !v)}
-                  style={darkSurface}
                 >
                   {afficherTout ? t.showLess : t.showAll(utilisateursFiltres.length)}
                 </button>
@@ -1390,7 +1337,7 @@ export default function AdminDashboard() {
 
       {utilisateurVoir && (
         <div className={styles.modalOverlay} onClick={() => setUtilisateurVoir(null)}>
-          <div className={styles.modal} style={darkSurface} onClick={(e) => e.stopPropagation()}>
+          <div className={styles.modal} onClick={(e) => e.stopPropagation()}>
             <div className={styles.modalHead}>
               <div className={styles.modalAvatar}>{initialesDe(nomCompletDe(utilisateurVoir))}</div>
               <div>
@@ -1402,7 +1349,6 @@ export default function AdminDashboard() {
                 className={styles.modalClose}
                 onClick={() => setUtilisateurVoir(null)}
                 aria-label={t.close}
-                style={darkSurface}
               >
                 <X size={18} />
               </button>
@@ -1419,14 +1365,14 @@ export default function AdminDashboard() {
               </div>
 
               <div className={styles.detailGrid}>
-                <div className={styles.detailBox} style={darkSurface}>
+                <div className={styles.detailBox}>
                   <User size={18} />
                   <div>
                     <span>{t.fieldId}</span>
                     <strong>{idDe(utilisateurVoir) || "—"}</strong>
                   </div>
                 </div>
-                <div className={styles.detailBox} style={darkSurface}>
+                <div className={styles.detailBox}>
                   <Calendar size={18} />
                   <div>
                     <span>{t.fieldRegistered}</span>
@@ -1441,7 +1387,6 @@ export default function AdminDashboard() {
                 type="button"
                 className={styles.toggleButton}
                 onClick={() => basculerUtilisateur(utilisateurVoir)}
-                style={darkSurface}
               >
                 <Power size={14} />
                 <span>{estActif(utilisateurVoir) ? t.disableUser : t.enableUser}</span>
@@ -1450,7 +1395,6 @@ export default function AdminDashboard() {
                 type="button"
                 className={styles.modalCancel}
                 onClick={() => setUtilisateurVoir(null)}
-                style={darkSurface}
               >
                 {t.close}
               </button>
@@ -1461,7 +1405,7 @@ export default function AdminDashboard() {
 
       {modalParametres && (
         <div className={styles.modalOverlay} onClick={() => setModalParametres(false)}>
-          <div className={styles.modal} style={darkSurface} onClick={(e) => e.stopPropagation()}>
+          <div className={styles.modal} onClick={(e) => e.stopPropagation()}>
             <div className={styles.modalHead}>
               <div className={styles.modalAvatar}>
                 <Settings size={20} />
@@ -1475,32 +1419,21 @@ export default function AdminDashboard() {
                 className={styles.modalClose}
                 onClick={() => setModalParametres(false)}
                 aria-label={t.close}
-                style={darkSurface}
               >
                 <X size={18} />
               </button>
             </div>
 
             <div className={styles.modalBody}>
-              <div>
-                <div style={{ fontSize: "13px", fontWeight: "700", marginBottom: "8px" }}>{t.appearanceTitle}</div>
-                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px" }}>
+              <div className={paramStyles.sectionGroup}>
+                <div className={paramStyles.sectionTitle}>{t.appearanceTitle}</div>
+                <div className={paramStyles.choiceGrid}>
                   <button
                     type="button"
                     onClick={() => mettreAJourParametre("theme", "light")}
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      gap: "8px",
-                      padding: "10px 12px",
-                      borderRadius: "8px",
-                      cursor: "pointer",
-                      fontWeight: "600",
-                      border: parametres.theme === "light" ? "2px solid #1877f2" : "1px solid var(--line)",
-                      background: parametres.theme === "light" ? "var(--accent-100)" : "transparent",
-                      color: parametres.theme === "light" ? "#1877f2" : "inherit",
-                    }}
+                    className={`${paramStyles.choiceBtn} ${
+                      parametres.theme === "light" ? paramStyles.choiceBtnActive : ""
+                    }`}
                   >
                     <Sun size={16} /> {t.lightMode}
                   </button>
@@ -1508,87 +1441,50 @@ export default function AdminDashboard() {
                   <button
                     type="button"
                     onClick={() => mettreAJourParametre("theme", "dark")}
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      gap: "8px",
-                      padding: "10px 12px",
-                      borderRadius: "8px",
-                      cursor: "pointer",
-                      fontWeight: "600",
-                      border: parametres.theme === "dark" ? "2px solid #1877f2" : "1px solid var(--line)",
-                      background: parametres.theme === "dark" ? "var(--accent-100)" : "transparent",
-                      color: parametres.theme === "dark" ? "#1877f2" : "inherit",
-                    }}
+                    className={`${paramStyles.choiceBtn} ${
+                      parametres.theme === "dark" ? paramStyles.choiceBtnActive : ""
+                    }`}
                   >
                     <Moon size={16} /> {t.darkMode}
                   </button>
                 </div>
               </div>
 
-              <div>
-                <div
-                  style={{
-                    fontSize: "13px",
-                    fontWeight: "700",
-                    marginBottom: "8px",
-                    display: "flex",
-                    alignItems: "center",
-                    gap: "6px",
-                  }}
-                >
+              <div className={paramStyles.sectionGroup}>
+                <div className={paramStyles.sectionTitle}>
                   <Globe size={15} /> {t.languageTitle}
                 </div>
-                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px" }}>
+                <div className={paramStyles.choiceGrid}>
                   <button
                     type="button"
                     onClick={() => mettreAJourParametre("langue", "fr")}
-                    style={{
-                      padding: "10px 12px",
-                      borderRadius: "8px",
-                      cursor: "pointer",
-                      fontWeight: "600",
-                      border: parametres.langue === "fr" ? "2px solid #1877f2" : "1px solid var(--line)",
-                      background: parametres.langue === "fr" ? "var(--accent-100)" : "transparent",
-                      color: parametres.langue === "fr" ? "#1877f2" : "inherit",
-                    }}
+                    className={`${paramStyles.choiceBtn} ${
+                      parametres.langue === "fr" ? paramStyles.choiceBtnActive : ""
+                    }`}
                   >
                     {t.french}
                   </button>
                   <button
                     type="button"
                     onClick={() => mettreAJourParametre("langue", "en")}
-                    style={{
-                      padding: "10px 12px",
-                      borderRadius: "8px",
-                      cursor: "pointer",
-                      fontWeight: "600",
-                      border: parametres.langue === "en" ? "2px solid #1877f2" : "1px solid var(--line)",
-                      background: parametres.langue === "en" ? "var(--accent-100)" : "transparent",
-                      color: parametres.langue === "en" ? "#1877f2" : "inherit",
-                    }}
+                    className={`${paramStyles.choiceBtn} ${
+                      parametres.langue === "en" ? paramStyles.choiceBtnActive : ""
+                    }`}
                   >
                     {t.english}
                   </button>
                 </div>
               </div>
 
-              <div style={{ display: "grid", gap: "12px", paddingTop: "8px", borderTop: "1px solid var(--line)" }}>
-                <div style={{ fontSize: "13px", fontWeight: "700" }}>{t.otherSettingsTitle}</div>
+              <div className={paramStyles.optionsList}>
+                <div className={paramStyles.sectionTitle}>{t.otherSettingsTitle}</div>
 
-                <label style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "12px", fontSize: "13.5px" }}>
+                <label className={paramStyles.optionRow}>
                   <span>{t.pollingLabel}</span>
                   <select
+                    className={paramStyles.optionSelect}
                     value={parametres.intervallePolling}
                     onChange={(e) => mettreAJourParametre("intervallePolling", Number(e.target.value))}
-                    style={{
-                      padding: "6px 10px",
-                      borderRadius: "8px",
-                      border: "1px solid var(--line)",
-                      background: "var(--bg)",
-                      color: "inherit",
-                    }}
                   >
                     <option value={5000}>5s</option>
                     <option value={15000}>15s</option>
@@ -1597,25 +1493,19 @@ export default function AdminDashboard() {
                   </select>
                 </label>
 
-                <label style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "12px", fontSize: "13.5px" }}>
+                <label className={paramStyles.optionRow}>
                   <span>{t.defaultRowsLabel}</span>
                   <select
+                    className={paramStyles.optionSelect}
                     value={parametres.lignesParDefaut}
                     onChange={(e) => mettreAJourParametre("lignesParDefaut", Number(e.target.value))}
-                    style={{
-                      padding: "6px 10px",
-                      borderRadius: "8px",
-                      border: "1px solid var(--line)",
-                      background: "var(--bg)",
-                      color: "inherit",
-                    }}
                   >
                     <option value={5}>5</option>
                     <option value={10}>10</option>
                   </select>
                 </label>
 
-                <label style={{ display: "flex", alignItems: "center", gap: "10px", fontSize: "13.5px", cursor: "pointer" }}>
+                <label className={paramStyles.checkboxRow}>
                   <input
                     type="checkbox"
                     checked={Boolean(parametres.afficherBadgeNotifs)}
@@ -1624,7 +1514,7 @@ export default function AdminDashboard() {
                   <span>{t.showNotifBadgeLabel}</span>
                 </label>
 
-                <label style={{ display: "flex", alignItems: "center", gap: "10px", fontSize: "13.5px", cursor: "pointer" }}>
+                <label className={paramStyles.checkboxRow}>
                   <input
                     type="checkbox"
                     checked={Boolean(parametres.confirmerActionStatut)}
@@ -1636,19 +1526,10 @@ export default function AdminDashboard() {
             </div>
 
             <div className={styles.modalActions} style={{ justifyContent: "space-between" }}>
-              <button
-                type="button"
-                className={styles.modalCancel}
-                onClick={reinitialiserParametres}
-                style={{ ...darkSurface, display: "inline-flex", alignItems: "center", gap: "6px" }}
-              >
+              <button type="button" className={paramStyles.resetBtn} onClick={reinitialiserParametres}>
                 <RotateCcw size={14} /> {t.resetDefaults}
               </button>
-              <button
-                type="button"
-                className={styles.detailLink}
-                onClick={() => setModalParametres(false)}
-              >
+              <button type="button" className={styles.detailLink} onClick={() => setModalParametres(false)}>
                 {t.done}
               </button>
             </div>
