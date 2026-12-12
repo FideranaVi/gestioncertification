@@ -676,6 +676,202 @@
   line-height: 1.2;
 }
 
+/* ---------- Diagrammes ---------- */
+
+.chartsGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.chartCard {
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--card);
+  box-shadow: var(--shadow);
+}
+
+.chartCardWide {
+  grid-column: 1 / -1;
+}
+
+.chartHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.chartHead h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+.chartHead p {
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.periodTabs {
+  display: inline-flex;
+  gap: 4px;
+  padding: 3px;
+  border-radius: var(--radius-sm);
+  background: var(--hover);
+}
+
+.periodTab {
+  padding: 5px 11px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+
+.periodTab:hover {
+  color: var(--ink);
+}
+
+.periodTabActive {
+  background: #fff;
+  color: var(--accent);
+  box-shadow: var(--shadow);
+}
+
+.chartBars {
+  display: flex;
+  align-items: stretch;
+  gap: 10px;
+  height: 200px;
+  margin-top: 18px;
+}
+
+.chartCol {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.chartValue {
+  height: 18px;
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.chartBarZone {
+  flex: 1;
+  width: 100%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  border-bottom: 1px solid var(--line);
+}
+
+.chartBar {
+  width: 100%;
+  max-width: 36px;
+  min-height: 3px;
+  border-radius: 6px 6px 0 0;
+  background: var(--accent);
+  transition: height 0.3s ease, background 0.15s;
+}
+
+.chartCol:hover .chartBar {
+  background: var(--accent-600);
+}
+
+.chartLabel {
+  max-width: 100%;
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 11.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.chartEmpty {
+  display: grid;
+  place-items: center;
+  height: 200px;
+  margin-top: 18px;
+  border: 1px dashed var(--line);
+  border-radius: var(--radius-sm);
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.donutWrap {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 28px;
+  margin-top: 16px;
+}
+
+.donut {
+  position: relative;
+  width: 150px;
+  height: 150px;
+  border-radius: 50%;
+}
+
+.donut::after {
+  content: "";
+  position: absolute;
+  inset: 28px;
+  border-radius: 50%;
+  background: var(--card);
+}
+
+.donutCenter {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+}
+
+.donutCenter strong {
+  font-size: 26px;
+  font-weight: 800;
+}
+
+.donutLegend {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13.5px;
+}
+
+.donutLegend li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.legendDot {
+  flex-shrink: 0;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
 /* ---------- Liste des utilisateurs ---------- */
 
 .listBox {
@@ -1252,6 +1448,10 @@
   .quickLinks {
     grid-template-columns: minmax(0, 1fr);
   }
+
+  .chartsGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 @media (max-width: 640px) {
@@ -1283,11 +1483,16 @@
   .headerLeft h1 {
     font-size: 18px;
   }
+
+  .chartBars {
+    gap: 6px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .sidebar,
-  .quickCard > svg:last-child {
+  .quickCard > svg:last-child,
+  .chartBar {
     transition: none;
   }
 }

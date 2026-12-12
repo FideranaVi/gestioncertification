@@ -45,10 +45,10 @@ const CLE_VUES = "notificationsVuesAdmin";
 const CLE_PARAMETRES = "adminDashboardSettings";
 
 const PARAMETRES_DEFAUT = {
-  theme: "light", // "light" | "dark"
-  langue: "fr", // "fr" | "en"
-  intervallePolling: 5000, // 5000 | 15000 | 30000 | 0
-  lignesParDefaut: 5, // 5 | 10
+  theme: "light",
+  langue: "fr",
+  intervallePolling: 5000,
+  lignesParDefaut: 5, 
   afficherBadgeNotifs: true,
   confirmerActionStatut: true,
 };
@@ -81,6 +81,14 @@ const TRADUCTIONS = {
     statFormations: "Formations",
     statModules: "Modules",
     statActiveUsers: "Utilisateurs actifs",
+    chartFormations: "Formations créées",
+    chartLearners: "Apprenants inscrits",
+    chartRoles: "Répartition des utilisateurs",
+    periodDay: "7 jours",
+    periodWeek: "8 semaines",
+    periodMonth: "6 mois",
+    chartTotal: (n) => `${n} sur la période`,
+    noData: "Pas encore de données",
     recentUsers: "Utilisateurs récents",
     allMatchingUsers: (n) => `${n} utilisateur(s)`,
     lastRegistered: (n) => `Les ${n} derniers inscrits`,
@@ -172,6 +180,14 @@ const TRADUCTIONS = {
     statFormations: "Courses",
     statModules: "Modules",
     statActiveUsers: "Active users",
+    chartFormations: "Courses created",
+    chartLearners: "Learners registered",
+    chartRoles: "Users by role",
+    periodDay: "7 days",
+    periodWeek: "8 weeks",
+    periodMonth: "6 months",
+    chartTotal: (n) => `${n} in this period`,
+    noData: "No data yet",
     recentUsers: "Recent users",
     allMatchingUsers: (n) => `${n} user(s)`,
     lastRegistered: (n) => `Last ${n} registered`,
@@ -432,6 +448,98 @@ function lireListeLocale(cle) {
   }
 }
 
+/* ---------- Diagrammes (sans bibliothèque externe) ---------- */
+
+function dateCreationDe(item) {
+  return item.dateCreation || item.createdAt || item.date_creation || item.dateInscription || null;
+}
+
+function construireSerie(items, periode, langue) {
+  const locale = langue === "en" ? "en-US" : "fr-FR";
+  const now = new Date();
+  const nb = periode === "jour" ? 7 : periode === "semaine" ? 8 : 6;
+  const decalageLundi = (now.getDay() + 6) % 7;
+  const buckets = [];
+
+  for (let i = nb - 1; i >= 0; i--) {
+    let debut;
+    let fin;
+    let label;
+    if (periode === "jour") {
+      debut = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
+      fin = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i + 1);
+      label = debut.toLocaleDateString(locale, { weekday: "short" });
+    } else if (periode === "semaine") {
+      debut = new Date(now.getFullYear(), now.getMonth(), now.getDate() - decalageLundi - i * 7);
+      fin = new Date(debut.getFullYear(), debut.getMonth(), debut.getDate() + 7);
+      label = debut.toLocaleDateString(locale, { day: "2-digit", month: "short" });
+    } else {
+      debut = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      fin = new Date(now.getFullYear(), now.getMonth() - i + 1, 1);
+      label = debut.toLocaleDateString(locale, { month: "short" });
+    }
+    buckets.push({ label, debut, fin, count: 0 });
+  }
+
+  items.forEach((it) => {
+    const brut = dateCreationDe(it);
+    if (!brut) return;
+    const v = new Date(brut);
+    if (Number.isNaN(v.getTime())) return;
+    const b = buckets.find((x) => v >= x.debut && v < x.fin);
+    if (b) b.count += 1;
+  });
+  return buckets;
+}
+
+function BarChart({ data, vide }) {
+  const max = Math.max(1, ...data.map((d) => d.count));
+  const total = data.reduce((s, d) => s + d.count, 0);
+  if (total === 0) return <div className={styles.chartEmpty}>{vide}</div>;
+  return (
+    <div className={styles.chartBars}>
+      {data.map((d, i) => (
+        <div key={i} className={styles.chartCol} title={`${d.label} : ${d.count}`}>
+          <span className={styles.chartValue}>{d.count}</span>
+          <div className={styles.chartBarZone}>
+            <div className={styles.chartBar} style={{ height: `${(d.count / max) * 100}%` }} />
+          </div>
+          <span className={styles.chartLabel}>{d.label}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function DonutChart({ segments, total }) {
+  let cumul = 0;
+  const parts = segments
+    .filter((s) => s.value > 0)
+    .map((s) => {
+      const debut = (cumul / total) * 100;
+      cumul += s.value;
+      return `${s.color} ${debut}% ${(cumul / total) * 100}%`;
+    });
+  const fond = total > 0 && parts.length > 0 ? `conic-gradient(${parts.join(", ")})` : "#e5e7eb";
+  return (
+    <div className={styles.donutWrap}>
+      <div className={styles.donut} style={{ background: fond }}>
+        <div className={styles.donutCenter}>
+          <strong>{total}</strong>
+        </div>
+      </div>
+      <ul className={styles.donutLegend}>
+        {segments.map((s) => (
+          <li key={s.label}>
+            <span className={styles.legendDot} style={{ background: s.color }} />
+            {s.label} <strong>{s.value}</strong>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 export default function AdminDashboard() {
   const router = useRouter();
   const [parametres, setParametres] = useState(() => lireParametresInitiaux());
@@ -451,6 +559,7 @@ export default function AdminDashboard() {
   const [utilisateurVoir, setUtilisateurVoir] = useState(null);
   const [showNotifications, setShowNotifications] = useState(false);
   const [filtreNotif, setFiltreNotif] = useState("toutes");
+  const [periodeGraph, setPeriodeGraph] = useState("semaine");
   const [notifications, setNotifications] = useState(() => {
     if (typeof window === "undefined") return [];
     return lireListeLocale(CLE_HISTORIQUE);
@@ -734,6 +843,28 @@ export default function AdminDashboard() {
   const utilisateursAffiches = afficherTout
     ? utilisateursFiltres
     : utilisateursFiltres.slice(0, limiteParDefaut);
+
+  /* Données des diagrammes */
+  const serieFormations = useMemo(
+    () => construireSerie(formations, periodeGraph, parametres.langue),
+    [formations, periodeGraph, parametres.langue]
+  );
+  const serieApprenants = useMemo(
+    () =>
+      construireSerie(
+        utilisateurs.filter((u) => roleDe(u) === "apprenant"),
+        periodeGraph,
+        parametres.langue
+      ),
+    [utilisateurs, periodeGraph, parametres.langue]
+  );
+  const totalSerie = (s) => s.reduce((n, d) => n + d.count, 0);
+  const nbInactifs = utilisateurs.filter((u) => !estActif(u)).length;
+  const segmentsRoles = [
+    { label: t.statTrainers, value: utilisateurs.filter((u) => roleDe(u) === "formateur").length, color: "#1877f2" },
+    { label: t.statLearners, value: utilisateurs.filter((u) => roleDe(u) === "apprenant").length, color: "#7aa8f5" },
+    { label: "Admins", value: utilisateurs.filter((u) => roleDe(u) === "admin").length, color: "#9ca3af" },
+  ];
 
   return (
     <div className={styles.dashboard}>
@@ -1187,6 +1318,56 @@ export default function AdminDashboard() {
                 <span>{t.statActiveUsers}</span>
                 <strong>{chargement ? "..." : totalActifs}</strong>
               </div>
+            </div>
+          </div>
+
+          <div className={styles.chartsGrid}>
+            <div className={styles.chartCard}>
+              <div className={styles.chartHead}>
+                <div>
+                  <h3>{t.chartFormations}</h3>
+                  <p>{t.chartTotal(totalSerie(serieFormations))}</p>
+                </div>
+                <div className={styles.periodTabs}>
+                  {[
+                    ["jour", t.periodDay],
+                    ["semaine", t.periodWeek],
+                    ["mois", t.periodMonth],
+                  ].map(([cle, libelle]) => (
+                    <button
+                      key={cle}
+                      type="button"
+                      onClick={() => setPeriodeGraph(cle)}
+                      className={`${styles.periodTab} ${periodeGraph === cle ? styles.periodTabActive : ""}`}
+                    >
+                      {libelle}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <BarChart data={serieFormations} vide={t.noData} />
+            </div>
+
+            <div className={styles.chartCard}>
+              <div className={styles.chartHead}>
+                <div>
+                  <h3>{t.chartLearners}</h3>
+                  <p>{t.chartTotal(totalSerie(serieApprenants))}</p>
+                </div>
+              </div>
+              <BarChart data={serieApprenants} vide={t.noData} />
+            </div>
+
+            <div className={`${styles.chartCard} ${styles.chartCardWide}`}>
+              <div className={styles.chartHead}>
+                <div>
+                  <h3>{t.chartRoles}</h3>
+                  <p>
+                    {t.statActiveUsers} : {totalActifs} · {t.statusInactive} : {nbInactifs}
+                  </p>
+                </div>
+              </div>
+              <DonutChart segments={segmentsRoles} total={utilisateurs.length} />
             </div>
           </div>
 
