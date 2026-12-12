@@ -1,0 +1,149 @@
+/* =========================================================
+   PARAMÈTRES & MODE SOMBRE GLOBAL (Plateforme / Formateur)
+   ========================================================= */
+
+:global(html.dark),
+:global(html[data-theme="dark"]),
+:global(html.dark) body,
+:global(html[data-theme="dark"]) body,
+:global(html.dark) main,
+:global(html[data-theme="dark"]) main,
+:global(html.dark) aside,
+:global(html[data-theme="dark"]) aside,
+:global(html.dark) header,
+:global(html[data-theme="dark"]) header {
+  color-scheme: dark;
+  background-color: #090d16 !important;
+  color: #f8fafc !important;
+  border-color: #1e293b !important;
+}
+
+:global(html.dark) [class*="card"],
+:global(html[data-theme="dark"]) [class*="card"],
+:global(html.dark) [class*="Card"],
+:global(html[data-theme="dark"]) [class*="Card"],
+:global(html.dark) [class*="box"],
+:global(html[data-theme="dark"]) [class*="box"],
+:global(html.dark) [class*="listCard"],
+:global(html[data-theme="dark"]) [class*="listCard"],
+:global(html.dark) [class*="statCard"],
+:global(html[data-theme="dark"]) [class*="statCard"],
+:global(html.dark) [class*="pageHead"],
+:global(html[data-theme="dark"]) [class*="pageHead"],
+:global(html.dark) [class*="modalBox"],
+:global(html[data-theme="dark"]) [class*="modalBox"] {
+  background-color: #111827 !important;
+  color: #f8fafc !important;
+  border-color: #1e293b !important;
+}
+
+:global(html.dark) input,
+:global(html[data-theme="dark"]) input,
+:global(html[data-theme="dark"]) select,
+:global(html[data-theme="dark"]) select,
+:global(html[data-theme="dark"]) textarea,
+:global(html[data-theme="dark"]) textarea {
+  background-color: #05080f !important;
+  color: #f8fafc !important;
+  border-color: #273549 !important;
+}
+
+:global(html.dark) button,
+:global(html[data-theme="dark"]) button {
+  background-color: #161f30 !important;
+  color: #f8fafc !important;
+  border-color: #273549 !important;
+}
+
+:global(html.dark) button:hover,
+:global(html[data-theme="dark"]) button:hover {
+  background-color: #1e293b !important;
+}
+
+.sectionGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sectionTitle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.choiceGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.choiceBtn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #f8fafc;
+  color: #1e293b;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.choiceBtnActive {
+  border: 2px solid #1877f2 !important;
+  background: rgba(24, 119, 242, 0.14) !important;
+  color: #1877f2 !important;
+}
+
+.optionsList {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 12px;
+  border-top: 1px solid #334155;
+}
+
+.optionRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13.5px;
+}
+
+.optionSelect {
+  padding: 6px 10px;
+  border-radius: 8px;
+  font-size: 13.5px;
+}
+
+.checkboxRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13.5px;
+  cursor: pointer;
+}
+
+.resetBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+@media (max-width: 640px) {
+  .choiceGrid {
+    grid-template-columns: 1fr;
+  }
+}
