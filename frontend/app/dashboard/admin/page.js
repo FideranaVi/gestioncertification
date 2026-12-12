@@ -1,5 +1,4 @@
-﻿
-"use client";
+﻿"use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
@@ -30,11 +29,231 @@ import {
   Clock,
   Trash2,
   ClipboardList,
+  Settings,
+  Sun,
+  Moon,
+  Globe,
+  RotateCcw,
 } from "lucide-react";
 import styles from "./admin.module.css";
 import { obtenirApiAdmin } from "@/lib/api";
 
 const API = obtenirApiAdmin();
+const CLE_HISTORIQUE = "adminNotificationsHistorique";
+const CLE_VUES = "notificationsVuesAdmin";
+const CLE_PARAMETRES = "adminDashboardSettings";
+
+const PARAMETRES_DEFAUT = {
+  theme: "light", // "light" | "dark"
+  langue: "fr", // "fr" | "en"
+  intervallePolling: 5000, // 5000 | 15000 | 30000 | 0
+  lignesParDefaut: 5, // 5 | 10
+  afficherBadgeNotifs: true,
+  confirmerActionStatut: true,
+};
+
+const TRADUCTIONS = {
+  fr: {
+    administration: "Administration",
+    dashboard: "Tableau de bord",
+    menuPrincipal: "MENU PRINCIPAL",
+    navDashboard: "Tableau de bord",
+    navUsers: "Gestion utilisateurs",
+    navFormations: "Gestion formations",
+    navCreateTrainer: "Créer un formateur",
+    navLogs: "Journal d'activité",
+    navProfile: "Mon profil",
+    navSettings: "Paramètres",
+    platformMgmt: "Gestion de plateforme",
+    logout: "Déconnexion",
+    refresh: "Actualiser",
+    seeProfile: "Voir mon profil",
+    emailUnavailable: "Email indisponible",
+    supervisionOnly: "Supervision uniquement",
+    overview: "Vue d'ensemble",
+    overviewDesc:
+      "L'admin supervise la plateforme. Il ne gère ni les certificats, ni les quiz. Il active / désactive utilisateurs et formations.",
+    createTrainerBtn: "+ Créer un formateur",
+    settingsBtn: "Paramètres",
+    statUsers: "Utilisateurs",
+    statTrainers: "Formateurs",
+    statLearners: "Apprenants",
+    statFormations: "Formations",
+    statModules: "Modules",
+    statActiveUsers: "Utilisateurs actifs",
+    recentUsers: "Utilisateurs récents",
+    allMatchingUsers: (n) => `${n} utilisateur(s)`,
+    lastRegistered: (n) => `Les ${n} derniers inscrits`,
+    totalCount: (n) => `${n} au total`,
+    searchPlaceholder: "Rechercher un nom, un email, un rôle...",
+    filterAll: "Tous",
+    filterActive: "Actifs",
+    filterInactive: "Inactifs",
+    filterTrainer: "Formateurs",
+    filterLearner: "Apprenants",
+    filterAdmin: "Admins",
+    colUser: "Utilisateur",
+    colRole: "Rôle",
+    colRegistered: "Inscription",
+    colStatus: "Statut",
+    colActions: "Actions",
+    loadingUsers: "Chargement des utilisateurs...",
+    noUserFound: "Aucun utilisateur trouvé.",
+    statusActive: "Actif",
+    statusInactive: "Inactif",
+    viewDetails: "Voir détails",
+    disableUser: "Désactiver",
+    enableUser: "Activer",
+    showAll: (n) => `Voir tout (${n})`,
+    showLess: "Voir moins",
+    userDetailsTitle: "Détails de l'utilisateur",
+    fieldId: "Identifiant",
+    fieldName: "Nom complet",
+    fieldEmail: "Email",
+    fieldRole: "Rôle",
+    fieldStatus: "Statut",
+    fieldRegistered: "Date d'inscription",
+    close: "Fermer",
+    notifications: "Notifications",
+    allNotifs: (n) => `Toutes (${n})`,
+    unreadNotifs: (n) => `Non lues (${n})`,
+    noUnreadNotifs: "Aucune notification non lue. Tout est lu.",
+    noNotifs: "Aucune notification pour le moment. L'historique s'affichera ici.",
+    clearHistoryTitle: "Effacer l'historique",
+    confirmClearHistory: "Effacer tout l'historique des notifications ?",
+    confirmToggleUser: (action, name) => `${action} l'utilisateur "${name}" ?`,
+    actEnable: "Activer",
+    actDisable: "Désactiver",
+    settingsTitle: "Paramètres",
+    settingsSubtitle: "Mode d'affichage, langue et préférences du tableau de bord.",
+    appearanceTitle: "Thème / Mode",
+    lightMode: "Mode clair (Light)",
+    darkMode: "Mode sombre (Dark)",
+    languageTitle: "Langue",
+    french: "Français (FR)",
+    english: "English (EN)",
+    otherSettingsTitle: "Autres paramètres",
+    pollingLabel: "Actualisation automatique",
+    pollingOff: "Désactivée",
+    defaultRowsLabel: "Utilisateurs affichés par défaut",
+    showNotifBadgeLabel: "Afficher le badge de notifications",
+    confirmStatusLabel: "Confirmer avant d'activer ou désactiver un utilisateur",
+    resetDefaults: "Réinitialiser",
+    done: "Fermer",
+    todayAt: (h) => `Aujourd'hui, ${h}`,
+    yesterdayAt: (h) => `Hier, ${h}`,
+    atTime: (d, h) => `${d} à ${h}`,
+    createdFormation: (trainer) => `${trainer} a créé une formation`,
+    formationToSupervise: (title) => `"${title}" — nouvelle formation à superviser.`,
+    seeFormations: "Voir les formations →",
+    newTrainer: (name) => `Nouveau formateur : ${name}`,
+    newLearner: (name) => `Nouvel apprenant inscrit : ${name}`,
+    newUser: (name) => `Nouvel utilisateur inscrit : ${name}`,
+    trainerCreatedText: "Un formateur vient de s'inscrire / a été créé.",
+    newUserText: "Nouvelle inscription sur la plateforme.",
+    seeUsers: "Voir les utilisateurs →",
+  },
+  en: {
+    administration: "Administration",
+    dashboard: "Dashboard",
+    menuPrincipal: "MAIN MENU",
+    navDashboard: "Dashboard",
+    navUsers: "User management",
+    navFormations: "Course management",
+    navCreateTrainer: "Create a trainer",
+    navLogs: "Activity log",
+    navProfile: "My profile",
+    navSettings: "Settings",
+    platformMgmt: "Platform management",
+    logout: "Log out",
+    refresh: "Refresh",
+    seeProfile: "View my profile",
+    emailUnavailable: "Email unavailable",
+    supervisionOnly: "Supervision only",
+    overview: "Overview",
+    overviewDesc:
+      "The admin supervises the platform. It does not manage certificates or quizzes, and enables/disables users and courses.",
+    createTrainerBtn: "+ Create a trainer",
+    settingsBtn: "Settings",
+    statUsers: "Users",
+    statTrainers: "Trainers",
+    statLearners: "Learners",
+    statFormations: "Courses",
+    statModules: "Modules",
+    statActiveUsers: "Active users",
+    recentUsers: "Recent users",
+    allMatchingUsers: (n) => `${n} user(s)`,
+    lastRegistered: (n) => `Last ${n} registered`,
+    totalCount: (n) => `${n} total`,
+    searchPlaceholder: "Search name, email, role...",
+    filterAll: "All",
+    filterActive: "Active",
+    filterInactive: "Inactive",
+    filterTrainer: "Trainers",
+    filterLearner: "Learners",
+    filterAdmin: "Admins",
+    colUser: "User",
+    colRole: "Role",
+    colRegistered: "Registered",
+    colStatus: "Status",
+    colActions: "Actions",
+    loadingUsers: "Loading users...",
+    noUserFound: "No user found.",
+    statusActive: "Active",
+    statusInactive: "Inactive",
+    viewDetails: "View details",
+    disableUser: "Disable",
+    enableUser: "Enable",
+    showAll: (n) => `Show all (${n})`,
+    showLess: "Show less",
+    userDetailsTitle: "User details",
+    fieldId: "Identifier",
+    fieldName: "Full name",
+    fieldEmail: "Email",
+    fieldRole: "Role",
+    fieldStatus: "Status",
+    fieldRegistered: "Registration date",
+    close: "Close",
+    notifications: "Notifications",
+    allNotifs: (n) => `All (${n})`,
+    unreadNotifs: (n) => `Unread (${n})`,
+    noUnreadNotifs: "No unread notifications. Everything is read.",
+    noNotifs: "No notifications yet. History will appear here.",
+    clearHistoryTitle: "Clear history",
+    confirmClearHistory: "Clear all notification history?",
+    confirmToggleUser: (action, name) => `${action} user "${name}"?`,
+    actEnable: "Enable",
+    actDisable: "Disable",
+    settingsTitle: "Settings",
+    settingsSubtitle: "Display mode, language, and dashboard preferences.",
+    appearanceTitle: "Theme / Mode",
+    lightMode: "Light mode",
+    darkMode: "Dark mode",
+    languageTitle: "Language",
+    french: "Français (FR)",
+    english: "English (EN)",
+    otherSettingsTitle: "Other settings",
+    pollingLabel: "Auto-refresh interval",
+    pollingOff: "Disabled",
+    defaultRowsLabel: "Default users shown",
+    showNotifBadgeLabel: "Show notification badge",
+    confirmStatusLabel: "Confirm before enabling or disabling a user",
+    resetDefaults: "Reset",
+    done: "Close",
+    todayAt: (h) => `Today, ${h}`,
+    yesterdayAt: (h) => `Yesterday, ${h}`,
+    atTime: (d, h) => `${d} at ${h}`,
+    createdFormation: (trainer) => `${trainer} created a course`,
+    formationToSupervise: (title) => `"${title}" — new course to supervise.`,
+    seeFormations: "View courses →",
+    newTrainer: (name) => `New trainer: ${name}`,
+    newLearner: (name) => `New learner registered: ${name}`,
+    newUser: (name) => `New user registered: ${name}`,
+    trainerCreatedText: "A trainer just registered / was created.",
+    newUserText: "New registration on the platform.",
+    seeUsers: "View users →",
+  },
+};
 
 function getToken() {
   if (typeof window === "undefined") return null;
@@ -81,8 +300,25 @@ function construireProfilAdminInitial() {
     "Administrateur";
   const email = payload.email || stocke.email || localStorage.getItem("email") || "";
   const photo =
-    stocke.photo || stocke.photoProfil || stocke.avatar || payload.photo || payload.photoProfil || localStorage.getItem("photoProfil") || "";
+    stocke.photo ||
+    stocke.photoProfil ||
+    stocke.avatar ||
+    payload.photo ||
+    payload.photoProfil ||
+    localStorage.getItem("photoProfil") ||
+    "";
   return { nom, email, photo };
+}
+
+function lireParametresInitiaux() {
+  if (typeof window === "undefined") return PARAMETRES_DEFAUT;
+  try {
+    const brut = localStorage.getItem(CLE_PARAMETRES);
+    if (!brut) return PARAMETRES_DEFAUT;
+    return { ...PARAMETRES_DEFAUT, ...JSON.parse(brut) };
+  } catch {
+    return PARAMETRES_DEFAUT;
+  }
 }
 
 async function requete(url, token, options = {}) {
@@ -115,24 +351,29 @@ function extraireListe(data, cle) {
   return [];
 }
 
-function formatDate(date) {
+function formatDate(date, langue = "fr") {
   if (!date) return "—";
   const valeur = new Date(date);
   if (Number.isNaN(valeur.getTime()) || valeur.getTime() === 0) return "—";
-  return valeur.toLocaleDateString("fr-FR", { day: "2-digit", month: "short", year: "numeric" });
+  const locale = langue === "en" ? "en-US" : "fr-FR";
+  return valeur.toLocaleDateString(locale, { day: "2-digit", month: "short", year: "numeric" });
 }
 
-function formatDateHeure(date) {
+function formatDateHeure(date, langue = "fr") {
   if (!date) return "";
   const v = new Date(date);
   if (Number.isNaN(v.getTime())) return "";
+  const tr = TRADUCTIONS[langue] || TRADUCTIONS.fr;
+  const locale = langue === "en" ? "en-US" : "fr-FR";
+  const heure = v.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" });
   const auj = new Date();
   const memeJour = v.toDateString() === auj.toDateString();
   const hier = new Date(auj);
   hier.setDate(auj.getDate() - 1);
-  if (memeJour) return `Aujourd'hui, ${v.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}`;
-  if (v.toDateString() === hier.toDateString()) return `Hier, ${v.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}`;
-  return v.toLocaleDateString("fr-FR", { day: "2-digit", month: "short", year: "numeric" }) + " à " + v.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+  if (memeJour) return tr.todayAt(heure);
+  if (v.toDateString() === hier.toDateString()) return tr.yesterdayAt(heure);
+  const dateFormatee = v.toLocaleDateString(locale, { day: "2-digit", month: "short", year: "numeric" });
+  return tr.atTime(dateFormatee, heure);
 }
 
 function estActif(item) {
@@ -141,7 +382,12 @@ function estActif(item) {
 
 function initialesDe(nomComplet) {
   if (!nomComplet) return "A";
-  return nomComplet.split(" ").filter(Boolean).slice(0, 2).map((mot) => mot.charAt(0).toUpperCase()).join("");
+  return nomComplet
+    .split(" ")
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((mot) => mot.charAt(0).toUpperCase())
+    .join("");
 }
 
 function nomCompletDe(u) {
@@ -172,7 +418,12 @@ function titreFormation(f) {
 
 function nomFormateurFormation(f) {
   const form = f.formateur || f.Formateur || f.utilisateur || f.auteur || {};
-  const nom = [form.nom, form.prenom].filter(Boolean).join(" ") || form.nomComplet || f.nomFormateur || f.nomCompletFormateur || "";
+  const nom =
+    [form.nom, form.prenom].filter(Boolean).join(" ") ||
+    form.nomComplet ||
+    f.nomFormateur ||
+    f.nomCompletFormateur ||
+    "";
   return nom || "Un formateur";
 }
 
@@ -190,10 +441,11 @@ function lireListeLocale(cle) {
   }
 }
 
-const CLE_HISTORIQUE = "adminNotificationsHistorique";
-
 export default function AdminDashboard() {
   const router = useRouter();
+  const [parametres, setParametres] = useState(() => lireParametresInitiaux());
+  const [modalParametres, setModalParametres] = useState(false);
+
   const [utilisateurs, setUtilisateurs] = useState([]);
   const [formations, setFormations] = useState([]);
   const [stats, setStats] = useState(null);
@@ -214,10 +466,108 @@ export default function AdminDashboard() {
   });
   const [notificationsVues, setNotificationsVues] = useState(() => {
     if (typeof window === "undefined") return [];
-    return lireListeLocale("notificationsVuesAdmin");
+    return lireListeLocale(CLE_VUES);
   });
+
   const notifRef = useRef(null);
   const connusRef = useRef({ formations: null, utilisateurs: null });
+
+  const t = TRADUCTIONS[parametres.langue] || TRADUCTIONS.fr;
+  const estSombre = parametres.theme === "dark";
+
+  function mettreAJourParametre(cle, valeur) {
+    setParametres((prev) => {
+      const suivant = { ...prev, [cle]: valeur };
+      try {
+        localStorage.setItem(CLE_PARAMETRES, JSON.stringify(suivant));
+      } catch {}
+      return suivant;
+    });
+  }
+
+  function reinitialiserParametres() {
+    setParametres(PARAMETRES_DEFAUT);
+    try {
+      localStorage.setItem(CLE_PARAMETRES, JSON.stringify(PARAMETRES_DEFAUT));
+    } catch {}
+  }
+
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    document.documentElement.setAttribute("data-theme", parametres.theme);
+    document.documentElement.lang = parametres.langue;
+  }, [parametres.theme, parametres.langue]);
+
+  function detecterNouveautes(nouvellesFormations, nouveauxUtilisateurs, langueCourante = parametres.langue) {
+    const tr = TRADUCTIONS[langueCourante] || TRADUCTIONS.fr;
+    const connusFormations = lireListeLocale("adminConnusFormations");
+    const connusUtilisateurs = lireListeLocale("adminConnusUtilisateurs");
+    const premierChargement =
+      connusRef.current.formations === null && connusFormations.length === 0 && connusUtilisateurs.length === 0;
+    const idsFormations = nouvellesFormations.map((f) => String(idFormation(f)));
+    const idsUtilisateurs = nouveauxUtilisateurs.map((u) => String(idDe(u)));
+
+    if (premierChargement) {
+      connusRef.current = { formations: idsFormations, utilisateurs: idsUtilisateurs };
+      localStorage.setItem("adminConnusFormations", JSON.stringify(idsFormations));
+      localStorage.setItem("adminConnusUtilisateurs", JSON.stringify(idsUtilisateurs));
+      return;
+    }
+
+    const maintenant = new Date().toISOString();
+    const nouvelles = [];
+
+    nouvellesFormations.forEach((f) => {
+      if (!connusFormations.includes(String(idFormation(f)))) {
+        nouvelles.push({
+          id: `formation-${idFormation(f)}`,
+          type: "formation",
+          titre: tr.createdFormation(nomFormateurFormation(f)),
+          texte: tr.formationToSupervise(titreFormation(f)),
+          lien: "/dashboard/admin/formations",
+          lienTexte: tr.seeFormations,
+          date: maintenant,
+        });
+      }
+    });
+
+    nouveauxUtilisateurs.forEach((u) => {
+      if (!connusUtilisateurs.includes(String(idDe(u)))) {
+        const role = roleDe(u);
+        const nom = nomCompletDe(u);
+        nouvelles.push({
+          id: `utilisateur-${idDe(u)}`,
+          type: role === "formateur" ? "formateur" : role === "apprenant" ? "apprenant" : "utilisateur",
+          titre:
+            role === "formateur"
+              ? tr.newTrainer(nom)
+              : role === "apprenant"
+                ? tr.newLearner(nom)
+                : tr.newUser(nom),
+          texte: role === "formateur" ? tr.trainerCreatedText : tr.newUserText,
+          lien: "/dashboard/admin/utilisateurs",
+          lienTexte: tr.seeUsers,
+          date: maintenant,
+        });
+      }
+    });
+
+    if (nouvelles.length > 0) {
+      setNotifications((prev) => {
+        const existants = new Set(prev.map((n) => n.id));
+        const aAjouter = nouvelles.filter((n) => !existants.has(n.id));
+        const fusion = [...aAjouter, ...prev].slice(0, 100);
+        try {
+          localStorage.setItem(CLE_HISTORIQUE, JSON.stringify(fusion));
+        } catch {}
+        return fusion;
+      });
+    }
+
+    connusRef.current = { formations: idsFormations, utilisateurs: idsUtilisateurs };
+    localStorage.setItem("adminConnusFormations", JSON.stringify(idsFormations));
+    localStorage.setItem("adminConnusUtilisateurs", JSON.stringify(idsUtilisateurs));
+  }
 
   function charger() {
     const token = getToken();
@@ -231,76 +581,19 @@ export default function AdminDashboard() {
         ])
       )
       .then(([dataUsers, dataStats, dataFormations]) => {
-        setUtilisateurs(extraireListe(dataUsers, "utilisateurs"));
+        const listeUsers = extraireListe(dataUsers, "utilisateurs");
+        const listeFormations = extraireListe(dataFormations, "formations");
+        setUtilisateurs(listeUsers);
         setStats(dataStats);
-        setFormations(extraireListe(dataFormations, "formations"));
+        setFormations(listeFormations);
         setErreur("");
+        detecterNouveautes(listeFormations, listeUsers);
       })
       .catch((err) => {
         setUtilisateurs([]);
         setErreur(err.message);
       })
       .finally(() => setChargement(false));
-  }
-
-  function detecterNouveautes(nouvellesFormations, nouveauxUtilisateurs) {
-    const connusFormations = lireListeLocale("adminConnusFormations");
-    const connusUtilisateurs = lireListeLocale("adminConnusUtilisateurs");
-    const premierChargement = connusRef.current.formations === null && connusFormations.length === 0 && connusUtilisateurs.length === 0;
-    const idsFormations = nouvellesFormations.map((f) => String(idFormation(f)));
-    const idsUtilisateurs = nouveauxUtilisateurs.map((u) => String(idDe(u)));
-    if (premierChargement) {
-      connusRef.current = { formations: idsFormations, utilisateurs: idsUtilisateurs };
-      localStorage.setItem("adminConnusFormations", JSON.stringify(idsFormations));
-      localStorage.setItem("adminConnusUtilisateurs", JSON.stringify(idsUtilisateurs));
-      return;
-    }
-    const maintenant = new Date().toISOString();
-    const nouvelles = [];
-    nouvellesFormations.forEach((f) => {
-      if (!connusFormations.includes(String(idFormation(f)))) {
-        nouvelles.push({
-          id: `formation-${idFormation(f)}`,
-          type: "formation",
-          titre: `${nomFormateurFormation(f)} a créé une formation`,
-          texte: `"${titreFormation(f)}" — nouvelle formation à superviser.`,
-          lien: "/dashboard/admin/formations",
-          lienTexte: "Voir les formations →",
-          date: maintenant,
-        });
-      }
-    });
-    nouveauxUtilisateurs.forEach((u) => {
-      if (!connusUtilisateurs.includes(String(idDe(u)))) {
-        const role = roleDe(u);
-        nouvelles.push({
-          id: `utilisateur-${idDe(u)}`,
-          type: role === "formateur" ? "formateur" : role === "apprenant" ? "apprenant" : "utilisateur",
-          titre:
-            role === "formateur"
-              ? `Nouveau formateur : ${nomCompletDe(u)}`
-              : role === "apprenant"
-                ? `Nouvel apprenant inscrit : ${nomCompletDe(u)}`
-                : `Nouvel utilisateur inscrit : ${nomCompletDe(u)}`,
-          texte: role === "formateur" ? "Un formateur vient de s'inscrire / a été créé." : "Nouvelle inscription sur la plateforme.",
-          lien: "/dashboard/admin/utilisateurs",
-          lienTexte: "Voir les utilisateurs →",
-          date: maintenant,
-        });
-      }
-    });
-    if (nouvelles.length > 0) {
-      setNotifications((prev) => {
-        const existants = new Set(prev.map((n) => n.id));
-        const aAjouter = nouvelles.filter((n) => !existants.has(n.id));
-        const fusion = [...aAjouter, ...prev].slice(0, 100);
-        try { localStorage.setItem(CLE_HISTORIQUE, JSON.stringify(fusion)); } catch {}
-        return fusion;
-      });
-    }
-    connusRef.current = { formations: idsFormations, utilisateurs: idsUtilisateurs };
-    localStorage.setItem("adminConnusFormations", JSON.stringify(idsFormations));
-    localStorage.setItem("adminConnusUtilisateurs", JSON.stringify(idsUtilisateurs));
   }
 
   useEffect(() => {
@@ -331,13 +624,16 @@ export default function AdminDashboard() {
         .finally(() => {
           if (!annule) setChargement(false);
         });
+
     chargerTout();
-    const intervalle = setInterval(chargerTout, 5000);
+    const intervalle =
+      parametres.intervallePolling > 0 ? setInterval(chargerTout, parametres.intervallePolling) : null;
+
     return () => {
       annule = true;
-      clearInterval(intervalle);
+      if (intervalle) clearInterval(intervalle);
     };
-  }, []);
+  }, [parametres.intervallePolling]);
 
   useEffect(() => {
     if (!showNotifications) return;
@@ -349,14 +645,18 @@ export default function AdminDashboard() {
   }, [showNotifications]);
 
   const notificationsNonVues = notifications.filter((n) => !notificationsVues.includes(n.id));
-  const badgeNotifications = formaterBadgeNotifications(notificationsNonVues.length);
+  const badgeNotifications = parametres.afficherBadgeNotifs
+    ? formaterBadgeNotifications(notificationsNonVues.length)
+    : "";
   const notificationsAffichees = filtreNotif === "nonLues" ? notificationsNonVues : notifications;
 
   function marquerNotificationsVues() {
     if (notifications.length === 0) return;
     setNotificationsVues((prev) => {
       const fusion = Array.from(new Set([...prev, ...notifications.map((n) => n.id)]));
-      try { localStorage.setItem("notificationsVuesAdmin", JSON.stringify(fusion)); } catch {}
+      try {
+        localStorage.setItem(CLE_VUES, JSON.stringify(fusion));
+      } catch {}
       return fusion;
     });
   }
@@ -372,12 +672,12 @@ export default function AdminDashboard() {
   }
 
   function effacerHistorique() {
-    if (!confirm("Effacer tout l'historique des notifications ?")) return;
+    if (!confirm(t.confirmClearHistory)) return;
     setNotifications([]);
     setNotificationsVues([]);
     try {
       localStorage.removeItem(CLE_HISTORIQUE);
-      localStorage.removeItem("notificationsVuesAdmin");
+      localStorage.removeItem(CLE_VUES);
     } catch {}
   }
 
@@ -385,7 +685,10 @@ export default function AdminDashboard() {
     const token = getToken();
     const id = idDe(u);
     const nouvelEtat = !estActif(u);
-    if (!confirm(`${nouvelEtat ? "Activer" : "Désactiver"} l'utilisateur "${nomCompletDe(u)}" ?`)) return;
+    if (parametres.confirmerActionStatut) {
+      const actionLibelle = nouvelEtat ? t.actEnable : t.actDisable;
+      if (!confirm(t.confirmToggleUser(actionLibelle, nomCompletDe(u)))) return;
+    }
     try {
       await requete(`${API}/utilisateurs/${id}/statut`, token, {
         method: "PATCH",
@@ -436,31 +739,58 @@ export default function AdminDashboard() {
       });
   }, [utilisateurs, recherche, filtre]);
 
-  const utilisateursAffiches = afficherTout ? utilisateursFiltres : utilisateursFiltres.slice(0, 5);
+  const limiteParDefaut = Number(parametres.lignesParDefaut) || 5;
+  const utilisateursAffiches = afficherTout
+    ? utilisateursFiltres
+    : utilisateursFiltres.slice(0, limiteParDefaut);
+
+  const darkVars = estSombre
+    ? {
+        "--ink": "#f1f5f9",
+        "--text": "#cbd5e1",
+        "--muted": "#94a3b8",
+        "--line": "#334155",
+        "--bg": "#0f172a",
+        "--card": "#1e293b",
+        "--hover": "#273549",
+        "--accent-50": "rgba(24, 119, 242, 0.12)",
+        "--accent-100": "rgba(24, 119, 242, 0.2)",
+        backgroundColor: "#0f172a",
+        color: "#f1f5f9",
+      }
+    : undefined;
+
+  const darkSurface = estSombre
+    ? {
+        backgroundColor: "#1e293b",
+        color: "#f1f5f9",
+        borderColor: "#334155",
+      }
+    : undefined;
 
   return (
-    <div className={styles.dashboard}>
+    <div className={styles.dashboard} style={darkVars}>
       <div ref={notifRef} style={{ position: "fixed", top: "12px", right: "12px", zIndex: 9999 }}>
         <button
           type="button"
           onClick={basculerNotifications}
-          aria-label="Notifications"
-          title="Notifications"
+          aria-label={t.notifications}
+          title={t.notifications}
           style={{
             position: "relative",
             width: "44px",
             height: "44px",
             borderRadius: "50%",
-            border: "2px solid #fff",
+            border: estSombre ? "2px solid #334155" : "2px solid #fff",
             cursor: "pointer",
-            background: showNotifications ? "#1877f2" : "#e4e6eb",
+            background: showNotifications ? "#1877f2" : estSombre ? "#1e293b" : "#e4e6eb",
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
             boxShadow: "0 2px 10px rgba(0,0,0,0.25)",
           }}
         >
-          <Bell size={22} color={showNotifications ? "#fff" : "#111"} strokeWidth={2.2} />
+          <Bell size={22} color={showNotifications ? "#fff" : estSombre ? "#f1f5f9" : "#111"} strokeWidth={2.2} />
           {badgeNotifications && (
             <span
               style={{
@@ -478,13 +808,14 @@ export default function AdminDashboard() {
                 justifyContent: "center",
                 fontSize: "12px",
                 fontWeight: "800",
-                border: "2px solid #fff",
+                border: estSombre ? "2px solid #0f172a" : "2px solid #fff",
               }}
             >
               {badgeNotifications}
             </span>
           )}
         </button>
+
         {showNotifications && (
           <div
             style={{
@@ -495,7 +826,9 @@ export default function AdminDashboard() {
               maxWidth: "calc(100vw - 24px)",
               maxHeight: "520px",
               overflowY: "auto",
-              background: "#fff",
+              background: estSombre ? "#1e293b" : "#fff",
+              color: estSombre ? "#f1f5f9" : "#111",
+              border: estSombre ? "1px solid #334155" : "none",
               borderRadius: "12px",
               boxShadow: "0 8px 30px rgba(0,0,0,0.25)",
               zIndex: 9999,
@@ -503,15 +836,24 @@ export default function AdminDashboard() {
             }}
           >
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "8px" }}>
-              <strong style={{ fontSize: "18px", color: "#111" }}>Notifications</strong>
+              <strong style={{ fontSize: "18px" }}>{t.notifications}</strong>
               <div style={{ display: "flex", gap: "6px", alignItems: "center" }}>
                 {notifications.length > 0 && (
-                  <button type="button" onClick={effacerHistorique} title="Effacer l'historique" style={{ border: "none", background: "transparent", cursor: "pointer", display: "flex", alignItems: "center" }}>
-                    <Trash2 size={16} color="#65676b" />
+                  <button
+                    type="button"
+                    onClick={effacerHistorique}
+                    title={t.clearHistoryTitle}
+                    style={{ border: "none", background: "transparent", cursor: "pointer", display: "flex", alignItems: "center" }}
+                  >
+                    <Trash2 size={16} color={estSombre ? "#94a3b8" : "#65676b"} />
                   </button>
                 )}
-                <button type="button" onClick={() => setShowNotifications(false)} style={{ border: "none", background: "transparent", cursor: "pointer" }}>
-                  <X size={18} color="#111" />
+                <button
+                  type="button"
+                  onClick={() => setShowNotifications(false)}
+                  style={{ border: "none", background: "transparent", cursor: "pointer" }}
+                >
+                  <X size={18} color={estSombre ? "#f1f5f9" : "#111"} />
                 </button>
               </div>
             </div>
@@ -521,27 +863,39 @@ export default function AdminDashboard() {
                 type="button"
                 onClick={() => setFiltreNotif("toutes")}
                 style={{
-                  border: "none", cursor: "pointer", borderRadius: "999px", padding: "6px 12px", fontSize: "13px", fontWeight: "600",
-                  background: filtreNotif === "toutes" ? "#e7f3ff" : "#f0f2f5", color: filtreNotif === "toutes" ? "#1877f2" : "#111",
+                  border: "none",
+                  cursor: "pointer",
+                  borderRadius: "999px",
+                  padding: "6px 12px",
+                  fontSize: "13px",
+                  fontWeight: "600",
+                  background: filtreNotif === "toutes" ? "#eaf2fe" : estSombre ? "#334155" : "#f0f2f5",
+                  color: filtreNotif === "toutes" ? "#1877f2" : estSombre ? "#f1f5f9" : "#111",
                 }}
               >
-                Toutes ({notifications.length})
+                {t.allNotifs(notifications.length)}
               </button>
               <button
                 type="button"
                 onClick={() => setFiltreNotif("nonLues")}
                 style={{
-                  border: "none", cursor: "pointer", borderRadius: "999px", padding: "6px 12px", fontSize: "13px", fontWeight: "600",
-                  background: filtreNotif === "nonLues" ? "#e7f3ff" : "#f0f2f5", color: filtreNotif === "nonLues" ? "#1877f2" : "#111",
+                  border: "none",
+                  cursor: "pointer",
+                  borderRadius: "999px",
+                  padding: "6px 12px",
+                  fontSize: "13px",
+                  fontWeight: "600",
+                  background: filtreNotif === "nonLues" ? "#eaf2fe" : estSombre ? "#334155" : "#f0f2f5",
+                  color: filtreNotif === "nonLues" ? "#1877f2" : estSombre ? "#f1f5f9" : "#111",
                 }}
               >
-                Non lues ({notificationsNonVues.length})
+                {t.unreadNotifs(notificationsNonVues.length)}
               </button>
             </div>
 
             {notificationsAffichees.length === 0 ? (
-              <p style={{ color: "#65676b", fontSize: "14px" }}>
-                {filtreNotif === "nonLues" ? "Aucune notification non lue. Tout est lu." : "Aucune notification pour le moment. L'historique s'affichera ici."}
+              <p style={{ color: estSombre ? "#94a3b8" : "#65676b", fontSize: "14px" }}>
+                {filtreNotif === "nonLues" ? t.noUnreadNotifs : t.noNotifs}
               </p>
             ) : (
               notificationsAffichees.map((n) => (
@@ -553,10 +907,14 @@ export default function AdminDashboard() {
                     display: "flex",
                     gap: "10px",
                     textDecoration: "none",
-                    color: "#111",
+                    color: estSombre ? "#f1f5f9" : "#111",
                     padding: "10px 8px",
                     borderRadius: "8px",
-                    background: notificationsVues.includes(n.id) ? "#fff" : "#f0f2f5",
+                    background: notificationsVues.includes(n.id)
+                      ? "transparent"
+                      : estSombre
+                        ? "#0f172a"
+                        : "#f0f2f5",
                   }}
                 >
                   <span
@@ -583,16 +941,34 @@ export default function AdminDashboard() {
                   </span>
                   <span style={{ flex: 1, minWidth: 0 }}>
                     <span style={{ display: "block", fontWeight: "600", fontSize: "14px" }}>{n.titre}</span>
-                    <span style={{ display: "block", fontSize: "13px", color: "#65676b" }}>{n.texte}</span>
+                    <span style={{ display: "block", fontSize: "13px", color: estSombre ? "#94a3b8" : "#65676b" }}>{n.texte}</span>
                     {n.date && (
-                      <span style={{ display: "flex", alignItems: "center", gap: "4px", fontSize: "12px", color: "#8a8d91", marginTop: "4px" }}>
-                        <Clock size={12} /> {formatDateHeure(n.date)}
+                      <span
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          gap: "4px",
+                          fontSize: "12px",
+                          color: estSombre ? "#64748b" : "#8a8d91",
+                          marginTop: "4px",
+                        }}
+                      >
+                        <Clock size={12} /> {formatDateHeure(n.date, parametres.langue)}
                       </span>
                     )}
                     <span style={{ display: "block", fontSize: "13px", color: "#1877f2", marginTop: "4px" }}>{n.lienTexte}</span>
                   </span>
                   {!notificationsVues.includes(n.id) && (
-                    <span style={{ width: "8px", height: "8px", minWidth: "8px", borderRadius: "50%", background: "#1877f2", marginTop: "6px" }} />
+                    <span
+                      style={{
+                        width: "8px",
+                        height: "8px",
+                        minWidth: "8px",
+                        borderRadius: "50%",
+                        background: "#1877f2",
+                        marginTop: "6px",
+                      }}
+                    />
                   )}
                 </Link>
               ))
@@ -602,20 +978,22 @@ export default function AdminDashboard() {
       </div>
 
       {menuMobile && <div className={styles.overlay} onClick={() => setMenuMobile(false)} />}
-      <aside className={`${styles.sidebar} ${menuMobile ? styles.sidebarOpen : ""}`}>
+
+      <aside className={`${styles.sidebar} ${menuMobile ? styles.sidebarOpen : ""}`} style={darkSurface}>
         <div className={styles.logo}>
           <div className={styles.logoIcon}>
             <GraduationCap size={26} />
           </div>
           <div className={styles.logoText}>
             <h2>Learning Pro</h2>
-            <span>Administration</span>
+            <span>{t.administration}</span>
           </div>
           <button className={styles.closeSidebar} onClick={() => setMenuMobile(false)} aria-label="Fermer le menu">
             <X size={20} />
           </button>
         </div>
-        <Link href="/dashboard/admin/profil" className={styles.profilSidebar}>
+
+        <Link href="/dashboard/admin/profil" className={styles.profilSidebar} style={darkSurface}>
           {admin.photo ? (
             <img src={admin.photo} alt={admin.nom} className={styles.profilSidebarPhoto} />
           ) : (
@@ -624,73 +1002,119 @@ export default function AdminDashboard() {
           <div className={styles.profilSidebarInfos}>
             <strong>{admin.nom}</strong>
             <span className={styles.profilSidebarRole}>
-              <ShieldCheck size={13} /> Administrateur
+              <ShieldCheck size={13} /> {t.administration}
             </span>
-            <span className={styles.profilSidebarEmail}>{admin.email || "Email indisponible"}</span>
+            <span className={styles.profilSidebarEmail}>{admin.email || t.emailUnavailable}</span>
           </div>
           <ChevronRight size={16} className={styles.profilSidebarFleche} />
         </Link>
-        <div className={styles.menuLabel}>MENU PRINCIPAL</div>
+
+        <div className={styles.menuLabel}>{t.menuPrincipal}</div>
+
         <nav className={styles.navigation}>
           <Link href="/dashboard/admin" className={`${styles.navLink} ${styles.active}`}>
             <LayoutDashboard size={20} />
-            <span>Tableau de bord</span>
+            <span>{t.navDashboard}</span>
           </Link>
           <Link href="/dashboard/admin/utilisateurs" className={styles.navLink}>
             <Users size={20} />
-            <span>Gestion utilisateurs</span>
+            <span>{t.navUsers}</span>
           </Link>
           <Link href="/dashboard/admin/formations" className={styles.navLink}>
             <BookOpen size={20} />
-            <span>Gestion formations</span>
+            <span>{t.navFormations}</span>
           </Link>
           <Link href="/dashboard/admin/utilisateurs/ajouter" className={styles.navLink}>
             <UserPlus size={20} />
-            <span>Créer un formateur</span>
+            <span>{t.navCreateTrainer}</span>
           </Link>
           <Link href="/dashboard/admin/logs" className={styles.navLink}>
             <ClipboardList size={20} />
-            <span>Journal d&apos;activité</span>
+            <span>{t.navLogs}</span>
           </Link>
           <Link href="/dashboard/admin/profil" className={styles.navLink}>
             <User size={20} />
-            <span>Mon profil</span>
+            <span>{t.navProfile}</span>
           </Link>
+          <button
+            type="button"
+            className={styles.navLink}
+            onClick={() => {
+              setMenuMobile(false);
+              setModalParametres(true);
+            }}
+            style={{ width: "100%", border: "none", background: "transparent", cursor: "pointer", textAlign: "left" }}
+          >
+            <Settings size={20} />
+            <span>{t.navSettings}</span>
+          </button>
         </nav>
+
         <div className={styles.sidebarBottom}>
           <div className={styles.adminCard}>
-            <div className={styles.adminAvatar}>
+            <div className={styles.adminAvatar} style={darkSurface}>
               <ShieldCheck size={21} />
             </div>
             <div className={styles.adminInfo}>
-              <strong>Administrateur</strong>
-              <span>Gestion de plateforme</span>
+              <strong>{t.administration}</strong>
+              <span>{t.platformMgmt}</span>
             </div>
           </div>
-          <button className={styles.logoutButton} onClick={deconnexion}>
+          <button className={styles.logoutButton} onClick={deconnexion} style={darkSurface}>
             <LogOut size={20} />
-            <span>Déconnexion</span>
+            <span>{t.logout}</span>
           </button>
         </div>
       </aside>
 
-      <main className={styles.main}>
-        <header className={styles.header}>
+      <main className={styles.main} style={darkVars}>
+        <header
+          className={styles.header}
+          style={
+            estSombre
+              ? { backgroundColor: "rgba(30, 41, 59, 0.95)", color: "#f1f5f9", borderColor: "#334155" }
+              : undefined
+          }
+        >
           <div className={styles.headerLeft}>
-            <button className={styles.menuMobileButton} onClick={() => setMenuMobile(true)} aria-label="Ouvrir le menu">
+            <button
+              className={styles.menuMobileButton}
+              onClick={() => setMenuMobile(true)}
+              aria-label="Ouvrir le menu"
+              style={darkSurface}
+            >
               <Menu size={20} />
             </button>
             <div>
-              <span className={styles.headerSubtitle}>Administration</span>
-              <h1>Tableau de bord</h1>
+              <span className={styles.headerSubtitle}>{t.administration}</span>
+              <h1>{t.dashboard}</h1>
             </div>
           </div>
+
           <div className={styles.headerRight}>
-            <button className={styles.refreshButton} title="Actualiser" onClick={charger} disabled={chargement}>
+            <button
+              type="button"
+              className={styles.refreshButton}
+              title={t.navSettings}
+              aria-label={t.navSettings}
+              onClick={() => setModalParametres(true)}
+              style={darkSurface}
+            >
+              <Settings size={18} />
+            </button>
+
+            <button
+              className={styles.refreshButton}
+              title={t.refresh}
+              onClick={charger}
+              disabled={chargement}
+              style={darkSurface}
+            >
               <RefreshCw size={18} />
             </button>
+
             <div className={styles.profileWrap}>
-              <button type="button" className={styles.profile} onClick={() => setMenuProfil((v) => !v)}>
+              <button type="button" className={styles.profile} onClick={() => setMenuProfil((v) => !v)} style={darkSurface}>
                 {admin.photo ? (
                   <img src={admin.photo} alt={admin.nom} className={styles.profilePhoto} />
                 ) : (
@@ -698,11 +1122,12 @@ export default function AdminDashboard() {
                 )}
                 <div className={styles.profileText}>
                   <strong>{admin.nom}</strong>
-                  <span>Administrateur</span>
+                  <span>{t.administration}</span>
                 </div>
               </button>
+
               {menuProfil && (
-                <div className={styles.profileMenu}>
+                <div className={styles.profileMenu} style={darkSurface}>
                   <div className={styles.profileMenuHead}>
                     {admin.photo ? (
                       <img src={admin.photo} alt={admin.nom} className={styles.profileMenuPhoto} />
@@ -712,18 +1137,29 @@ export default function AdminDashboard() {
                     <div>
                       <strong>{admin.nom}</strong>
                       <span>
-                        <Mail size={12} /> {admin.email || "Email indisponible"}
+                        <Mail size={12} /> {admin.email || t.emailUnavailable}
                       </span>
                       <span>
-                        <ShieldCheck size={12} /> Administrateur
+                        <ShieldCheck size={12} /> {t.administration}
                       </span>
                     </div>
                   </div>
+
                   <Link href="/dashboard/admin/profil" className={styles.profileMenuLink} onClick={() => setMenuProfil(false)}>
-                    <User size={17} /> Voir mon profil
+                    <User size={17} /> {t.seeProfile}
                   </Link>
+                  <button
+                    type="button"
+                    className={styles.profileMenuLink}
+                    onClick={() => {
+                      setMenuProfil(false);
+                      setModalParametres(true);
+                    }}
+                  >
+                    <Settings size={17} /> {t.navSettings}
+                  </button>
                   <button type="button" className={styles.profileMenuLogout} onClick={deconnexion}>
-                    <LogOut size={17} /> Déconnexion
+                    <LogOut size={17} /> {t.logout}
                   </button>
                 </div>
               )}
@@ -734,13 +1170,23 @@ export default function AdminDashboard() {
         <div className={styles.content}>
           <div className={styles.pageHead}>
             <div>
-              <span className={styles.eyebrow}>Supervision uniquement</span>
-              <h2>Vue d&apos;ensemble</h2>
-              <p>L&apos;admin supervise la plateforme. Il ne gère ni les certificats, ni les quiz. Il active / désactive utilisateurs et formations.</p>
+              <span className={styles.eyebrow}>{t.supervisionOnly}</span>
+              <h2>{t.overview}</h2>
+              <p>{t.overviewDesc}</p>
             </div>
-            <Link href="/dashboard/admin/utilisateurs/ajouter" className={styles.backButton}>
-              + Créer un formateur
-            </Link>
+            <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", alignItems: "center" }}>
+              <button
+                type="button"
+                className={styles.backButton}
+                onClick={() => setModalParametres(true)}
+                style={{ cursor: "pointer", gap: "6px" }}
+              >
+                <Settings size={16} /> {t.settingsBtn}
+              </button>
+              <Link href="/dashboard/admin/utilisateurs/ajouter" className={styles.backButton}>
+                {t.createTrainerBtn}
+              </Link>
+            </div>
           </div>
 
           {erreur && <div className={styles.errorMessage}>{erreur}</div>}
@@ -751,52 +1197,57 @@ export default function AdminDashboard() {
                 <Users size={22} />
               </div>
               <div>
-                <span>Utilisateurs</span>
+                <span>{t.statUsers}</span>
                 <strong>{chargement ? "..." : totalUtilisateurs}</strong>
               </div>
             </div>
+
             <div className={styles.statCard}>
               <div className={styles.statIcon}>
                 <GraduationCap size={22} />
               </div>
               <div>
-                <span>Formateurs</span>
+                <span>{t.statTrainers}</span>
                 <strong>{chargement ? "..." : totalFormateurs}</strong>
               </div>
             </div>
+
             <div className={styles.statCard}>
               <div className={styles.statIcon}>
                 <User size={22} />
               </div>
               <div>
-                <span>Apprenants</span>
+                <span>{t.statLearners}</span>
                 <strong>{chargement ? "..." : totalApprenants}</strong>
               </div>
             </div>
+
             <div className={styles.statCard}>
               <div className={styles.statIcon}>
                 <BookOpen size={22} />
               </div>
               <div>
-                <span>Formations</span>
+                <span>{t.statFormations}</span>
                 <strong>{chargement ? "..." : totalFormations}</strong>
               </div>
             </div>
+
             <div className={styles.statCard}>
               <div className={styles.statIcon}>
                 <Layers size={22} />
               </div>
               <div>
-                <span>Modules</span>
+                <span>{t.statModules}</span>
                 <strong>{chargement ? "..." : totalModules}</strong>
               </div>
             </div>
+
             <div className={styles.statCard}>
               <div className={styles.statIcon}>
                 <ShieldCheck size={22} />
               </div>
               <div>
-                <span>Utilisateurs actifs</span>
+                <span>{t.statActiveUsers}</span>
                 <strong>{chargement ? "..." : totalActifs}</strong>
               </div>
             </div>
@@ -805,171 +1256,400 @@ export default function AdminDashboard() {
           <div className={styles.listBox}>
             <div className={styles.listHead}>
               <div>
-                <h3>Utilisateurs récents</h3>
-                <p>{afficherTout ? `${utilisateursFiltres.length} utilisateur(s)` : "Les 5 derniers inscrits"}</p>
+                <h3>{t.recentUsers}</h3>
+                <p>
+                  {afficherTout
+                    ? t.allMatchingUsers(utilisateursFiltres.length)
+                    : t.lastRegistered(limiteParDefaut)}
+                </p>
               </div>
-              <span className={styles.count}>{utilisateurs.length} au total</span>
+              <span className={styles.count}>{t.totalCount(utilisateurs.length)}</span>
             </div>
 
             <div className={styles.filters}>
-              <div className={styles.searchBox}>
+              <div className={styles.searchBox} style={darkSurface}>
                 <Search size={18} />
-                <input type="text" placeholder="Rechercher un nom, un email, un rôle..." value={recherche} onChange={(e) => setRecherche(e.target.value)} />
+                <input
+                  type="text"
+                  placeholder={t.searchPlaceholder}
+                  value={recherche}
+                  onChange={(e) => setRecherche(e.target.value)}
+                />
               </div>
-              <select value={filtre} onChange={(e) => setFiltre(e.target.value)}>
-                <option value="tous">Tous</option>
-                <option value="actif">Actifs</option>
-                <option value="inactif">Inactifs</option>
-                <option value="formateur">Formateurs</option>
-                <option value="apprenant">Apprenants</option>
-                <option value="admin">Admins</option>
+
+              <select value={filtre} onChange={(e) => setFiltre(e.target.value)} style={darkSurface}>
+                <option value="tous">{t.filterAll}</option>
+                <option value="actif">{t.filterActive}</option>
+                <option value="inactif">{t.filterInactive}</option>
+                <option value="formateur">{t.filterTrainer}</option>
+                <option value="apprenant">{t.filterLearner}</option>
+                <option value="admin">{t.filterAdmin}</option>
               </select>
-              <button className={styles.refreshButton2} onClick={charger}>
-                <RefreshCw size={16} /> Actualiser
+
+              <button type="button" className={styles.refreshButton2} onClick={charger} style={darkSurface}>
+                <RefreshCw size={15} /> {t.refresh}
               </button>
             </div>
 
             {chargement ? (
               <div className={styles.emptyState}>
-                <p>Chargement des utilisateurs...</p>
+                <p>{t.loadingUsers}</p>
               </div>
-            ) : utilisateursFiltres.length === 0 ? (
+            ) : utilisateursAffiches.length === 0 ? (
               <div className={styles.emptyState}>
-                <Users size={28} />
-                <p>Aucun utilisateur trouvé.</p>
+                <p>{t.noUserFound}</p>
               </div>
             ) : (
-              <>
-                <div className={styles.userList}>
-                  {utilisateursAffiches.map((u) => {
-                    const actif = estActif(u);
-                    const role = roleDe(u) || "apprenant";
-                    return (
-                      <div className={styles.userRow} key={idDe(u)}>
-                        <div className={styles.userMain}>
-                          <div className={styles.userAvatar}>{initialesDe(nomCompletDe(u))}</div>
-                          <div className={styles.userInfos}>
-                            <strong>{nomCompletDe(u)}</strong>
-                            <span>{u.email || "Email indisponible"}</span>
-                            <span className={styles.userMeta}>Inscrit le {formatDate(u.dateCreation || u.createdAt)}</span>
-                          </div>
-                        </div>
-                        <div className={styles.userActions}>
-                          <span className={`${styles.badge} ${classeRole(role)}`}>{role === "admin" ? "Admin" : role === "formateur" ? "Formateur" : "Apprenant"}</span>
-                          <span className={`${styles.badge} ${actif ? styles.badgeBlue : styles.badgeGray}`}>{actif ? "Actif" : "Inactif"}</span>
-                          <button type="button" onClick={() => basculerUtilisateur(u)} className={styles.toggleButton}>
-                            <Power size={14} /> {actif ? "Désactiver" : "Activer"}
-                          </button>
-                          <button type="button" onClick={() => setUtilisateurVoir(u)} className={styles.detailLink}>
-                            <Eye size={14} /> Voir
-                          </button>
+              <div className={styles.userList}>
+                {utilisateursAffiches.map((u) => {
+                  const actif = estActif(u);
+                  const role = roleDe(u);
+                  return (
+                    <div key={idDe(u)} className={styles.userRow}>
+                      <div className={styles.userMain}>
+                        <div className={styles.userAvatar}>{initialesDe(nomCompletDe(u))}</div>
+                        <div className={styles.userInfos}>
+                          <strong>{nomCompletDe(u)}</strong>
+                          <span>{u.email || "—"}</span>
+                          <span className={styles.userMeta}>
+                            {t.colRegistered} : {formatDate(u.dateCreation || u.createdAt, parametres.langue)} ·{" "}
+                            {actif ? t.statusActive : t.statusInactive}
+                          </span>
                         </div>
                       </div>
-                    );
-                  })}
-                </div>
-                {utilisateursFiltres.length > 5 && (
-                  <div className={styles.voirToutWrap}>
-                    <button type="button" className={styles.voirToutBtn} onClick={() => setAfficherTout((v) => !v)}>
-                      {afficherTout ? "Voir moins — 5 derniers" : `Voir tout (${utilisateursFiltres.length})`}
-                    </button>
-                    <span className={styles.voirToutInfo}>{afficherTout ? "Tous les utilisateurs affichés" : `Affichage de ${utilisateursAffiches.length} sur ${utilisateursFiltres.length}`}</span>
-                  </div>
-                )}
-              </>
+
+                      <div className={styles.userActions}>
+                        <span className={`${styles.badge} ${classeRole(role)}`}>{u.role || "—"}</span>
+                        <button
+                          type="button"
+                          className={styles.toggleButton}
+                          onClick={() => basculerUtilisateur(u)}
+                          style={darkSurface}
+                        >
+                          <Power size={14} />
+                          <span>{actif ? t.disableUser : t.enableUser}</span>
+                        </button>
+                        <button
+                          type="button"
+                          className={styles.detailLink}
+                          onClick={() => setUtilisateurVoir(u)}
+                        >
+                          <Eye size={14} />
+                          <span>{t.viewDetails}</span>
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            {utilisateursFiltres.length > limiteParDefaut && (
+              <div className={styles.voirToutWrap}>
+                <button
+                  type="button"
+                  className={styles.voirToutBtn}
+                  onClick={() => setAfficherTout((v) => !v)}
+                  style={darkSurface}
+                >
+                  {afficherTout ? t.showLess : t.showAll(utilisateursFiltres.length)}
+                </button>
+                <span className={styles.voirToutInfo}>
+                  {t.allMatchingUsers(utilisateursFiltres.length)}
+                </span>
+              </div>
             )}
           </div>
 
           <div className={styles.quickLinks}>
             <Link href="/dashboard/admin/utilisateurs" className={styles.quickCard}>
-              <Users size={20} />
+              <Users size={22} />
               <div>
-                <strong>Gestion utilisateurs</strong>
-                <span>Liste complète, Activer / Désactiver</span>
+                <strong>{t.navUsers}</strong>
+                <span>{t.totalCount(totalUtilisateurs)}</span>
               </div>
-              <ArrowRight size={16} />
+              <ArrowRight size={18} />
             </Link>
+
             <Link href="/dashboard/admin/formations" className={styles.quickCard}>
-              <BookOpen size={20} />
+              <BookOpen size={22} />
               <div>
-                <strong>Gestion formations</strong>
-                <span>Liste formations, Activer / Désactiver</span>
+                <strong>{t.navFormations}</strong>
+                <span>{t.totalCount(totalFormations)}</span>
               </div>
-              <ArrowRight size={16} />
+              <ArrowRight size={18} />
             </Link>
           </div>
 
           <footer className={styles.footer}>
-            <span>© 2026 Learning Pro</span>
-            <span>Administration de la plateforme</span>
+            <span>Learning Pro · {t.administration}</span>
+            <span>{t.supervisionOnly}</span>
           </footer>
         </div>
       </main>
 
       {utilisateurVoir && (
         <div className={styles.modalOverlay} onClick={() => setUtilisateurVoir(null)}>
-          <div className={styles.modal} onClick={(e) => e.stopPropagation()}>
+          <div className={styles.modal} style={darkSurface} onClick={(e) => e.stopPropagation()}>
             <div className={styles.modalHead}>
               <div className={styles.modalAvatar}>{initialesDe(nomCompletDe(utilisateurVoir))}</div>
               <div>
                 <h3>{nomCompletDe(utilisateurVoir)}</h3>
-                <p>Utilisateur n° {idDe(utilisateurVoir) || "—"}</p>
+                <p>{utilisateurVoir.email || "—"}</p>
               </div>
-              <button className={styles.modalClose} onClick={() => setUtilisateurVoir(null)}>
+              <button
+                type="button"
+                className={styles.modalClose}
+                onClick={() => setUtilisateurVoir(null)}
+                aria-label={t.close}
+                style={darkSurface}
+              >
                 <X size={18} />
               </button>
             </div>
+
             <div className={styles.modalBody}>
               <div className={styles.modalBadges}>
                 <span className={`${styles.badge} ${classeRole(roleDe(utilisateurVoir))}`}>
-                  {roleDe(utilisateurVoir) === "admin" ? "Admin" : roleDe(utilisateurVoir) === "formateur" ? "Formateur" : "Apprenant"}
+                  {utilisateurVoir.role || "—"}
                 </span>
-                <span className={`${styles.badge} ${estActif(utilisateurVoir) ? styles.badgeBlue : styles.badgeGray}`}>{estActif(utilisateurVoir) ? "Actif" : "Inactif"}</span>
+                <span className={`${styles.badge} ${estActif(utilisateurVoir) ? styles.badgeBlue : styles.badgeGray}`}>
+                  {estActif(utilisateurVoir) ? t.statusActive : t.statusInactive}
+                </span>
               </div>
-              <div className={styles.detailBox}>
-                <Mail size={16} />
-                <div>
-                  <span>Email</span>
-                  <strong>{utilisateurVoir.email || "—"}</strong>
-                </div>
-              </div>
+
               <div className={styles.detailGrid}>
-                <div className={styles.detailBox}>
-                  <User size={16} />
+                <div className={styles.detailBox} style={darkSurface}>
+                  <User size={18} />
                   <div>
-                    <span>Nom</span>
-                    <strong>{utilisateurVoir.nom || "—"}</strong>
+                    <span>{t.fieldId}</span>
+                    <strong>{idDe(utilisateurVoir) || "—"}</strong>
                   </div>
                 </div>
-                <div className={styles.detailBox}>
-                  <User size={16} />
+                <div className={styles.detailBox} style={darkSurface}>
+                  <Calendar size={18} />
                   <div>
-                    <span>Prénom</span>
-                    <strong>{utilisateurVoir.prenom || "—"}</strong>
-                  </div>
-                </div>
-                <div className={styles.detailBox}>
-                  <Calendar size={16} />
-                  <div>
-                    <span>Inscrit le</span>
-                    <strong>{formatDate(utilisateurVoir.dateCreation || utilisateurVoir.createdAt)}</strong>
-                  </div>
-                </div>
-                <div className={styles.detailBox}>
-                  <ShieldCheck size={16} />
-                  <div>
-                    <span>Rôle</span>
-                    <strong>{roleDe(utilisateurVoir) || "—"}</strong>
+                    <span>{t.fieldRegistered}</span>
+                    <strong>{formatDate(utilisateurVoir.dateCreation || utilisateurVoir.createdAt, parametres.langue)}</strong>
                   </div>
                 </div>
               </div>
             </div>
+
             <div className={styles.modalActions}>
-              <button type="button" className={styles.modalCancel} onClick={() => setUtilisateurVoir(null)}>
-                Fermer
+              <button
+                type="button"
+                className={styles.toggleButton}
+                onClick={() => basculerUtilisateur(utilisateurVoir)}
+                style={darkSurface}
+              >
+                <Power size={14} />
+                <span>{estActif(utilisateurVoir) ? t.disableUser : t.enableUser}</span>
               </button>
-              <button type="button" className={styles.toggleButton} onClick={() => basculerUtilisateur(utilisateurVoir)}>
-                <Power size={14} /> {estActif(utilisateurVoir) ? "Désactiver" : "Activer"}
+              <button
+                type="button"
+                className={styles.modalCancel}
+                onClick={() => setUtilisateurVoir(null)}
+                style={darkSurface}
+              >
+                {t.close}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {modalParametres && (
+        <div className={styles.modalOverlay} onClick={() => setModalParametres(false)}>
+          <div className={styles.modal} style={darkSurface} onClick={(e) => e.stopPropagation()}>
+            <div className={styles.modalHead}>
+              <div className={styles.modalAvatar}>
+                <Settings size={20} />
+              </div>
+              <div>
+                <h3>{t.settingsTitle}</h3>
+                <p>{t.settingsSubtitle}</p>
+              </div>
+              <button
+                type="button"
+                className={styles.modalClose}
+                onClick={() => setModalParametres(false)}
+                aria-label={t.close}
+                style={darkSurface}
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className={styles.modalBody}>
+              <div>
+                <div style={{ fontSize: "13px", fontWeight: "700", marginBottom: "8px" }}>{t.appearanceTitle}</div>
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px" }}>
+                  <button
+                    type="button"
+                    onClick={() => mettreAJourParametre("theme", "light")}
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      gap: "8px",
+                      padding: "10px 12px",
+                      borderRadius: "8px",
+                      cursor: "pointer",
+                      fontWeight: "600",
+                      border: parametres.theme === "light" ? "2px solid #1877f2" : "1px solid var(--line)",
+                      background: parametres.theme === "light" ? "var(--accent-100)" : "transparent",
+                      color: parametres.theme === "light" ? "#1877f2" : "inherit",
+                    }}
+                  >
+                    <Sun size={16} /> {t.lightMode}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => mettreAJourParametre("theme", "dark")}
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      gap: "8px",
+                      padding: "10px 12px",
+                      borderRadius: "8px",
+                      cursor: "pointer",
+                      fontWeight: "600",
+                      border: parametres.theme === "dark" ? "2px solid #1877f2" : "1px solid var(--line)",
+                      background: parametres.theme === "dark" ? "var(--accent-100)" : "transparent",
+                      color: parametres.theme === "dark" ? "#1877f2" : "inherit",
+                    }}
+                  >
+                    <Moon size={16} /> {t.darkMode}
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <div
+                  style={{
+                    fontSize: "13px",
+                    fontWeight: "700",
+                    marginBottom: "8px",
+                    display: "flex",
+                    alignItems: "center",
+                    gap: "6px",
+                  }}
+                >
+                  <Globe size={15} /> {t.languageTitle}
+                </div>
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px" }}>
+                  <button
+                    type="button"
+                    onClick={() => mettreAJourParametre("langue", "fr")}
+                    style={{
+                      padding: "10px 12px",
+                      borderRadius: "8px",
+                      cursor: "pointer",
+                      fontWeight: "600",
+                      border: parametres.langue === "fr" ? "2px solid #1877f2" : "1px solid var(--line)",
+                      background: parametres.langue === "fr" ? "var(--accent-100)" : "transparent",
+                      color: parametres.langue === "fr" ? "#1877f2" : "inherit",
+                    }}
+                  >
+                    {t.french}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => mettreAJourParametre("langue", "en")}
+                    style={{
+                      padding: "10px 12px",
+                      borderRadius: "8px",
+                      cursor: "pointer",
+                      fontWeight: "600",
+                      border: parametres.langue === "en" ? "2px solid #1877f2" : "1px solid var(--line)",
+                      background: parametres.langue === "en" ? "var(--accent-100)" : "transparent",
+                      color: parametres.langue === "en" ? "#1877f2" : "inherit",
+                    }}
+                  >
+                    {t.english}
+                  </button>
+                </div>
+              </div>
+
+              <div style={{ display: "grid", gap: "12px", paddingTop: "8px", borderTop: "1px solid var(--line)" }}>
+                <div style={{ fontSize: "13px", fontWeight: "700" }}>{t.otherSettingsTitle}</div>
+
+                <label style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "12px", fontSize: "13.5px" }}>
+                  <span>{t.pollingLabel}</span>
+                  <select
+                    value={parametres.intervallePolling}
+                    onChange={(e) => mettreAJourParametre("intervallePolling", Number(e.target.value))}
+                    style={{
+                      padding: "6px 10px",
+                      borderRadius: "8px",
+                      border: "1px solid var(--line)",
+                      background: "var(--bg)",
+                      color: "inherit",
+                    }}
+                  >
+                    <option value={5000}>5s</option>
+                    <option value={15000}>15s</option>
+                    <option value={30000}>30s</option>
+                    <option value={0}>{t.pollingOff}</option>
+                  </select>
+                </label>
+
+                <label style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "12px", fontSize: "13.5px" }}>
+                  <span>{t.defaultRowsLabel}</span>
+                  <select
+                    value={parametres.lignesParDefaut}
+                    onChange={(e) => mettreAJourParametre("lignesParDefaut", Number(e.target.value))}
+                    style={{
+                      padding: "6px 10px",
+                      borderRadius: "8px",
+                      border: "1px solid var(--line)",
+                      background: "var(--bg)",
+                      color: "inherit",
+                    }}
+                  >
+                    <option value={5}>5</option>
+                    <option value={10}>10</option>
+                  </select>
+                </label>
+
+                <label style={{ display: "flex", alignItems: "center", gap: "10px", fontSize: "13.5px", cursor: "pointer" }}>
+                  <input
+                    type="checkbox"
+                    checked={Boolean(parametres.afficherBadgeNotifs)}
+                    onChange={(e) => mettreAJourParametre("afficherBadgeNotifs", e.target.checked)}
+                  />
+                  <span>{t.showNotifBadgeLabel}</span>
+                </label>
+
+                <label style={{ display: "flex", alignItems: "center", gap: "10px", fontSize: "13.5px", cursor: "pointer" }}>
+                  <input
+                    type="checkbox"
+                    checked={Boolean(parametres.confirmerActionStatut)}
+                    onChange={(e) => mettreAJourParametre("confirmerActionStatut", e.target.checked)}
+                  />
+                  <span>{t.confirmStatusLabel}</span>
+                </label>
+              </div>
+            </div>
+
+            <div className={styles.modalActions} style={{ justifyContent: "space-between" }}>
+              <button
+                type="button"
+                className={styles.modalCancel}
+                onClick={reinitialiserParametres}
+                style={{ ...darkSurface, display: "inline-flex", alignItems: "center", gap: "6px" }}
+              >
+                <RotateCcw size={14} /> {t.resetDefaults}
+              </button>
+              <button
+                type="button"
+                className={styles.detailLink}
+                onClick={() => setModalParametres(false)}
+              >
+                {t.done}
               </button>
             </div>
           </div>
