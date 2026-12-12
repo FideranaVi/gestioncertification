@@ -450,8 +450,20 @@ function lireListeLocale(cle) {
 
 /* ---------- Diagrammes (sans bibliothèque externe) ---------- */
 
+// ✅ FIX SEUL FIX : la Formation n'a pas dateCreation / createdAt, elle a dateDebut
 function dateCreationDe(item) {
-  return item.dateCreation || item.createdAt || item.date_creation || item.dateInscription || null;
+  return (
+    item.dateCreation ||
+    item.createdAt ||
+    item.created_at ||
+    item.date_creation ||
+    item.dateInscription ||
+    item.dateDebut ||
+    item.date_debut ||
+    item.dateFormation ||
+    item.date ||
+    null
+  );
 }
 
 function construireSerie(items, periode, langue) {
