@@ -11,22 +11,15 @@ import {
   CheckCircle2,
   Trophy,
   GraduationCap,
-  ArrowRight,
   User,
-  Mail,
   LogOut,
-  Camera,
   X,
   Plus,
   Clock,
-  Eye,
   Award,
   Search,
   Bell,
-  ShieldAlert,
   Users,
-  Send,
-  AlertTriangle,
   Settings,
   Sun,
   Moon,
@@ -35,34 +28,15 @@ import {
 } from "lucide-react";
 import styles from "./formateur.module.css";
 import paramStyles from "./parametre.module.css";
-import {
-  usePlatformPreferences,
-  appliquerPreferencesDocument,
-} from "../platformPreferences";
 
-/* Icône « Assistant IA » : bulle de discussion + étincelles */
-function IconeIA({ size = 22 }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <path
-        d="M5 4.5h10A3.5 3.5 0 0 1 18.5 8v5a3.5 3.5 0 0 1-3.5 3.5h-4.1l-3.5 3a.6.6 0 0 1-1-.46V16.5H5A3.5 3.5 0 0 1 1.5 13V8A3.5 3.5 0 0 1 5 4.5Z"
-        stroke="currentColor"
-        strokeWidth="1.6"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M10 7.4l.95 2.25 2.25.95-2.25.95L10 13.8l-.95-2.25-2.25-.95 2.25-.95L10 7.4Z"
-        fill="currentColor"
-      />
-      <path
-        d="M20.2 1.4l.6 1.4 1.4.6-1.4.6-.6 1.4-.6-1.4-1.4-.6 1.4-.6.6-1.4Z"
-        fill="currentColor"
-      />
-    </svg>
-  );
-}
+const CLE_PARAMETRES = "adminDashboardSettings";
 
-const TRADUCTIONS_FORMATEUR = {
+const PARAMETRES_DEFAUT = {
+  theme: "light", // "light" | "dark"
+  langue: "fr", // "fr" | "en"
+};
+
+const TRADUCTIONS = {
   fr: {
     espaceFormateur: "Espace Formateur",
     dashboard: "Tableau de bord",
@@ -85,33 +59,17 @@ const TRADUCTIONS_FORMATEUR = {
     searchPlaceholder: "Rechercher une formation...",
     notifications: "Notifications",
     noNotifs: "Aucune notification pour le moment.",
-    seeProfile: "Voir mon profil",
     settingsTitle: "Paramètres",
-    settingsSubtitle: "Thème, langue et préférences de l'espace formateur.",
+    settingsSubtitle: "Mode clair / sombre et langue (FR / EN).",
     appearanceTitle: "Thème / Mode",
     lightMode: "Mode clair (Light)",
     darkMode: "Mode sombre (Dark)",
-    languageTitle: "Langue (toute la plateforme)",
+    languageTitle: "Langue",
     french: "Français (FR)",
     english: "English (EN)",
-    otherSettingsTitle: "Autres préférences",
-    pollingLabel: "Actualisation automatique",
-    pollingOff: "Désactivée",
-    showNotifBadgeLabel: "Afficher le badge de notifications",
-    confirmActionLabel: "Confirmer avant une action importante",
     resetDefaults: "Réinitialiser",
     close: "Fermer",
     greetingAI: "Bonjour, comment je peux vous aider ? Formation, module ou quiz ?",
-    send: "Envoyer",
-    placeholderAI: "Demandez une formation, un module, un quiz...",
-    createCourseTitle: "Nouvelle formation",
-    fieldTitle: "Titre *",
-    fieldDesc: "Description",
-    fieldStartDate: "Date de début *",
-    fieldEndDate: "Date de fin",
-    cancel: "Annuler",
-    create: "Créer",
-    creating: "Création...",
     statFormations: "Formations",
     statModules: "Modules",
     statActiveCourses: "Formations actives",
@@ -126,8 +84,6 @@ const TRADUCTIONS_FORMATEUR = {
     confirmDeleteCourse: "Voulez-vous vraiment supprimer cette formation ?",
     courseCreatedSuccess: "Formation créée avec succès.",
     courseDeletedSuccess: "Formation supprimée avec succès.",
-    sessionExpired: "Votre session a expiré.",
-    serverError: "Impossible de contacter le serveur. Vérifiez le backend.",
   },
   en: {
     espaceFormateur: "Trainer Space",
@@ -151,33 +107,17 @@ const TRADUCTIONS_FORMATEUR = {
     searchPlaceholder: "Search a course...",
     notifications: "Notifications",
     noNotifs: "No notifications yet.",
-    seeProfile: "View my profile",
     settingsTitle: "Settings",
-    settingsSubtitle: "Theme, language, and trainer workspace preferences.",
+    settingsSubtitle: "Light / dark mode and language (FR / EN).",
     appearanceTitle: "Theme / Mode",
     lightMode: "Light mode",
     darkMode: "Dark mode",
-    languageTitle: "Language (entire platform)",
+    languageTitle: "Language",
     french: "Français (FR)",
     english: "English (EN)",
-    otherSettingsTitle: "Other preferences",
-    pollingLabel: "Auto-refresh interval",
-    pollingOff: "Disabled",
-    showNotifBadgeLabel: "Show notification badge",
-    confirmActionLabel: "Confirm before important actions",
     resetDefaults: "Reset",
     close: "Close",
     greetingAI: "Hello, how can I help you? Course, module, or quiz?",
-    send: "Send",
-    placeholderAI: "Ask for a course, module, quiz...",
-    createCourseTitle: "New course",
-    fieldTitle: "Title *",
-    fieldDesc: "Description",
-    fieldStartDate: "Start date *",
-    fieldEndDate: "End date",
-    cancel: "Cancel",
-    create: "Create",
-    creating: "Creating...",
     statFormations: "Courses",
     statModules: "Modules",
     statActiveCourses: "Active courses",
@@ -192,10 +132,48 @@ const TRADUCTIONS_FORMATEUR = {
     confirmDeleteCourse: "Do you really want to delete this course?",
     courseCreatedSuccess: "Course created successfully.",
     courseDeletedSuccess: "Course deleted successfully.",
-    sessionExpired: "Your session has expired.",
-    serverError: "Unable to reach the server. Check the backend.",
   },
 };
+
+function lireParametresInitiaux() {
+  if (typeof window === "undefined") return PARAMETRES_DEFAUT;
+  try {
+    const brut = localStorage.getItem(CLE_PARAMETRES);
+    return brut ? { ...PARAMETRES_DEFAUT, ...JSON.parse(brut) } : PARAMETRES_DEFAUT;
+  } catch {
+    return PARAMETRES_DEFAUT;
+  }
+}
+
+function appliquerThemeEtLangue(theme, langue) {
+  if (typeof document === "undefined") return;
+  const estSombre = theme === "dark";
+  document.documentElement.setAttribute("data-theme", estSombre ? "dark" : "light");
+  document.documentElement.classList.toggle("dark", estSombre);
+  if (langue) document.documentElement.lang = langue;
+}
+
+/* Icône « Assistant IA » : bulle de discussion + étincelles */
+function IconeIA({ size = 22 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path
+        d="M5 4.5h10A3.5 3.5 0 0 1 18.5 8v5a3.5 3.5 0 0 1-3.5 3.5h-4.1l-3.5 3a.6.6 0 0 1-1-.46V16.5H5A3.5 3.5 0 0 1 1.5 13V8A3.5 3.5 0 0 1 5 4.5Z"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M10 7.4l.95 2.25 2.25.95-2.25.95L10 13.8l-.95-2.25-2.25-.95 2.25-.95L10 7.4Z"
+        fill="currentColor"
+      />
+      <path
+        d="M20.2 1.4l.6 1.4 1.4.6-1.4.6-.6 1.4-.6-1.4-1.4-.6 1.4-.6.6-1.4Z"
+        fill="currentColor"
+      />
+    </svg>
+  );
+}
 
 function obtenirBaseApi() {
   const base = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api";
@@ -353,11 +331,11 @@ async function recupererProfilFormateur(signal) {
   return normaliserUtilisateur(obtenirUtilisateurDepuisToken());
 }
 
-function formaterDate(date, lang = "fr") {
-  if (!date) return lang === "en" ? "Not set" : "Non définie";
+function formaterDate(date, langue = "fr") {
+  if (!date) return langue === "en" ? "Not set" : "Non définie";
   const v = String(date).slice(0, 10);
   const r = new Date(`${v}T00:00:00`);
-  return Number.isNaN(r.getTime()) ? v : r.toLocaleDateString(lang === "en" ? "en-US" : "fr-FR");
+  return Number.isNaN(r.getTime()) ? v : r.toLocaleDateString(langue === "en" ? "en-US" : "fr-FR");
 }
 
 function estActif(formation) {
@@ -503,18 +481,11 @@ function normaliserModulesIA(formationIA) {
 export default function FormateurDashboard() {
   const router = useRouter();
   const pathname = usePathname();
-  const {
-    prefs,
-    lang,
-    estSombre,
-    mettreAJourPreference,
-    reinitialiserPreferences,
-  } = usePlatformPreferences();
-  const t = TRADUCTIONS_FORMATEUR[lang] || TRADUCTIONS_FORMATEUR.fr;
+  const estActifLien = (href) => (pathname === href ? styles.active : "");
 
+  const [parametres, setParametres] = useState(() => lireParametresInitiaux());
   const [modalParametres, setModalParametres] = useState(false);
 
-  const estActifLien = (href) => (pathname === href ? styles.active : "");
   const [formations, setFormations] = useState([]);
   const [modules, setModules] = useState([]);
   const [utilisateur, setUtilisateur] = useState(null);
@@ -536,13 +507,11 @@ export default function FormateurDashboard() {
   const [photoProfil, setPhotoProfil] = useState(() =>
     typeof window === "undefined" ? "" : localStorage.getItem("photoProfilFormateur") || ""
   );
-  const fileRef = useRef(null);
   const notifRef = useRef(null);
 
-  // ===== CHATBOT IA =====
   const [chatOuvert, setChatOuvert] = useState(false);
   const [messages, setMessages] = useState([
-    { role: "ia", texte: TRADUCTIONS_FORMATEUR.fr.greetingAI },
+    { role: "ia", texte: TRADUCTIONS.fr.greetingAI },
   ]);
   const [message, setMessage] = useState("");
   const [chatLoading, setChatLoading] = useState(false);
@@ -559,9 +528,41 @@ export default function FormateurDashboard() {
   const [difficulteFinal, setDifficulteFinal] = useState("mixte");
   const chatFinRef = useRef(null);
 
+  const t = TRADUCTIONS[parametres.langue] || TRADUCTIONS.fr;
+
+  const synchroniserPreferences = useCallback(() => {
+    const courant = lireParametresInitiaux();
+    setParametres(courant);
+    appliquerThemeEtLangue(courant.theme, courant.langue);
+  }, []);
+
   useEffect(() => {
-    appliquerPreferencesDocument(prefs);
-  }, [prefs]);
+    appliquerThemeEtLangue(parametres.theme, parametres.langue);
+  }, [parametres.theme, parametres.langue]);
+
+  useEffect(() => {
+    window.addEventListener("storage", synchroniserPreferences);
+    return () => window.removeEventListener("storage", synchroniserPreferences);
+  }, [synchroniserPreferences]);
+
+  function mettreAJourParametre(cle, valeur) {
+    setParametres((prev) => {
+      const suivant = { ...prev, [cle]: valeur };
+      try {
+        localStorage.setItem(CLE_PARAMETRES, JSON.stringify(suivant));
+      } catch {}
+      appliquerThemeEtLangue(suivant.theme, suivant.langue);
+      return suivant;
+    });
+  }
+
+  function reinitialiserParametres() {
+    setParametres(PARAMETRES_DEFAUT);
+    try {
+      localStorage.setItem(CLE_PARAMETRES, JSON.stringify(PARAMETRES_DEFAUT));
+    } catch {}
+    appliquerThemeEtLangue(PARAMETRES_DEFAUT.theme, PARAMETRES_DEFAUT.langue);
+  }
 
   useEffect(() => {
     chatFinRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -803,17 +804,6 @@ export default function FormateurDashboard() {
     }
   }
 
-  const changerPhoto = (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      setPhotoProfil(reader.result);
-      localStorage.setItem("photoProfilFormateur", reader.result);
-    };
-    reader.readAsDataURL(file);
-  };
-
   useEffect(() => {
     const controller = new AbortController();
     if (!obtenirToken()) {
@@ -838,10 +828,8 @@ export default function FormateurDashboard() {
     return () => controller.abort();
   }, [router]);
 
-  const intervalleMs = Number(prefs.intervallePolling) || INTERVALLE_TENTATIVES;
-
   useEffect(() => {
-    if (!obtenirToken() || intervalleMs <= 0) return;
+    if (!obtenirToken()) return;
     const controller = new AbortController();
     const charger = () =>
       apiRequest("/tentatives", { signal: controller.signal })
@@ -850,15 +838,15 @@ export default function FormateurDashboard() {
         })
         .catch(() => {});
     charger();
-    const intervalle = setInterval(charger, intervalleMs);
+    const intervalle = setInterval(charger, INTERVALLE_TENTATIVES);
     return () => {
       clearInterval(intervalle);
       controller.abort();
     };
-  }, [intervalleMs]);
+  }, []);
 
   useEffect(() => {
-    if (!obtenirToken() || intervalleMs <= 0) return;
+    if (!obtenirToken()) return;
     const controller = new AbortController();
     const charger = () =>
       apiRequest("/inscriptions", { signal: controller.signal })
@@ -869,12 +857,12 @@ export default function FormateurDashboard() {
           if (!controller.signal.aborted) setInscriptions([]);
         });
     charger();
-    const intervalle = setInterval(charger, intervalleMs);
+    const intervalle = setInterval(charger, INTERVALLE_TENTATIVES);
     return () => {
       clearInterval(intervalle);
       controller.abort();
     };
-  }, [intervalleMs]);
+  }, []);
 
   useEffect(() => {
     if (!showNotifications) return;
@@ -898,21 +886,20 @@ export default function FormateurDashboard() {
     `${utilisateur?.prenom || ""} ${utilisateur?.nom || ""}`.trim() ||
     utilisateur?.username ||
     t.trainerRole;
-  const emailFormateur = utilisateur?.email || "";
   const initiale = String(nomComplet || "F").charAt(0).toUpperCase();
   const photoAffichee = photoProfil || utilisateur?.photo || "";
 
-  const nombreEnLigne = tentatives.filter((x) => obtenirEtatTentative(x) === "en_ligne").length;
-  const tentativesTerminees = tentatives.filter((x) => normaliserTexte(x.statut) === "terminee");
+  const nombreEnLigne = tentatives.filter((item) => obtenirEtatTentative(item) === "en_ligne").length;
+  const tentativesTerminees = tentatives.filter((item) => normaliserTexte(item.statut) === "terminee");
   const tentativesReussies = tentativesTerminees.filter(tentativeReussie);
-  const certificatsEnAttente = tentativesReussies.filter((x) =>
+  const certificatsEnAttente = tentativesReussies.filter((item) =>
     ["enattente", "pending", "nonvalide", "nonattribue", ""].includes(
-      normaliserTexte(obtenirStatutCertificat(x))
+      normaliserTexte(obtenirStatutCertificat(item))
     )
   );
-  const certificatsValides = tentativesReussies.filter((x) =>
+  const certificatsValides = tentativesReussies.filter((item) =>
     ["validee", "valide", "approved", "approuve"].includes(
-      normaliserTexte(obtenirStatutCertificat(x))
+      normaliserTexte(obtenirStatutCertificat(item))
     )
   );
 
@@ -925,15 +912,15 @@ export default function FormateurDashboard() {
           id: `desactivee-${f.numFormation}`,
           type: "desactivee",
           titre:
-            lang === "en"
+            parametres.langue === "en"
               ? `Your course "${f.titre}" was disabled`
               : `Votre formation "${f.titre}" a été désactivée`,
           texte:
-            lang === "en"
+            parametres.langue === "en"
               ? "Disabled by the administrator. You can no longer edit, delete, or manage its final quiz."
               : "Désactivée par l'administrateur. Vous ne pouvez plus la modifier, la supprimer ou gérer son quiz final.",
           lien: "/dashboard/formateur/formations",
-          lienTexte: lang === "en" ? "View my courses →" : "Voir mes formations →",
+          lienTexte: parametres.langue === "en" ? "View my courses →" : "Voir mes formations →",
         });
       });
     inscriptions.forEach((ins) => {
@@ -947,15 +934,15 @@ export default function FormateurDashboard() {
         id: `inscription-${idStable}`,
         type: "inscription",
         titre:
-          lang === "en"
+          parametres.langue === "en"
             ? `${obtenirNomApprenantInscription(ins)} enrolled in your course`
             : `${obtenirNomApprenantInscription(ins)} a suivi votre formation`,
         texte:
-          lang === "en"
+          parametres.langue === "en"
             ? `New learner enrolled in "${obtenirTitreFormationInscription(ins, formations)}".`
             : `Nouvel apprenant inscrit à "${obtenirTitreFormationInscription(ins, formations)}".`,
         lien: "/dashboard/formateur/tentatives",
-        lienTexte: lang === "en" ? "View learners →" : "Voir les apprenants →",
+        lienTexte: parametres.langue === "en" ? "View learners →" : "Voir les apprenants →",
       });
     });
     certificatsEnAttente.slice(0, 5).forEach((item) => {
@@ -963,24 +950,22 @@ export default function FormateurDashboard() {
         id: `certificat-${item.idTentative}`,
         type: "certificat",
         titre:
-          lang === "en"
+          parametres.langue === "en"
             ? `${obtenirNomApprenant(item)} passed the quiz`
             : `${obtenirNomApprenant(item)} a réussi son quiz`,
         texte:
-          lang === "en"
+          parametres.langue === "en"
             ? "Waiting for your approval for their certificate."
             : "En attente de votre validation pour son certificat.",
         lien: "/dashboard/formateur/certificats",
-        lienTexte: lang === "en" ? "Approve certificate →" : "Valider le certificat →",
+        lienTexte: parametres.langue === "en" ? "Approve certificate →" : "Valider le certificat →",
       });
     });
     return liste;
-  }, [formations, inscriptions, certificatsEnAttente, lang]);
+  }, [formations, inscriptions, certificatsEnAttente, parametres.langue]);
 
   const notificationsNonVues = notifications.filter((n) => !notificationsVues.includes(n.id));
-  const badgeNotifications = prefs.afficherBadgeNotifs
-    ? formaterBadgeNotifications(notificationsNonVues.length)
-    : "";
+  const badgeNotifications = formaterBadgeNotifications(notificationsNonVues.length);
 
   const marquerNotificationsVues = () => {
     if (notifications.length === 0) return;
@@ -1013,19 +998,23 @@ export default function FormateurDashboard() {
     event.preventDefault();
     if (!formationEnCours.titre.trim()) {
       return afficherMessage(
-        lang === "en" ? "Course title is required." : "Le titre de la formation est obligatoire.",
+        parametres.langue === "en"
+          ? "Course title is required."
+          : "Le titre de la formation est obligatoire.",
         "erreur"
       );
     }
     if (!formationEnCours.dateDebut) {
       return afficherMessage(
-        lang === "en" ? "Start date is required." : "La date de début est obligatoire.",
+        parametres.langue === "en"
+          ? "Start date is required."
+          : "La date de début est obligatoire.",
         "erreur"
       );
     }
     if (formationEnCours.dateFin && formationEnCours.dateFin < formationEnCours.dateDebut) {
       return afficherMessage(
-        lang === "en"
+        parametres.langue === "en"
           ? "End date must be after start date."
           : "La date de fin doit être postérieure à la date de début.",
         "erreur"
@@ -1061,7 +1050,7 @@ export default function FormateurDashboard() {
       );
       return;
     }
-    if (prefs.confirmerAction && !window.confirm(t.confirmDeleteCourse)) return;
+    if (!window.confirm(t.confirmDeleteCourse)) return;
     try {
       await apiRequest(`/formations/${numFormation}`, { method: "DELETE" });
       if (await chargerDashboard()) afficherMessage(t.courseDeletedSuccess);
@@ -1075,7 +1064,7 @@ export default function FormateurDashboard() {
     localStorage.removeItem("token");
     localStorage.removeItem("utilisateur");
     localStorage.removeItem("user");
-    router.push("/connexion");
+    router.replace("/connexion");
   };
 
   return (
@@ -1281,7 +1270,7 @@ export default function FormateurDashboard() {
                       <strong>{f.titre}</strong>
                       <p>{f.description || "—"}</p>
                       <small>
-                        {formaterDate(f.dateDebut, lang)} → {formaterDate(f.dateFin, lang)} ·{" "}
+                        {formaterDate(f.dateDebut, parametres.langue)} → {formaterDate(f.dateFin, parametres.langue)} ·{" "}
                         {obtenirModules(f.numFormation).length} {t.statModules.toLowerCase()}
                       </small>
                     </div>
@@ -1299,7 +1288,6 @@ export default function FormateurDashboard() {
         </div>
       </main>
 
-      {/* Modale Paramètres */}
       {modalParametres && (
         <div className={styles.modalOverlay} onClick={() => setModalParametres(false)}>
           <div className={styles.modalBox} onClick={(e) => e.stopPropagation()}>
@@ -1319,18 +1307,18 @@ export default function FormateurDashboard() {
                 <div className={paramStyles.choiceGrid}>
                   <button
                     type="button"
-                    onClick={() => mettreAJourPreference("theme", "light")}
+                    onClick={() => mettreAJourParametre("theme", "light")}
                     className={`${paramStyles.choiceBtn} ${
-                      prefs.theme === "light" ? paramStyles.choiceBtnActive : ""
+                      parametres.theme === "light" ? paramStyles.choiceBtnActive : ""
                     }`}
                   >
                     <Sun size={16} /> {t.lightMode}
                   </button>
                   <button
                     type="button"
-                    onClick={() => mettreAJourPreference("theme", "dark")}
+                    onClick={() => mettreAJourParametre("theme", "dark")}
                     className={`${paramStyles.choiceBtn} ${
-                      prefs.theme === "dark" ? paramStyles.choiceBtnActive : ""
+                      parametres.theme === "dark" ? paramStyles.choiceBtnActive : ""
                     }`}
                   >
                     <Moon size={16} /> {t.darkMode}
@@ -1345,64 +1333,28 @@ export default function FormateurDashboard() {
                 <div className={paramStyles.choiceGrid}>
                   <button
                     type="button"
-                    onClick={() => mettreAJourPreference("langue", "fr")}
+                    onClick={() => mettreAJourParametre("langue", "fr")}
                     className={`${paramStyles.choiceBtn} ${
-                      prefs.langue === "fr" ? paramStyles.choiceBtnActive : ""
+                      parametres.langue === "fr" ? paramStyles.choiceBtnActive : ""
                     }`}
                   >
                     {t.french}
                   </button>
                   <button
                     type="button"
-                    onClick={() => mettreAJourPreference("langue", "en")}
+                    onClick={() => mettreAJourParametre("langue", "en")}
                     className={`${paramStyles.choiceBtn} ${
-                      prefs.langue === "en" ? paramStyles.choiceBtnActive : ""
+                      parametres.langue === "en" ? paramStyles.choiceBtnActive : ""
                     }`}
                   >
                     {t.english}
                   </button>
                 </div>
               </div>
-
-              <div className={paramStyles.optionsList}>
-                <div className={paramStyles.sectionTitle}>{t.otherSettingsTitle}</div>
-
-                <label className={paramStyles.optionRow}>
-                  <span>{t.pollingLabel}</span>
-                  <select
-                    className={paramStyles.optionSelect}
-                    value={prefs.intervallePolling}
-                    onChange={(e) => mettreAJourPreference("intervallePolling", Number(e.target.value))}
-                  >
-                    <option value={5000}>5s</option>
-                    <option value={15000}>15s</option>
-                    <option value={30000}>30s</option>
-                    <option value={0}>{t.pollingOff}</option>
-                  </select>
-                </label>
-
-                <label className={paramStyles.checkboxRow}>
-                  <input
-                    type="checkbox"
-                    checked={Boolean(prefs.afficherBadgeNotifs)}
-                    onChange={(e) => mettreAJourPreference("afficherBadgeNotifs", e.target.checked)}
-                  />
-                  <span>{t.showNotifBadgeLabel}</span>
-                </label>
-
-                <label className={paramStyles.checkboxRow}>
-                  <input
-                    type="checkbox"
-                    checked={Boolean(prefs.confirmerAction)}
-                    onChange={(e) => mettreAJourPreference("confirmerAction", e.target.checked)}
-                  />
-                  <span>{t.confirmActionLabel}</span>
-                </label>
-              </div>
             </div>
 
             <div className={styles.modalActions} style={{ justifyContent: "space-between" }}>
-              <button type="button" className={paramStyles.resetBtn} onClick={reinitialiserPreferences}>
+              <button type="button" className={paramStyles.resetBtn} onClick={reinitialiserParametres}>
                 <RotateCcw size={14} /> {t.resetDefaults}
               </button>
               <button type="button" onClick={() => setModalParametres(false)}>
