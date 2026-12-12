@@ -5,14 +5,14 @@
 :global(html.dark),
 :global(html[data-theme="dark"]) {
   color-scheme: dark;
-  background-color: #0b1120;
-  color: #f1f5f9;
+  background-color: #0b1120 !important;
+  color: #f8fafc !important;
 }
 
 :global(html.dark) body,
 :global(html[data-theme="dark"]) body {
-  background-color: #0b1120;
-  color: #f1f5f9;
+  background-color: #0b1120 !important;
+  color: #f8fafc !important;
 }
 
 /* ---------- Conteneurs principaux ---------- */
@@ -23,14 +23,14 @@
 :global(html[data-theme="dark"]) [class*="page"],
 :global(html.dark) [class*="container"],
 :global(html[data-theme="dark"]) [class*="container"],
+:global(html.dark) [class*="wrapper"],
 :global(html[data-theme="dark"]) [class*="wrapper"],
-:global(html[data-theme="dark"]) [class*="wrapper"],
+:global(html.dark) [class*="main"],
 :global(html[data-theme="dark"]) [class*="main"],
-:global(html[data-theme="dark"]) [class*="main"],
-:global(html[data-theme="dark"]) [class*="content"],
+:global(html.dark) [class*="content"],
 :global(html[data-theme="dark"]) [class*="content"] {
-  --ink: #f1f5f9;
-  --text: #cbd5e1;
+  --ink: #f8fafc;
+  --text: #e2e8f0;
   --muted: #94a3b8;
   --line: #334155;
   --bg: #0f172a;
@@ -40,78 +40,94 @@
   --accent-100: rgba(24, 119, 242, 0.26);
   --shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
   --shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.55);
-  background: #0f172a;
-  color: #f1f5f9;
+  background: #0f172a !important;
+  color: #f8fafc !important;
 }
 
-/* ---------- Header & Sidebar (lisibilité garantie) ---------- */
+/* ---------- En-tête (tous noms de classes possibles) ---------- */
 
+:global(html.dark) header,
+:global(html[data-theme="dark"]) header,
 :global(html.dark) [class*="header"],
 :global(html[data-theme="dark"]) [class*="header"],
+:global(html.dark) [class*="Header"],
+:global(html[data-theme="dark"]) [class*="Header"],
+:global(html.dark) [class*="topbar"],
 :global(html[data-theme="dark"]) [class*="topbar"],
-:global(html[data-theme="dark"]) [class*="topbar"] {
-  background: rgba(15, 23, 42, 0.95);
-  color: #f1f5f9;
-  border-bottom-color: #334155;
+:global(html[data-theme="dark"]) [class*="topBar"],
+:global(html[data-theme="dark"]) [class*="topBar"],
+:global(html.dark) [class*="head"]:not([class*="modalHead"]):not([class*="tableHead"]),
+:global(html[data-theme="dark"]) [class*="head"]:not([class*="modalHead"]):not([class*="tableHead"]) {
+  background: #111827 !important;
+  color: #f8fafc !important;
+  border-color: #1f2937 !important;
 }
 
+:global(html.dark) header *,
+:global(html[data-theme="dark"]) header *,
+:global(html.dark) [class*="header"] *,
+:global(html[data-theme="dark"]) [class*="header"] *,
+:global(html[data-theme="dark"]) [class*="Header"] *,
+:global(html[data-theme="dark"]) [class*="Header"] *,
+:global(html.dark) [class*="topbar"] *,
+:global(html[data-theme="dark"]) [class*="topbar"] *,
+:global(html[data-theme="dark"]) [class*="topBar"] *,
+:global(html[data-theme="dark"]) [class*="topBar"] * {
+  color: #f8fafc !important;
+}
+
+/* ---------- Sidebar ---------- */
+
+:global(html.dark) aside,
+:global(html[data-theme="dark"]) aside,
 :global(html.dark) [class*="sidebar"],
-:global(html[data-theme="dark"]) [class*="sidebar"],
-:global(html.dark) aside {
-  background: #111827;
-  color: #e2e8f0;
-  border-color: #1f2937;
+:global(html[data-theme="dark"]) [class*="sidebar"] {
+  background: #111827 !important;
+  color: #e2e8f0 !important;
+  border-color: #1f2937 !important;
 }
 
-:global(html.dark) [class*="sidebar"] a,
-:global(html[data-theme="dark"]) [class*="sidebar"] a,
-:global(html.dark) [class*="sidebar"] button,
-:global(html[data-theme="dark"]) [class*="sidebar"] button,
 :global(html.dark) aside a,
 :global(html[data-theme="dark"]) aside a,
 :global(html.dark) aside button,
-:global(html[data-theme="dark"]) aside button {
-  color: #cbd5e1;
+:global(html[data-theme="dark"]) aside button,
+:global(html.dark) [class*="sidebar"] a,
+:global(html[data-theme="dark"]) [class*="sidebar"] a,
+:global(html.dark) [class*="sidebar"] button,
+:global(html[data-theme="dark"]) [class*="sidebar"] button {
+  color: #e2e8f0 !important;
 }
 
-:global(html.dark) [class*="sidebar"] a:hover,
-:global(html[data-theme="dark"]) [class*="sidebar"] a:hover,
-:global(html.dark) [class*="sidebar"] button:hover,
-:global(html[data-theme="dark"]) [class*="sidebar"] button:hover,
 :global(html.dark) aside a:hover,
 :global(html[data-theme="dark"]) aside a:hover,
 :global(html[data-theme="dark"]) aside button:hover,
-:global(html[data-theme="dark"]) aside button:hover {
-  background: #1e293b;
-  color: #ffffff;
+:global(html[data-theme="dark"]) aside button:hover,
+:global(html.dark) [class*="sidebar"] a:hover,
+:global(html[data-theme="dark"]) [class*="sidebar"] a:hover,
+:global(html[data-theme="dark"]) [class*="sidebar"] button:hover,
+:global(html[data-theme="dark"]) [class*="sidebar"] button:hover {
+  background: #1e293b !important;
+  color: #ffffff !important;
 }
 
-/* Lien actif dans la sidebar : bleu doux lisible au lieu du blanc éclatant */
-:global(html.dark) [class*="sidebar"] [class*="active"],
-:global(html[data-theme="dark"]) [class*="sidebar"] [class*="active"],
 :global(html.dark) aside [class*="active"],
-:global(html[data-theme="dark"]) aside [class*="active"] {
-  background: rgba(24, 119, 242, 0.22);
-  color: #60a5fa;
-  border-color: rgba(96, 165, 250, 0.35);
+:global(html[data-theme="dark"]) aside [class*="active"],
+:global(html.dark) [class*="sidebar"] [class*="active"],
+:global(html[data-theme="dark"]) [class*="sidebar"] [class*="active"] {
+  background: rgba(24, 119, 242, 0.24) !important;
+  color: #60a5fa !important;
 }
 
-/* Carte "Administrateur" en bas de la sidebar */
 :global(html.dark) [class*="adminCard"],
 :global(html[data-theme="dark"]) [class*="adminCard"] {
-  background: #1e293b;
-  color: #f1f5f9;
-  border-color: #334155;
+  background: #1e293b !important;
+  color: #f8fafc !important;
+  border-color: #334155 !important;
 }
 
-:global(html.dark) [class*="adminCard"] strong,
-:global(html[data-theme="dark"]) [class*="adminCard"] strong {
-  color: #f8fafc;
-}
-
-:global(html.dark) [class*="adminCard"] span,
-:global(html[data-theme="dark"]) [class*="adminCard"] span {
-  color: #94a3b8;
+:global(html.dark) [class*="adminCard"] *,
+:global(html[data-theme="dark"]) [class*="adminCard"] * {
+  color: #f8fafc !important;
 }
 
 /* ---------- Cartes, formulaires, tableaux & modales ---------- */
@@ -124,36 +140,35 @@
 :global(html[data-theme="dark"]) [class*="statCard"],
 :global(html.dark) [class*="listBox"],
 :global(html[data-theme="dark"]) [class*="listBox"],
+:global(html.dark) [class*="quickCard"],
 :global(html[data-theme="dark"]) [class*="quickCard"],
-:global(html[data-theme="dark"]) [class*="quickCard"],
+:global(html.dark) [class*="profileMenu"],
 :global(html[data-theme="dark"]) [class*="profileMenu"],
-:global(html[data-theme="dark"]) [class*="profileMenu"],
+:global(html.dark) [class*="card"],
 :global(html[data-theme="dark"]) [class*="card"],
-:global(html[data-theme="dark"]) [class*="card"],
+:global(html.dark) [class*="Card"],
 :global(html[data-theme="dark"]) [class*="Card"],
-:global(html[data-theme="dark"]) [class*="Card"],
+:global(html.dark) [class*="box"],
 :global(html[data-theme="dark"]) [class*="box"],
-:global(html[data-theme="dark"]) [class*="box"],
+:global(html.dark) [class*="Box"],
 :global(html[data-theme="dark"]) [class*="Box"],
-:global(html[data-theme="dark"]) [class*="Box"],
+:global(html.dark) [class*="panel"],
 :global(html[data-theme="dark"]) [class*="panel"],
-:global(html[data-theme="dark"]) [class*="panel"],
+:global(html.dark) [class*="form"],
 :global(html[data-theme="dark"]) [class*="form"],
-:global(html[data-theme="dark"]) [class*="form"],
+:global(html.dark) [class*="Form"],
 :global(html[data-theme="dark"]) [class*="Form"],
-:global(html[data-theme="dark"]) [class*="Form"],
+:global(html.dark) [class*="detailBox"],
 :global(html[data-theme="dark"]) [class*="detailBox"],
-:global(html[data-theme="dark"]) [class*="detailBox"],
+:global(html.dark) [class*="errorMessage"],
 :global(html[data-theme="dark"]) [class*="errorMessage"],
-:global(html[data-theme="dark"]) [class*="errorMessage"],
-:global(html[data-theme="dark"]) [class*="modal"]:not([class*="modalOverlay"]):not([class*="modalHead"]):not([class*="modalBody"]):not([class*="modalActions"]):not([class*="modalAvatar"]):not([class*="modalBadges"]),
+:global(html.dark) [class*="modal"]:not([class*="modalOverlay"]):not([class*="modalHead"]):not([class*="modalBody"]):not([class*="modalActions"]):not([class*="modalAvatar"]):not([class*="modalBadges"]),
 :global(html[data-theme="dark"]) [class*="modal"]:not([class*="modalOverlay"]):not([class*="modalHead"]):not([class*="modalBody"]):not([class*="modalActions"]):not([class*="modalAvatar"]):not([class*="modalBadges"]) {
-  background: #1e293b;
-  color: #f1f5f9;
-  border-color: #334155;
+  background: #1e293b !important;
+  color: #f8fafc !important;
+  border-color: #334155 !important;
 }
 
-/* Titres et libellés dans les pages et formulaires */
 :global(html.dark) [class*="main"] h1,
 :global(html[data-theme="dark"]) [class*="main"] h1,
 :global(html.dark) [class*="main"] h2,
@@ -161,13 +176,10 @@
 :global(html.dark) [class*="main"] h3,
 :global(html[data-theme="dark"]) [class*="main"] h3,
 :global(html.dark) [class*="main"] strong,
-:global(html[data-theme="dark"]) [class*="main"] strong {
-  color: #f8fafc;
-}
-
+:global(html[data-theme="dark"]) [class*="main"] strong,
 :global(html.dark) [class*="main"] label,
 :global(html[data-theme="dark"]) [class*="main"] label {
-  color: #cbd5e1;
+  color: #f8fafc !important;
 }
 
 /* ---------- Tableaux ---------- */
@@ -180,24 +192,24 @@
 :global(html[data-theme="dark"]) tbody,
 :global(html[data-theme="dark"]) tr,
 :global(html[data-theme="dark"]) tr,
-:global(html[data-theme="dark"]) th,
+:global(html.dark) th,
 :global(html[data-theme="dark"]) th,
 :global(html[data-theme="dark"]) td,
 :global(html[data-theme="dark"]) td {
-  background-color: #1e293b;
-  color: #f1f5f9;
-  border-color: #334155;
+  background-color: #1e293b !important;
+  color: #f8fafc !important;
+  border-color: #334155 !important;
 }
 
 :global(html.dark) thead th,
 :global(html[data-theme="dark"]) thead th {
-  background-color: #162032;
-  color: #94a3b8;
+  background-color: #162032 !important;
+  color: #cbd5e1 !important;
 }
 
 :global(html.dark) tbody tr:hover td,
 :global(html[data-theme="dark"]) tbody tr:hover td {
-  background-color: #273549;
+  background-color: #273549 !important;
 }
 
 /* ---------- Champs, badges & boutons ---------- */
@@ -208,51 +220,56 @@
 :global(html[data-theme="dark"]) input,
 :global(html[data-theme="dark"]) select,
 :global(html[data-theme="dark"]) select,
-:global(html[data-theme="dark"]) textarea,
+:global(html.dark) textarea,
 :global(html[data-theme="dark"]) textarea {
-  background: #0f172a;
-  color: #f1f5f9;
-  border-color: #334155;
+  background: #0f172a !important;
+  color: #f8fafc !important;
+  border-color: #334155 !important;
 }
 
 :global(html.dark) input::placeholder,
 :global(html[data-theme="dark"]) input::placeholder,
 :global(html[data-theme="dark"]) textarea::placeholder {
-  color: #64748b;
+  color: #64748b !important;
 }
 
-/* Compteurs / badges blancs ("9 au total", "16 au total") */
 :global(html.dark) [class*="count"],
 :global(html[data-theme="dark"]) [class*="count"],
 :global(html.dark) [class*="badgeLight"],
 :global(html[data-theme="dark"]) [class*="badgeLight"] {
-  background: #0f172a;
-  color: #cbd5e1;
-  border-color: #334155;
+  background: #0f172a !important;
+  color: #e2e8f0 !important;
+  border-color: #334155 !important;
 }
 
-/* Boutons secondaires / retour / annuler */
 :global(html.dark) [class*="backButton"],
 :global(html[data-theme="dark"]) [class*="backButton"],
+:global(html.dark) [class*="toggleButton"],
 :global(html[data-theme="dark"]) [class*="toggleButton"],
-:global(html[data-theme="dark"]) [class*="toggleButton"],
+:global(html.dark) [class*="refreshButton"],
 :global(html[data-theme="dark"]) [class*="refreshButton"],
-:global(html[data-theme="dark"]) [class*="refreshButton"],
+:global(html.dark) [class*="refreshButton2"],
 :global(html[data-theme="dark"]) [class*="refreshButton2"],
-:global(html[data-theme="dark"]) [class*="refreshButton2"],
-:global(html[data-theme="dark"]) [class*="voirToutBtn"],
+:global(html.dark) [class*="voirToutBtn"],
 :global(html[data-theme="dark"]) [class*="voirToutBtn"],
 :global(html[data-theme="dark"]) [class*="modalClose"],
 :global(html[data-theme="dark"]) [class*="modalClose"],
+:global(html.dark) [class*="modalCancel"],
 :global(html[data-theme="dark"]) [class*="modalCancel"],
-:global(html[data-theme="dark"]) [class*="modalCancel"],
+:global(html.dark) [class*="logoutButton"],
 :global(html[data-theme="dark"]) [class*="logoutButton"],
-:global(html[data-theme="dark"]) [class*="logoutButton"],
-:global(html[data-theme="dark"]) [class*="menuMobileButton"],
+:global(html.dark) [class*="menuMobileButton"],
 :global(html[data-theme="dark"]) [class*="menuMobileButton"] {
-  background: #1e293b;
-  color: #f1f5f9;
-  border-color: #334155;
+  background: #1e293b !important;
+  color: #f8fafc !important;
+  border-color: #334155 !important;
+}
+
+:global(html.dark) [class*="main"] button:not([class*="submit"]):not([class*="primary"]):not([class*="danger"]),
+:global(html[data-theme="dark"]) [class*="main"] button:not([class*="submit"]):not([class*="primary"]):not([class*="danger"]) {
+  background: #1e293b !important;
+  color: #f8fafc !important;
+  border-color: #334155 !important;
 }
 
 :global(html.dark) [class*="backButton"]:hover,
@@ -272,13 +289,15 @@
 :global(html[data-theme="dark"]) [class*="logoutButton"]:hover,
 :global(html[data-theme="dark"]) [class*="logoutButton"]:hover,
 :global(html[data-theme="dark"]) [class*="menuMobileButton"]:hover,
-:global(html[data-theme="dark"]) [class*="menuMobileButton"]:hover {
-  background: #273549;
+:global(html[data-theme="dark"]) [class*="menuMobileButton"]:hover,
+:global(html[data-theme="dark"]) [class*="main"] button:not([class*="submit"]):not([class*="primary"]):not([class*="danger"]):hover,
+:global(html[data-theme="dark"]) [class*="main"] button:not([class*="submit"]):not([class*="primary"]):not([class*="danger"]):hover {
+  background: #273549 !important;
 }
 
 :global(html.dark) [class*="userRow"]:hover,
 :global(html[data-theme="dark"]) [class*="userRow"]:hover {
-  background: rgba(15, 23, 42, 0.7);
+  background: rgba(15, 23, 42, 0.7) !important;
 }
 
 /* ---------- Styles Paramètres ---------- */
@@ -379,7 +398,7 @@
   padding: 8px 14px;
   border: 1px solid var(--line, #e5e7eb);
   border-radius: 8px;
-  background: var(--card, #374151);
+  background: var(--card, #ffffff);
   color: var(--text, #374151);
   font-size: 13px;
   font-weight: 600;
