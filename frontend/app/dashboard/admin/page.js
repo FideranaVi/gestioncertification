@@ -43,6 +43,7 @@ const API = obtenirApiAdmin();
 const CLE_HISTORIQUE = "adminNotificationsHistorique";
 const CLE_VUES = "notificationsVuesAdmin";
 const CLE_PARAMETRES = "adminDashboardSettings";
+const EVENEMENT_PARAMETRES = "adminDashboardSettingsChanged";
 
 const PARAMETRES_DEFAUT = {
   theme: "light", // "light" | "dark"
@@ -312,6 +313,15 @@ function appliquerThemeDocument(theme, langue) {
   if (langue) document.documentElement.lang = langue;
 }
 
+function notifierParametres(suivant) {
+  if (typeof window === "undefined") return;
+  try {
+    localStorage.setItem(CLE_PARAMETRES, JSON.stringify(suivant));
+    appliquerThemeDocument(suivant.theme, suivant.langue);
+    window.dispatchEvent(new CustomEvent(EVENEMENT_PARAMETRES, { detail: suivant }));
+  } catch {}
+}
+
 async function requete(url, token, options = {}) {
   const response = await fetch(url, {
     headers: {
@@ -473,20 +483,14 @@ export default function AdminDashboard() {
   function mettreAJourParametre(cle, valeur) {
     setParametres((prev) => {
       const suivant = { ...prev, [cle]: valeur };
-      try {
-        localStorage.setItem(CLE_PARAMETRES, JSON.stringify(suivant));
-        appliquerThemeDocument(suivant.theme, suivant.langue);
-      } catch {}
+      notifierParametres(suivant);
       return suivant;
     });
   }
 
   function reinitialiserParametres() {
     setParametres(PARAMETRES_DEFAUT);
-    try {
-      localStorage.setItem(CLE_PARAMETRES, JSON.stringify(PARAMETRES_DEFAUT));
-      appliquerThemeDocument(PARAMETRES_DEFAUT.theme, PARAMETRES_DEFAUT.langue);
-    } catch {}
+    notifierParametres(PARAMETRES_DEFAUT);
   }
 
   function detecterNouveautes(nouvellesFormations, nouveauxUtilisateurs, langueCourante = parametres.langue) {
