@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, useRef } from "react";
+import { useCallback, useEffect, useMemo, useState, useRef, createElement } from "react";
 import Link from "next/link";
 import { useRouter, usePathname } from "next/navigation";
 import {
@@ -30,14 +30,29 @@ import {
 } from "lucide-react";
 import styles from "./formateur.module.css";
 
-/* Icône « Assistant IA » : bulle + étincelles - version sans return( pour éviter l'erreur parsing ligne 35 */
-const IconeIA = ({ size = 22 }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
-    <path d="M5 4.5h10A3.5 3.5 0 0 1 18.5 8v5a3.5 3.5 0 0 1-3.5 3.5h-4.1l-3.5 3a.6.6 0 0 1-1-.46V16.5H5A3.5 3.5 0 0 1 1.5 13V8A3.5 3.5 0 0 1 5 4.5Z" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
-    <path d="M10 7.4l.95 2.25 2.25.95-2.25.95L10 13.8l-.95-2.25-2.25-.95 2.25-.95L10 7.4Z" fill="currentColor" />
-    <path d="M20.2 1.4l.6 1.4 1.4.6-1.4.6-.6 1.4-.6-1.4-1.4-.6 1.4-.6.6-1.4Z" fill="currentColor" />
-  </svg>
-);
+/* Icone Assistant IA : bulle + etincelles */
+/* Version SANS JSX et SANS destructuring : c'est elle qui causait les erreurs ligne 34-39 */
+function IconeIA(props) {
+  const size = props && props.size ? props.size : 22;
+  return createElement(
+    "svg",
+    { width: size, height: size, viewBox: "0 0 24 24", fill: "none", "aria-hidden": "true" },
+    createElement("path", {
+      d: "M5 4.5h10A3.5 3.5 0 0 1 18.5 8v5a3.5 3.5 0 0 1-3.5 3.5h-4.1l-3.5 3a.6.6 0 0 1-1-.46V16.5H5A3.5 3.5 0 0 1 1.5 13V8A3.5 3.5 0 0 1 5 4.5Z",
+      stroke: "currentColor",
+      strokeWidth: "1.6",
+      strokeLinejoin: "round",
+    }),
+    createElement("path", {
+      d: "M10 7.4l.95 2.25 2.25.95-2.25.95L10 13.8l-.95-2.25-2.25-.95 2.25-.95L10 7.4Z",
+      fill: "currentColor",
+    }),
+    createElement("path", {
+      d: "M20.2 1.4l.6 1.4 1.4.6-1.4.6-.6 1.4-.6-1.4-1.4-.6 1.4-.6.6-1.4Z",
+      fill: "currentColor",
+    })
+  );
+}
 
 function obtenirBaseApi() {
   const base = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api";
@@ -101,6 +116,7 @@ async function apiAi(endpoint, body) {
     throw new ApiError("Impossible de contacter le serveur. Vérifiez le backend.");
   }
   const data = await res.json().catch(() => ({}));
+  if (data?.reponse) return data;
   if (!res.ok) throw new ApiError(data.message || "Erreur IA", res.status);
   return data;
 }
@@ -373,7 +389,7 @@ export default function FormateurDashboard() {
       setDernierQuizIA(null);
       setDernierQuizFinalIA(null);
     } catch (err) {
-      setMessages((p) => [...p, { role: "ia", texte: "Erreur : " + err.message }]);
+      setMessages((p) => [...p, { role: "ia", texte: "Désolé, je n'ai pas pu effacer l'historique. Réessaie." }]);
     } finally {
       setEffacementHistorique(false);
     }
@@ -388,21 +404,28 @@ export default function FormateurDashboard() {
     setChatLoading(true);
     try {
       const token = obtenirToken();
+      if (!token) throw new Error("Session expirée. Reconnecte-toi.");
       const res = await fetch(`${API_AI}/ai/chat`, {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
         body: JSON.stringify({ message: texte, numFormation: formationCibleIA ? Number(formationCibleIA) : undefined }),
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.message || "Erreur IA");
-      if (data.compte) setCompteIA(data.compte);
-      setMessages((p) => [...p, { role: "ia", texte: data.reponse || "Pas de réponse" }]);
+      if (data?.compte) setCompteIA(data.compte);
+      const texteReponse = data?.reponse || data?.conseil || data?.texte || "";
+      if (texteReponse) {
+        setMessages((p) => [...p, { role: "ia", texte: texteReponse }]);
+      } else if (!res.ok) {
+        setMessages((p) => [...p, { role: "ia", texte: "Désolé, j'ai eu un petit souci 😅 Réessaie dans quelques secondes." }]);
+      } else {
+        setMessages((p) => [...p, { role: "ia", texte: "Je n'ai pas compris, tu peux reformuler ?" }]);
+      }
       if (data.action === "creer_formation" && data.formation) setDerniereFormationIA(data.formation);
       if (data.action === "creer_module" && data.module) setDernierModuleIA(data.module);
       if (data.action === "generer_quiz" && data.questions) setDernierQuizIA(data.questions);
       if (data.action === "quiz_final" && data.quizFinal) setDernierQuizFinalIA(data.quizFinal);
     } catch (err) {
-      setMessages((p) => [...p, { role: "ia", texte: "Erreur : " + err.message }]);
+      setMessages((p) => [...p, { role: "ia", texte: "Désolé, je n'arrive pas à joindre le serveur IA 😅 Vérifie que le backend est bien lancé, puis réessaie." }]);
     } finally {
       setChatLoading(false);
     }
