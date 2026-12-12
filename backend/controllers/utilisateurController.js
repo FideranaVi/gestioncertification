@@ -27,7 +27,8 @@ const obtenirUtilisateurs = async (req, res) => {
     const pageNumber = Math.max(1, parseInt(page) || 1);
     const limitNumber = Math.min(100, Math.max(1, parseInt(limit) || 10));
     const offset = (pageNumber - 1) * limitNumber;
-    const allowedSort = ["idUtilisateur", "nom", "prenom", "email", "role"];
+    // ✅ AJOUT : on peut trier par dateInscription
+    const allowedSort = ["idUtilisateur", "nom", "prenom", "email", "role", "dateInscription", "actif"];
     const sortColumn = allowedSort.includes(sortBy) ? sortBy : "idUtilisateur";
     const sortOrder = order.toUpperCase() === "ASC" ? "ASC" : "DESC";
     const where = {};
@@ -67,7 +68,9 @@ const obtenirStatistiquesUtilisateurs = async (req, res) => {
     const administrateurs = await Utilisateur.count({ where: { role: "administrateur" } });
     const formateurs = await Utilisateur.count({ where: { role: "formateur" } });
     const apprenants = await Utilisateur.count({ where: { role: "apprenant" } });
-    res.json({ total, administrateurs, formateurs, apprenants });
+    // ✅ AJOUT : pour que la carte Modules / Actifs du dashboard admin ne reste pas à 0 si le frontend les attend
+    const actifs = await Utilisateur.count({ where: { actif: true } });
+    res.json({ total, administrateurs, formateurs, apprenants, totalUtilisateurs: total, totalFormateurs: formateurs, totalApprenants: apprenants, totalActifs: actifs });
   } catch (error) {
     console.error(error);
     res.status(500).json({ message: "Erreur lors du calcul des statistiques." });
@@ -86,7 +89,7 @@ const obtenirUtilisateur = async (req, res) => {
 
 const ajouterUtilisateur = async (req, res) => {
   try {
-    const { nom, prenom, email, pwd, role } = req.body;
+    const { nom, prenom, email, pwd, role, dateInscription } = req.body;
     if (!nom?.trim() || !prenom?.trim() || !email?.trim() || !pwd || !role) {
       return res.status(400).json({ message: "Tous les champs sont obligatoires." });
     }
@@ -97,7 +100,9 @@ const ajouterUtilisateur = async (req, res) => {
     if (existant) return res.status(409).json({ message: "Cette adresse email est déjà utilisée." });
     const hash = await bcrypt.hash(pwd, 10);
     const utilisateur = await Utilisateur.create({
-      nom: nom.trim(), prenom: prenom.trim(), email: emailFinal, pwd: hash, role: rolePourBase(role)
+      nom: nom.trim(), prenom: prenom.trim(), email: emailFinal, pwd: hash, role: rolePourBase(role),
+      // ✅ AJOUT : si on envoie une date, on la garde, sinon NOW() du modèle
+      dateInscription: dateInscription ? new Date(dateInscription) : new Date()
     });
     const resultat = utilisateur.toJSON();
     delete resultat.pwd;
@@ -112,7 +117,7 @@ const modifierUtilisateur = async (req, res) => {
   try {
     const utilisateur = await Utilisateur.findByPk(req.params.id);
     if (!utilisateur) return res.status(404).json({ message: "Utilisateur introuvable." });
-    const { nom, prenom, email, pwd, role } = req.body;
+    const { nom, prenom, email, pwd, role, dateInscription, actif } = req.body;
     if (role && !roleValide(role)) return res.status(400).json({ message: "Rôle invalide." });
     if (email !== undefined) {
       const emailFinal = email.trim().toLowerCase();
@@ -124,6 +129,11 @@ const modifierUtilisateur = async (req, res) => {
     if (prenom !== undefined) modifications.prenom = prenom.trim();
     if (email !== undefined) modifications.email = email.trim().toLowerCase();
     if (role !== undefined) modifications.role = rolePourBase(role);
+    if (actif !== undefined) modifications.actif = actif === true || actif === 1 || actif === "1";
+    // ✅ AJOUT : on peut corriger la date d'inscription d'un ancien utilisateur si besoin
+    if (dateInscription !== undefined && dateInscription !== null && dateInscription !== "") {
+      modifications.dateInscription = new Date(dateInscription);
+    }
     if (pwd) {
       if (pwd.length < 8) return res.status(400).json({ message: "Le mot de passe doit contenir au moins 8 caractères." });
       modifications.pwd = await bcrypt.hash(pwd, 10);
