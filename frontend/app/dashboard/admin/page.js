@@ -75,7 +75,6 @@ const TRADUCTIONS = {
     overviewDesc:
       "L'admin supervise la plateforme. Il ne gère ni les certificats, ni les quiz. Il active / désactive utilisateurs et formations.",
     createTrainerBtn: "+ Créer un formateur",
-    settingsBtn: "Paramètres",
     statUsers: "Utilisateurs",
     statTrainers: "Formateurs",
     statLearners: "Apprenants",
@@ -167,7 +166,6 @@ const TRADUCTIONS = {
     overviewDesc:
       "The admin supervises the platform. It does not manage certificates or quizzes, and enables/disables users and courses.",
     createTrainerBtn: "+ Create a trainer",
-    settingsBtn: "Settings",
     statUsers: "Users",
     statTrainers: "Trainers",
     statLearners: "Learners",
@@ -1123,19 +1121,9 @@ export default function AdminDashboard() {
               <h2>{t.overview}</h2>
               <p>{t.overviewDesc}</p>
             </div>
-            <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", alignItems: "center" }}>
-              <button
-                type="button"
-                className={styles.backButton}
-                onClick={() => setModalParametres(true)}
-                style={{ cursor: "pointer", gap: "6px" }}
-              >
-                <Settings size={16} /> {t.settingsBtn}
-              </button>
-              <Link href="/dashboard/admin/utilisateurs/ajouter" className={styles.backButton}>
-                {t.createTrainerBtn}
-              </Link>
-            </div>
+            <Link href="/dashboard/admin/utilisateurs/ajouter" className={styles.backButton}>
+              {t.createTrainerBtn}
+            </Link>
           </div>
 
           {erreur && <div className={styles.errorMessage}>{erreur}</div>}
