@@ -30,27 +30,14 @@ import {
 } from "lucide-react";
 import styles from "./formateur.module.css";
 
-/* Icône « Assistant IA » : bulle de discussion + étincelles */
-function IconeIA({ size = 22 }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <path
-        d="M5 4.5h10A3.5 3.5 0 0 1 18.5 8v5a3.5 3.5 0 0 1-3.5 3.5h-4.1l-3.5 3a.6.6 0 0 1-1-.46V16.5H5A3.5 3.5 0 0 1 1.5 13V8A3.5 3.5 0 0 1 5 4.5Z"
-        stroke="currentColor"
-        strokeWidth="1.6"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M10 7.4l.95 2.25 2.25.95-2.25.95L10 13.8l-.95-2.25-2.25-.95 2.25-.95L10 7.4Z"
-        fill="currentColor"
-      />
-      <path
-        d="M20.2 1.4l.6 1.4 1.4.6-1.4.6-.6 1.4-.6-1.4-1.4-.6 1.4-.6.6-1.4Z"
-        fill="currentColor"
-      />
-    </svg>
-  );
-}
+/* Icône « Assistant IA » : bulle + étincelles - version sans return( pour éviter l'erreur parsing ligne 35 */
+const IconeIA = ({ size = 22 }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+    <path d="M5 4.5h10A3.5 3.5 0 0 1 18.5 8v5a3.5 3.5 0 0 1-3.5 3.5h-4.1l-3.5 3a.6.6 0 0 1-1-.46V16.5H5A3.5 3.5 0 0 1 1.5 13V8A3.5 3.5 0 0 1 5 4.5Z" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
+    <path d="M10 7.4l.95 2.25 2.25.95-2.25.95L10 13.8l-.95-2.25-2.25-.95 2.25-.95L10 7.4Z" fill="currentColor" />
+    <path d="M20.2 1.4l.6 1.4 1.4.6-1.4.6-.6 1.4-.6-1.4-1.4-.6 1.4-.6.6-1.4Z" fill="currentColor" />
+  </svg>
+);
 
 function obtenirBaseApi() {
   const base = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api";
@@ -100,7 +87,6 @@ async function apiRequest(endpoint, options = {}) {
   return data;
 }
 
-/* Appel POST vers les routes IA (/api/ai/...) */
 async function apiAi(endpoint, body) {
   const token = obtenirToken();
   if (!token) throw new ApiError("Votre session a expiré.", 401);
@@ -110,6 +96,23 @@ async function apiAi(endpoint, body) {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
       body: JSON.stringify(body),
+    });
+  } catch {
+    throw new ApiError("Impossible de contacter le serveur. Vérifiez le backend.");
+  }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new ApiError(data.message || "Erreur IA", res.status);
+  return data;
+}
+
+async function apiAiGeneral(endpoint, method = "GET") {
+  const token = obtenirToken();
+  if (!token) throw new ApiError("Votre session a expiré.", 401);
+  let res;
+  try {
+    res = await fetch(`${API_AI}${endpoint}`, {
+      method,
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
     });
   } catch {
     throw new ApiError("Impossible de contacter le serveur. Vérifiez le backend.");
@@ -243,17 +246,10 @@ function lireNotificationsVues() {
   try { return JSON.parse(localStorage.getItem("notificationsVuesFormateur") || "[]"); } catch { return []; }
 }
 
-/* ============================================================
-   CORRECTION IA : on GARDE maintenant le contenu complet généré
-   par l'IA (blocs / leçons + quizFin + ressources).
-   Avant : contenu était remplacé par "[]" -> le backend répondait
-   « Ajoute au moins une leçon » pour chaque module.
-   ============================================================ */
 function normaliserModulesIA(formationIA) {
   const brut = formationIA?.modules || formationIA?.Modules || formationIA?.chapitres || formationIA?.lessons || [];
   if (!Array.isArray(brut)) return [];
   return brut.map((m, i) => {
-    // contenu peut être un objet (cas normal de l'IA), une chaîne JSON, ou un tableau
     let contenuObj = m.contenu;
     if (typeof contenuObj === "string") {
       try { contenuObj = JSON.parse(contenuObj); }
@@ -261,8 +257,6 @@ function normaliserModulesIA(formationIA) {
     }
     if (Array.isArray(contenuObj)) contenuObj = { type: "texte", texte: "", blocs: [], contenus: contenuObj };
     if (!contenuObj || typeof contenuObj !== "object") contenuObj = { type: "texte", texte: "", blocs: [] };
-
-    // ressources vidéo / pdf / lien (ancien format conservé : lienSuggere, lien, url)
     const ressourcesBrutes =
       Array.isArray(contenuObj.contenus) && contenuObj.contenus.length
         ? contenuObj.contenus
@@ -275,11 +269,9 @@ function normaliserModulesIA(formationIA) {
         url: c.url || c.lienSuggere || c.lien || "",
       }))
       .filter((c) => c.url);
-
     const titreModule = String(m.titreModule || m.titre || m.nomModule || m.nom || `Module ${i + 1}`).slice(0, 150);
     const descriptionModule = String(m.descriptionModule || m.description || m.resume || "").slice(0, 250);
     const ordre = Number(m.ordre ?? m.ordreModule ?? i + 1) || i + 1;
-
     return {
       titreModule,
       descriptionModule,
@@ -291,7 +283,6 @@ function normaliserModulesIA(formationIA) {
         contenus: ressources,
         quizFin: Array.isArray(contenuObj.quizFin) ? contenuObj.quizFin : [],
       },
-      // champs gardés pour compatibilité avec l'ancien code
       titre: titreModule.slice(0, 100),
       description: descriptionModule,
       ordreModule: ordre,
@@ -303,7 +294,6 @@ function normaliserModulesIA(formationIA) {
 export default function FormateurDashboard() {
   const router = useRouter();
   const pathname = usePathname();
-  // Le lien actif correspond à la vraie URL
   const estActifLien = (href) => pathname === href ? styles.active : "";
   const [formations, setFormations] = useState([]);
   const [modules, setModules] = useState([]);
@@ -327,7 +317,6 @@ export default function FormateurDashboard() {
   const fileRef = useRef(null);
   const notifRef = useRef(null);
 
-  // ===== CHATBOT IA =====
   const [chatOuvert, setChatOuvert] = useState(false);
   const [messages, setMessages] = useState([
     { role: "ia", texte: "Bonjour, comment je peux vous aider ? Formation, module ou quiz ?" },
@@ -339,7 +328,6 @@ export default function FormateurDashboard() {
   const [dernierQuizIA, setDernierQuizIA] = useState(null);
   const [creationIA, setCreationIA] = useState(false);
   const [progressionIA, setProgressionIA] = useState("");
-  // formation existante concernée (ajout de module / quiz final) + options du quiz final
   const [formationCibleIA, setFormationCibleIA] = useState("");
   const [dernierQuizFinalIA, setDernierQuizFinalIA] = useState(null);
   const [enregistrementIA, setEnregistrementIA] = useState(false);
@@ -347,10 +335,49 @@ export default function FormateurDashboard() {
   const [nbQuestionsFinal, setNbQuestionsFinal] = useState(10);
   const [difficulteFinal, setDifficulteFinal] = useState("mixte");
   const chatFinRef = useRef(null);
+  const [compteIA, setCompteIA] = useState(null);
+  const [historiqueCharge, setHistoriqueCharge] = useState(false);
+  const [effacementHistorique, setEffacementHistorique] = useState(false);
 
   useEffect(() => {
     chatFinRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, chatOuvert]);
+
+  useEffect(() => {
+    if (!chatOuvert || historiqueCharge) return;
+    let annule = false;
+    (async () => {
+      try {
+        const data = await apiAiGeneral("/ai/historique", "GET");
+        if (annule) return;
+        if (data?.compte) setCompteIA(data.compte);
+        const hist = Array.isArray(data?.historique) ? data.historique : [];
+        if (hist.length > 0) {
+          setMessages(hist.map((h) => ({ role: h.role === "assistant" ? "ia" : "moi", texte: h.content || h.texte || "" })));
+        }
+      } catch {}
+      finally { if (!annule) setHistoriqueCharge(true); }
+    })();
+    return () => { annule = true; };
+  }, [chatOuvert, historiqueCharge]);
+
+  async function effacerHistoriqueIA() {
+    if (effacementHistorique) return;
+    if (!window.confirm("Effacer tout l'historique de ce chat ?")) return;
+    setEffacementHistorique(true);
+    try {
+      await apiAiGeneral("/ai/historique", "DELETE");
+      setMessages([{ role: "ia", texte: "Bonjour, comment je peux vous aider ? Formation, module ou quiz ?" }]);
+      setDerniereFormationIA(null);
+      setDernierModuleIA(null);
+      setDernierQuizIA(null);
+      setDernierQuizFinalIA(null);
+    } catch (err) {
+      setMessages((p) => [...p, { role: "ia", texte: "Erreur : " + err.message }]);
+    } finally {
+      setEffacementHistorique(false);
+    }
+  }
 
   async function envoyerMessageChat(e) {
     e?.preventDefault();
@@ -368,6 +395,7 @@ export default function FormateurDashboard() {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.message || "Erreur IA");
+      if (data.compte) setCompteIA(data.compte);
       setMessages((p) => [...p, { role: "ia", texte: data.reponse || "Pas de réponse" }]);
       if (data.action === "creer_formation" && data.formation) setDerniereFormationIA(data.formation);
       if (data.action === "creer_module" && data.module) setDernierModuleIA(data.module);
@@ -380,19 +408,14 @@ export default function FormateurDashboard() {
     }
   }
 
-  /* CORRECTION IA : le contenu complet (blocs + quizFin + ressources) est envoyé
-     sous forme d'OBJET, exactement comme la page « Créer un module ». */
   async function creerUnModuleIA(moduleIA, numFormation) {
     const titreModule = String(moduleIA.titreModule || moduleIA.titre || "").slice(0, 150);
     const descriptionModule = String(moduleIA.descriptionModule || moduleIA.description || "").slice(0, 250);
     const ordre = Number(moduleIA.ordre || moduleIA.ordreModule || 1) || 1;
-
-    // sécurité : si on reçoit un module non normalisé, on le normalise ici
     const moduleNormalise =
       moduleIA.contenu && typeof moduleIA.contenu === "object" && !Array.isArray(moduleIA.contenu)
         ? moduleIA
         : normaliserModulesIA({ modules: [moduleIA] })[0];
-
     const payload = {
       titreModule,
       descriptionModule,
@@ -421,13 +444,11 @@ export default function FormateurDashboard() {
       const created = res.formation || res.data || res;
       const numFormation = created?.numFormation ?? created?.idFormation ?? created?.id ?? created?.num_formation;
       if (!numFormation) throw new Error("Formation créée mais numFormation introuvable dans la réponse du backend.");
-
       const modulesIA = normaliserModulesIA(derniereFormationIA);
       if (modulesIA.length === 0) {
         afficherMessage("Formation créée, mais l'IA n'a proposé aucun module.", "erreur");
         setCreationIA(false); setProgressionIA(""); return;
       }
-
       let crees = 0;
       const echecs = [];
       for (let i = 0; i < modulesIA.length; i++) {
@@ -439,8 +460,6 @@ export default function FormateurDashboard() {
           echecs.push(`${modulesIA[i].titreModule} → ${err.message}`);
         }
       }
-
-      // quiz final (évaluation du certificat) généré à partir des modules créés
       let infoQuizFinal = "";
       let erreurQuizFinal = "";
       if (quizFinalAuto && crees > 0) {
@@ -456,12 +475,10 @@ export default function FormateurDashboard() {
           erreurQuizFinal = err.message;
         }
       }
-
       await chargerDashboard();
       setDerniereFormationIA(null);
       setChatOuvert(false);
       setProgressionIA("");
-
       if (echecs.length > 0) {
         afficherMessage(`Formation créée, mais ${echecs.length} module(s) non créé(s) : ${echecs.join(" | ")}${infoQuizFinal}${erreurQuizFinal ? ` Quiz final non créé : ${erreurQuizFinal}` : ""}`, "erreur");
       } else if (erreurQuizFinal) {
@@ -490,7 +507,6 @@ export default function FormateurDashboard() {
     router.push("/dashboard/formateur/quiz/creer?ia=1");
   }
 
-  /* Ajoute le module généré par l'IA à une formation DÉJÀ créée (ordre = dernier module + 1) */
   async function ajouterModuleIAALaFormation() {
     if (!dernierModuleIA || creationIA) return;
     if (!formationCibleIA) {
@@ -521,7 +537,6 @@ export default function FormateurDashboard() {
     }
   }
 
-  /* Enregistre le quiz final généré par le chat (évaluation du certificat) */
   async function enregistrerQuizFinalIA() {
     if (!dernierQuizFinalIA || enregistrementIA) return;
     setEnregistrementIA(true);
@@ -748,15 +763,8 @@ export default function FormateurDashboard() {
         <header className={styles.topbar}>
           <div><span className={styles.topbarSubtitle}>Votre espace de travail</span><h1>Tableau de bord</h1></div>
           <div style={{ display: "flex", gap: "10px", alignItems: "center" }}>
-            {/* Notifications */}
             <div ref={notifRef} className={styles.notifWrap}>
-              <button
-                type="button"
-                onClick={basculerNotifications}
-                aria-label="Notifications"
-                title="Notifications"
-                className={`${styles.notifButton} ${showNotifications ? styles.notifButtonOpen : ""}`}
-              >
+              <button type="button" onClick={basculerNotifications} aria-label="Notifications" title="Notifications" className={`${styles.notifButton} ${showNotifications ? styles.notifButtonOpen : ""}`}>
                 <Bell size={20} strokeWidth={2.1} />
                 {badgeNotifications && <span className={styles.notifBadge}>{badgeNotifications}</span>}
               </button>
@@ -770,12 +778,7 @@ export default function FormateurDashboard() {
                     <p className={styles.notifEmpty}>Aucune notification pour le moment.</p>
                   ) : (
                     notifications.map((n) => (
-                      <Link
-                        key={n.id}
-                        href={n.lien}
-                        onClick={() => setShowNotifications(false)}
-                        className={`${styles.notifItem} ${notificationsVues.includes(n.id) ? "" : styles.notifItemNew}`}
-                      >
+                      <Link key={n.id} href={n.lien} onClick={() => setShowNotifications(false)} className={`${styles.notifItem} ${notificationsVues.includes(n.id) ? "" : styles.notifItemNew}`}>
                         <span className={`${styles.notifIcon} ${n.type === "desactivee" ? styles.notifIconDesactivee : n.type === "inscription" ? styles.notifIconInscription : styles.notifIconCertificat}`}>
                           {n.type === "desactivee" ? <ShieldAlert size={18} /> : n.type === "inscription" ? <Users size={18} /> : <Award size={18} />}
                         </span>
@@ -790,7 +793,6 @@ export default function FormateurDashboard() {
                 </div>
               )}
             </div>
-
             <button type="button" className={styles.topAssistantButton} onClick={() => setChatOuvert(true)}><IconeIA size={18} /> Assistant IA<span className={styles.assistantDot} /></button>
             <button type="button" className={styles.topProfileButton} onClick={() => setShowProfil(true)}>
               <div className={styles.topbarUser}>
@@ -951,7 +953,6 @@ export default function FormateurDashboard() {
         </div>
       )}
 
-      {/* ===== ASSISTANT IA ===== */}
       {!chatOuvert && (
         <button type="button" className={styles.chatFab} onClick={() => setChatOuvert(true)} title="Ouvrir l'assistant IA">
           <span className={styles.aiBadge}><IconeIA size={22} /></span><span>Assistant IA</span><span className={styles.chatFabDot} />
@@ -960,16 +961,20 @@ export default function FormateurDashboard() {
       {chatOuvert && (
         <div className={styles.chatBox}>
           <div className={styles.chatHeader}>
-            <div className={styles.chatHeaderTitle}><span className={styles.chatHeaderIcon}><IconeIA size={22} /></span><div><strong>Assistant IA</strong><small>Formation • Module • Quiz</small></div></div>
-            <button type="button" onClick={() => setChatOuvert(false)} className={styles.chatClose} aria-label="Fermer l'assistant"><X size={18} /></button>
+            <div className={styles.chatHeaderTitle}><span className={styles.chatHeaderIcon}><IconeIA size={22} /></span><div><strong>Assistant IA</strong><small>Formation • Module • Quiz{compteIA?.nom || compteIA?.prenom ? ` • ${[compteIA.prenom, compteIA.nom].filter(Boolean).join(" ")}` : ""}</small></div></div>
+            <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+              <button type="button" onClick={effacerHistoriqueIA} disabled={effacementHistorique} className={styles.chatClose} title="Effacer l'historique de ce chat" aria-label="Effacer l'historique">{effacementHistorique ? "..." : "Effacer"}</button>
+              <button type="button" onClick={() => setChatOuvert(false)} className={styles.chatClose} aria-label="Fermer l'assistant"><X size={18} /></button>
+            </div>
           </div>
+          {compteIA?.email && (
+            <div style={{ padding: "6px 12px", fontSize: 12, color: "#65676b", borderBottom: "1px solid #e4e6eb" }}>
+              Connecté en tant que : <strong style={{ color: "#1c1e21" }}>{compteIA.email}</strong> — cet historique appartient à ce compte uniquement.
+            </div>
+          )}
           <div style={{ padding: "8px 12px", borderBottom: "1px solid #e4e6eb", display: "flex", flexDirection: "column", gap: 4 }}>
             <label style={{ fontSize: 12, color: "#65676b" }}>Formation concernée (pour ajouter un module ou créer son quiz final)</label>
-            <select
-              value={formationCibleIA}
-              onChange={(e) => setFormationCibleIA(e.target.value)}
-              style={{ padding: "6px 8px", border: "1px solid #e4e6eb", borderRadius: 8, background: "#fff", color: "#1c1e21", fontSize: 13 }}
-            >
+            <select value={formationCibleIA} onChange={(e) => setFormationCibleIA(e.target.value)} style={{ padding: "6px 8px", border: "1px solid #e4e6eb", borderRadius: 8, background: "#fff", color: "#1c1e21", fontSize: 13 }}>
               <option value="">Aucune (nouvelle formation)</option>
               {formations.filter(estActif).map((f) => (
                 <option key={f.numFormation} value={f.numFormation}>{f.titre}</option>
@@ -978,7 +983,7 @@ export default function FormateurDashboard() {
           </div>
           <div className={styles.chatMessages}>
             {messages.map((m, i) => (
-              <div key={i} className={m.role === "moi" ? styles.msgMoi : styles.msgIA}>{m.texte}</div>
+              <div key={i} className={m.role === "moi" ? styles.msgMoi : styles.msgIA} style={{ whiteSpace: "pre-wrap" }}>{m.texte}</div>
             ))}
             {chatLoading && <div className={styles.msgIA}>L&apos;IA écrit...</div>}
             <div ref={chatFinRef} />
@@ -994,20 +999,9 @@ export default function FormateurDashboard() {
                   </label>
                   {quizFinalAuto && (
                     <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-                      <input
-                        type="number"
-                        min={3}
-                        max={30}
-                        value={nbQuestionsFinal}
-                        onChange={(e) => setNbQuestionsFinal(e.target.value)}
-                        style={{ width: 64, padding: "5px 8px", border: "1px solid #e4e6eb", borderRadius: 8 }}
-                      />
+                      <input type="number" min={3} max={30} value={nbQuestionsFinal} onChange={(e) => setNbQuestionsFinal(e.target.value)} style={{ width: 64, padding: "5px 8px", border: "1px solid #e4e6eb", borderRadius: 8 }} />
                       <span>questions</span>
-                      <select
-                        value={difficulteFinal}
-                        onChange={(e) => setDifficulteFinal(e.target.value)}
-                        style={{ padding: "5px 8px", border: "1px solid #e4e6eb", borderRadius: 8, background: "#fff" }}
-                      >
+                      <select value={difficulteFinal} onChange={(e) => setDifficulteFinal(e.target.value)} style={{ padding: "5px 8px", border: "1px solid #e4e6eb", borderRadius: 8, background: "#fff" }}>
                         <option value="mixte">Difficulté mixte</option>
                         <option value="facile">Facile</option>
                         <option value="moyen">Moyen</option>
@@ -1028,13 +1022,7 @@ export default function FormateurDashboard() {
               <p>Module prêt : <strong>{dernierModuleIA.titreModule || dernierModuleIA.titre}</strong></p>
               {creationIA && <p style={{ color: "#4a6b8a" }}>{progressionIA}</p>}
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                <button
-                  type="button"
-                  onClick={ajouterModuleIAALaFormation}
-                  disabled={creationIA || !formationCibleIA}
-                  title={formationCibleIA ? "Ajouter ce module à la formation choisie" : "Choisis d'abord la formation concernée en haut du chat"}
-                  className={styles.primaryButton}
-                >
+                <button type="button" onClick={ajouterModuleIAALaFormation} disabled={creationIA || !formationCibleIA} title={formationCibleIA ? "Ajouter ce module à la formation choisie" : "Choisis d'abord la formation concernée en haut du chat"} className={styles.primaryButton}>
                   {creationIA ? "Ajout en cours..." : "Ajouter à la formation choisie"}
                 </button>
                 <button type="button" onClick={utiliserModuleIA} className={styles.primaryButton}>Utiliser ce module</button>
@@ -1053,10 +1041,7 @@ export default function FormateurDashboard() {
             const f = formations.find((x) => String(x.numFormation) === String(dernierQuizFinalIA.numFormation));
             return (
               <div className={styles.chatAction}>
-                <p>
-                  Quiz final prêt{f ? <> pour <strong>{f.titre}</strong></> : null} : <strong>{qs.length} questions</strong>
-                  {" "}({nb("facile")} facile(s), {nb("moyen")} moyenne(s), {nb("difficile")} difficile(s))
-                </p>
+                <p>Quiz final prêt{f ? <> pour <strong>{f.titre}</strong></> : null} : <strong>{qs.length} questions</strong> ({nb("facile")} facile(s), {nb("moyen")} moyenne(s), {nb("difficile")} difficile(s))</p>
                 <button type="button" onClick={enregistrerQuizFinalIA} disabled={enregistrementIA} className={styles.primaryButton}>
                   {enregistrementIA ? "Enregistrement..." : "Enregistrer comme quiz final"}
                 </button>

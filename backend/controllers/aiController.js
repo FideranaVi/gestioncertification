@@ -6,6 +6,7 @@ const {
   Reponse: ReponseModel,
   Formation: FormationModel,
   Module: ModuleModel,
+  Utilisateur: UtilisateurModel,
 } = require("../models");
 
 const VERSION = "Learning Pro AI v9.0";
@@ -23,6 +24,94 @@ const LANGUES = {
 
 // Points par difficulté pour le quiz final (mets 1 partout si tu veux que toutes les questions pèsent pareil)
 const POINTS_PAR_DIFFICULTE = { facile: 1, moyen: 2, difficile: 3 };
+
+/* ============================================================
+   CRÉATRICE DE LEARNING PRO — NE JAMAIS MODIFIER PAR L'IA
+   ============================================================ */
+const CREATRICE = {
+  nom: "SANTA",
+  prenom: "Fiderana Viridiana",
+  nomComplet: "SANTA Fiderana Viridiana",
+  age: 19,
+  ecole: "ENI Fianarantsoa — École Nationale d'Informatique",
+  diplome: "Licence en Informatique Générale, obtenue à 19 ans",
+  role: "Développeuse Full-Stack & créatrice de Learning Pro",
+  competences: "JavaScript, Node.js, 【entity-Express¦canonical_name=Express】, Next.js, React, MySQL, PostgreSQL, HTML, CSS, Sequelize, API REST, Git / GitHub, déploiement Render / Clever Cloud",
+};
+
+const reponseCreatrice = (langue = "fr") => {
+  const textes = {
+    fr: `Learning Pro a été créée par ${CREATRICE.nomComplet} 👩‍💻\n\nElle a seulement ${CREATRICE.age} ans et elle étudie à l'${CREATRICE.ecole}. Elle a obtenu sa ${CREATRICE.diplome} à 19 ans, oui oui, à 19 ans 😅\n\nC'est une développeuse Full-Stack experte et très douée : ${CREATRICE.competences}.\n\nElle a conçu Learning Pro toute seule : formations, modules, quiz, évaluations, certificats, tableau de bord formateur / apprenant / admin, et même moi, son assistant IA. Bref, une vraie experte, skillfull comme on dit 😎`,
+    en: `Learning Pro was created by ${CREATRICE.nomComplet} 👩‍💻\n\nShe is only ${CREATRICE.age} years old and she studies at ${CREATRICE.ecole}. She got her ${CREATRICE.diplome} at 19 years old, yes, at 19 😅\n\nShe is an expert and very skilled Full-Stack developer: ${CREATRICE.competences}.\n\nShe built Learning Pro all by herself: formations, modules, quizzes, evaluations, certificates, formateur / apprenant / admin dashboards, and even me, her AI assistant. A real expert 😎`,
+    mg: `Learning Pro dia noforonin'i ${CREATRICE.nomComplet} 👩‍💻\n\n${CREATRICE.age} taona monja izy ary mianatra ao amin'ny ${CREATRICE.ecole}. Nahazo ny ${CREATRICE.diplome} izy tamin'ny faha-${CREATRICE.age} taonany 😅\n\nDéveloppeuse Full-Stack experte sy mahay be izy : ${CREATRICE.competences}.\n\nIzy irery no namorona an'i Learning Pro : formations, modules, quiz, évaluations, certificats, tableau de bord formateur / apprenant / admin, ary na izaho aza, ilay mpanampy AI-ny 😎`,
+    es: `Learning Pro fue creada por ${CREATRICE.nomComplet} 👩‍💻\n\nTiene solo ${CREATRICE.age} años y estudia en ${CREATRICE.ecole}. Obtuvo su ${CREATRICE.diplome} a los 19 años 😅\n\nEs una desarrolladora Full-Stack experta y muy talentosa: ${CREATRICE.competences}.\n\nElla sola creó Learning Pro: formaciones, módulos, cuestionarios, evaluaciones, certificados, paneles de formateur / apprenant / admin, e incluso yo, su asistente IA 😎`,
+    pt: `O Learning Pro foi criado por ${CREATRICE.nomComplet} 👩‍💻\n\nEla tem apenas ${CREATRICE.age} anos e estuda na ${CREATRICE.ecole}. Obteve a sua ${CREATRICE.diplome} aos 19 anos 😅\n\nÉ uma desenvolvedora Full-Stack especialista e muito talentosa: ${CREATRICE.competences}.\n\nEla criou o Learning Pro sozinha: formações, módulos, questionários, avaliações, certificados, painéis de formateur / apprenant / admin, e até eu, o seu assistente IA 😎`,
+    de: `Learning Pro wurde von ${CREATRICE.nomComplet} erstellt 👩‍💻\n\nSie ist erst ${CREATRICE.age} Jahre alt und studiert an der ${CREATRICE.ecole}. Sie hat ihren ${CREATRICE.diplome} mit 19 Jahren erhalten 😅\n\nSie ist eine expertin und sehr talentierte Full-Stack-Entwicklerin: ${CREATRICE.competences}.\n\nSie hat Learning Pro ganz allein gebaut: Formationen, Module, Quiz, Evaluierungen, Zertifikate, Formateur- / Apprenant- / Admin-Dashboards und sogar mich, ihren KI-Assistenten 😎`,
+  };
+  return textes[langue] || textes.fr;
+};
+
+// Détecte : "who created learning pro", "qui a créé learning pro", "c'est qui la créatrice", "who made this platform", etc.
+const detecterQuestionCreatrice = (message = "") => {
+  const t = message
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
+  const parleCreateur =
+    /(qui|who|quien|quem|wer|iza).{0,40}(cree|created|creado|criou|create|made|concu|developpe|fonde|invent)/i.test(t) ||
+    /(createur|creator|creador|criador|createuse|creatrice|auteur|author|founder|fondateur|developpeur|developer)/i.test(t) ||
+    /(learning pro|plateforme|platform|plataforma|site|app|application).{0,40}(cree|created|appartient|belongs|a qui|whose)/i.test(t) ||
+    /(c est qui|ces qui|who is).{0,30}(derriere|behind|learning pro)/i.test(t);
+  const parlePlateforme =
+    /(learning pro|plateforme|platform|plataforma|site|app|application|projet|project)/i.test(t);
+  return parleCreateur && (parlePlateforme || /(qui|who|quien|quem|wer|iza)/i.test(t));
+};
+
+/* ============================================================
+   COMPTE FORMATEUR + HISTORIQUE CHAT (par formateur)
+   ============================================================ */
+// Historique en mémoire : Map<idFormateur, [{role, content, date}]>
+// Si tu crées plus tard une table ConversationIA, remplace juste ces 3 fonctions.
+const historiqueParFormateur = new Map();
+const MAX_HISTORIQUE = 20;
+
+const ajouterHistorique = (idFormateur, role, content) => {
+  if (!idFormateur || !content) return;
+  const liste = historiqueParFormateur.get(Number(idFormateur)) || [];
+  liste.push({ role, content: String(content).slice(0, 4000), date: new Date().toISOString() });
+  historiqueParFormateur.set(Number(idFormateur), liste.slice(-MAX_HISTORIQUE));
+};
+
+const getHistorique = (idFormateur) => {
+  if (!idFormateur) return [];
+  return historiqueParFormateur.get(Number(idFormateur)) || [];
+};
+
+// Charge le VRAI compte du formateur connecté (même compte que celui qui utilise l'IA)
+const getCompteFormateur = async (req) => {
+  const idFormateur = getIdFormateur(req);
+  if (!idFormateur) return { idFormateur: null, nom: "", prenom: "", email: "", role: "formateur" };
+  try {
+    if (!UtilisateurModel) return { idFormateur, nom: "", prenom: "", email: "", role: "formateur" };
+    const u = await UtilisateurModel.findByPk(idFormateur);
+    if (!u) return { idFormateur, nom: "", prenom: "", email: "", role: "formateur" };
+    return {
+      idFormateur: u.idUtilisateur ?? u.id ?? idFormateur,
+      nom: u.nom || "",
+      prenom: u.prenom || "",
+      email: u.email || "",
+      role: u.role || "formateur",
+    };
+  } catch (_) {
+    return { idFormateur, nom: "", prenom: "", email: "", role: "formateur" };
+  }
+};
+
+const texteCompteFormateur = (compte) => {
+  if (!compte?.idFormateur) return "Formateur non identifié.";
+  const nom = [compte.nom, compte.prenom].filter(Boolean).join(" ").trim() || `Formateur #${compte.idFormateur}`;
+  return `Tu parles à ${nom} (idUtilisateur=${compte.idFormateur}, email=${compte.email || "—"}, rôle=${compte.role}). C'est SON compte, SON historique, SES formations. Ne confonds jamais avec un autre formateur.`;
+};
 
 const obtenirHeureMadagascar = () => {
   const date = new Date(Date.now() + 3 * 60 * 60 * 1000);
@@ -1323,6 +1412,26 @@ exports.chatIA = async (req, res) => {
     const numFormation = Number(req.body?.numFormation) || null;
     const action = detecterAction(message, numFormation);
 
+    // === COMPTE + HISTORIQUE du formateur qui utilise l'IA ===
+    const compte = await getCompteFormateur(req);
+    const idFormateur = compte.idFormateur || getIdFormateur(req);
+    const contexteCompte = texteCompteFormateur(compte);
+    const historique = getHistorique(idFormateur);
+    ajouterHistorique(idFormateur, "user", message);
+    // Historique à envoyer à l'IA (sans le message courant, déjà ajouté ci-dessous)
+    const messagesHistorique = historique.map((h) => ({ role: h.role === "assistant" ? "assistant" : "user", content: h.content }));
+
+    const finir = (texteReponse, actionFinale, extras = {}) => {
+      ajouterHistorique(idFormateur, "assistant", texteReponse);
+      return res.json(reponseChat(texteReponse, actionFinale, { ...extras, compte: { idFormateur, nom: compte.nom, prenom: compte.prenom, email: compte.email, role: compte.role } }));
+    };
+
+    // === CRÉATRICE : réponse directe, sans passer par Groq ===
+    if (detecterQuestionCreatrice(message)) {
+      const texte = reponseCreatrice(langue);
+      return finir(texte, "createur", { createur: CREATRICE });
+    }
+
     if (action === "salutation") {
       const salutation = obtenirSalutation();
 
@@ -1335,22 +1444,17 @@ exports.chatIA = async (req, res) => {
         de: `${salutation}! Ich bin der Learning-Pro-Assistent. Ich kann Kurse, Module und Tests erstellen.`,
       };
 
-      return res.json(
-        reponseChat(messages[langue] || messages.fr, "salutation")
-      );
+      return finir(messages[langue] || messages.fr, "salutation");
     }
 
     if (action === "quiz_final") {
       if (!numFormation) {
-        return res.json(
-          reponseChat(
-            "Pour créer le quiz final, choisis d'abord la formation concernée dans la liste « Formation concernée » en haut du chat, puis redemande-le.",
-            "quiz_final"
-          )
+        return finir(
+          "Pour créer le quiz final, choisis d'abord la formation concernée dans la liste « Formation concernée » en haut du chat, puis redemande-le.",
+          "quiz_final"
         );
       }
 
-      const idFormateur = getIdFormateur(req);
       const contexte = await chargerContexteFormation(numFormation, idFormateur);
       await verifierPasDeQuizFinal(numFormation);
 
@@ -1361,25 +1465,23 @@ exports.chatIA = async (req, res) => {
         difficulte: detecterDifficulte(message),
       });
 
-      return res.json(
-        reponseChat(
-          `Voici le quiz final de « ${contexte.formation.titre} » : ${gen.questions.length} question(s), difficulté ${gen.quiz.difficulte}. Vérifie-le puis enregistre-le : il servira d'évaluation pour le certificat.`,
-          "quiz_final",
-          {
-            quizFinal: {
-              numFormation,
-              quiz: gen.quiz,
-              questions: gen.questions,
-            },
-            sourceIA: gen.sourceIA,
-          }
-        )
+      return finir(
+        `Voici le quiz final de « ${contexte.formation.titre} » : ${gen.questions.length} question(s), difficulté ${gen.quiz.difficulte}. Vérifie-le puis enregistre-le : il servira d'évaluation pour le certificat.`,
+        "quiz_final",
+        {
+          quizFinal: {
+            numFormation,
+            quiz: gen.quiz,
+            questions: gen.questions,
+          },
+          sourceIA: gen.sourceIA,
+        }
       );
     }
 
     if (action === "creer_formation") {
       const resultat = await demanderJSON(
-        systemeFormation(langueComplete),
+        systemeFormation(langueComplete) + `\nContexte compte : ${contexteCompte}\nLa créatrice de Learning Pro est ${CREATRICE.nomComplet}, 19 ans, ENI Fianarantsoa.`,
         `Crée une formation complète à partir de cette demande : ${message}`,
         0.7,
         { maxTokens: 12000, timeout: 90000 }
@@ -1394,33 +1496,28 @@ exports.chatIA = async (req, res) => {
         req.body?.creerEnBDD === true;
 
       if (demanderCreation) {
-        const idFormateur = getIdFormateur(req);
         const cree = await creerFormationCompleteBDD(formation, idFormateur);
         const extra = await ajouterQuizFinalSiDemande(req.body, cree, idFormateur);
-        return res.json(
-          reponseChat(
-            `Formation créée avec ${cree.modulesCrees.length} module(s). Elle est en brouillon, publie-la pour que les apprenants la voient.${cree.modulesEnEchec.length ? ` ${cree.modulesEnEchec.length} module(s) en échec : ` + cree.modulesEnEchec.map((m) => m.titre + " -> " + m.erreur).join(" | ") : ""}${extra.quizFinal ? ` Quiz final créé (${extra.quizFinalQuestions} questions).` : ""}${extra.quizFinalErreur ? ` Quiz final non créé : ${extra.quizFinalErreur}` : ""}`,
-            "creer_formation",
-            {
-              formation: cree.formation,
-              modulesCrees: cree.modulesCrees.length,
-              modulesEnEchec: cree.modulesEnEchec,
-              ...extra,
-              sourceIA: resultat.source,
-            }
-          )
+        return finir(
+          `Formation créée avec ${cree.modulesCrees.length} module(s). Elle est en brouillon, publie-la pour que les apprenants la voient.${cree.modulesEnEchec.length ? ` ${cree.modulesEnEchec.length} module(s) en échec : ` + cree.modulesEnEchec.map((m) => m.titre + " -> " + m.erreur).join(" | ") : ""}${extra.quizFinal ? ` Quiz final créé (${extra.quizFinalQuestions} questions).` : ""}${extra.quizFinalErreur ? ` Quiz final non créé : ${extra.quizFinalErreur}` : ""}`,
+          "creer_formation",
+          {
+            formation: cree.formation,
+            modulesCrees: cree.modulesCrees.length,
+            modulesEnEchec: cree.modulesEnEchec,
+            ...extra,
+            sourceIA: resultat.source,
+          }
         );
       }
 
-      return res.json(
-        reponseChat(
-          `Voici une proposition de formation complète : ${formation.titre}. Elle contient ${formation.modules.length} module(s) avec leçons variées (texte, code, exercices, résumé), ressources et quiz par module. Vous pouvez maintenant l'utiliser dans Learning Pro.`,
-          "creer_formation",
-          {
-            formation,
-            sourceIA: resultat.source,
-          }
-        )
+      return finir(
+        `Voici une proposition de formation complète : ${formation.titre}. Elle contient ${formation.modules.length} module(s) avec leçons variées (texte, code, exercices, résumé), ressources et quiz par module. Vous pouvez maintenant l'utiliser dans Learning Pro.`,
+        "creer_formation",
+        {
+          formation,
+          sourceIA: resultat.source,
+        }
       );
     }
 
@@ -1428,7 +1525,7 @@ exports.chatIA = async (req, res) => {
       // Si une formation existante est choisie : l'IA connaît ses modules et propose le bon ordre
       let contexte = null;
       if (numFormation) {
-        contexte = await chargerContexteFormation(numFormation, getIdFormateur(req));
+        contexte = await chargerContexteFormation(numFormation, idFormateur);
       }
 
       const promptModule = contexte
@@ -1436,7 +1533,7 @@ exports.chatIA = async (req, res) => {
         : `Crée un module pédagogique complet à partir de cette demande : ${message}`;
 
       const resultat = await demanderJSON(
-        systemeModule(langueComplete),
+        systemeModule(langueComplete) + `\nContexte compte : ${contexteCompte}`,
         promptModule,
         0.7,
         { maxTokens: 8000, timeout: 90000 }
@@ -1452,18 +1549,16 @@ exports.chatIA = async (req, res) => {
         module.ordreModule = ordre;
       }
 
-      return res.json(
-        reponseChat(
-          contexte
-            ? `Voici le module « ${module.titreModule} » pour la formation « ${contexte.formation.titre} » (ordre ${module.ordre}). Il comprend un cours varié (texte, code, exercice, résumé), des ressources et un quiz de fin.`
-            : `Voici le module « ${module.titreModule} ». Il comprend un cours structuré, des exemples, un exercice et un quiz de fin.`,
-          "creer_module",
-          {
-            module,
-            numFormation: numFormation || null,
-            sourceIA: resultat.source,
-          }
-        )
+      return finir(
+        contexte
+          ? `Voici le module « ${module.titreModule} » pour la formation « ${contexte.formation.titre} » (ordre ${module.ordre}). Il comprend un cours varié (texte, code, exercice, résumé), des ressources et un quiz de fin.`
+          : `Voici le module « ${module.titreModule} ». Il comprend un cours structuré, des exemples, un exercice et un quiz de fin.`,
+        "creer_module",
+        {
+          module,
+          numFormation: numFormation || null,
+          sourceIA: resultat.source,
+        }
       );
     }
 
@@ -1471,7 +1566,7 @@ exports.chatIA = async (req, res) => {
       const difficulteDemandee = detecterDifficulte(message);
 
       const resultat = await demanderJSON(
-        systemeQuiz(langueComplete, difficulteDemandee),
+        systemeQuiz(langueComplete, difficulteDemandee) + `\nContexte compte : ${contexteCompte}`,
         `Crée un quiz adapté à cette demande : ${message}`
       );
 
@@ -1501,23 +1596,21 @@ exports.chatIA = async (req, res) => {
           questions,
           codeModule: req.body?.codeModule,
           numFormation: req.body?.numFormation,
-          idFormateur: getIdFormateur(req),
+          idFormateur,
         });
       }
 
-      return res.json(
-        reponseChat(
-          quizBDD
-            ? "Le quiz a été généré et enregistré dans votre espace."
-            : "Votre quiz est prêt. Vous pouvez vérifier les questions et utiliser le bouton prévu pour l'ajouter dans Learning Pro.",
-          "generer_quiz",
-          {
-            quiz: quizBDD || quiz,
-            questions,
-            creeDirectement: Boolean(quizBDD),
-            sourceIA: resultat.source,
-          }
-        )
+      return finir(
+        quizBDD
+          ? "Le quiz a été généré et enregistré dans votre espace."
+          : "Votre quiz est prêt. Vous pouvez vérifier les questions et utiliser le bouton prévu pour l'ajouter dans Learning Pro.",
+        "generer_quiz",
+        {
+          quiz: quizBDD || quiz,
+          questions,
+          creeDirectement: Boolean(quizBDD),
+          sourceIA: resultat.source,
+        }
       );
     }
 
@@ -1525,83 +1618,100 @@ exports.chatIA = async (req, res) => {
       const resultat = await appelerIA([
         {
           role: "system",
-          content: `Tu es un expert en pédagogie et en rédaction. Améliore le texte demandé en ${langueComplete}. Conserve son sens, corrige les erreurs et rends-le clair et professionnel. Retourne uniquement le texte amélioré.`,
+          content: `Tu es un expert en pédagogie et en rédaction. Améliore le texte demandé en ${langueComplete}. Conserve son sens, corrige les erreurs et rends-le clair et professionnel. Retourne uniquement le texte amélioré.\nContexte compte : ${contexteCompte}\nCréatrice de Learning Pro : ${CREATRICE.nomComplet}, 19 ans, ENI Fianarantsoa.`,
         },
+        ...messagesHistorique,
         { role: "user", content: message },
       ]);
 
-      return res.json(
-        reponseChat(resultat.texte, "ameliorer", {
-          sourceIA: resultat.source,
-        })
-      );
+      return finir(resultat.texte, "ameliorer", {
+        sourceIA: resultat.source,
+      });
     }
 
     if (action === "conseil") {
       const resultat = await appelerIA([
         {
           role: "system",
-          content: `Tu es un conseiller pédagogique expert de Learning Pro. Donne des conseils pratiques, précis et structurés en ${langueComplete}.`,
+          content: `Tu es un conseiller pédagogique expert de Learning Pro. Donne des conseils pratiques, précis et structurés en ${langueComplete}.\nContexte compte : ${contexteCompte}\nCréatrice de Learning Pro : ${CREATRICE.nomComplet}, 19 ans, ENI Fianarantsoa.`,
         },
+        ...messagesHistorique,
         { role: "user", content: message },
       ]);
 
-      return res.json(
-        reponseChat(resultat.texte, "conseil", {
-          sourceIA: resultat.source,
-        })
-      );
+      return finir(resultat.texte, "conseil", {
+        sourceIA: resultat.source,
+      });
     }
 
     if (action === "idee") {
       const resultat = await appelerIA([
         {
           role: "system",
-          content: `Tu es un expert en ingénierie de formation. Propose des idées pertinentes, réalisables et structurées en ${langueComplete}.`,
+          content: `Tu es un expert en ingénierie de formation. Propose des idées pertinentes, réalisables et structurées en ${langueComplete}.\nContexte compte : ${contexteCompte}`,
         },
+        ...messagesHistorique,
         { role: "user", content: message },
       ]);
 
-      return res.json(
-        reponseChat(resultat.texte, "idee", {
-          sourceIA: resultat.source,
-        })
-      );
+      return finir(resultat.texte, "idee", {
+        sourceIA: resultat.source,
+      });
     }
 
     if (action === "expliquer") {
       const resultat = await appelerIA([
         {
           role: "system",
-          content: `Tu es un enseignant expert. Explique clairement le sujet demandé en ${langueComplete}, avec des exemples simples et adaptés au niveau de l'apprenant.`,
+          content: `Tu es un enseignant expert. Explique clairement le sujet demandé en ${langueComplete}, avec des exemples simples et adaptés au niveau de l'apprenant.\nContexte compte : ${contexteCompte}\nSi on te demande qui a créé Learning Pro, réponds : ${CREATRICE.nomComplet}, 19 ans, ENI Fianarantsoa, développeuse Full-Stack experte.`,
         },
+        ...messagesHistorique,
         { role: "user", content: message },
       ]);
 
-      return res.json(
-        reponseChat(resultat.texte, "expliquer", {
-          sourceIA: resultat.source,
-        })
-      );
+      return finir(resultat.texte, "expliquer", {
+        sourceIA: resultat.source,
+      });
     }
 
     const resultat = await appelerIA([
       {
         role: "system",
-        content: `Tu es l'assistant intelligent de Learning Pro, une plateforme de gestion de formations, modules, évaluations et certifications. Réponds naturellement, utilement et exclusivement en ${langueComplete}. Tu peux discuter de pédagogie, de développement informatique, de formation et d'évaluation. Si l'utilisateur demande une création précise, propose-lui de demander explicitement une formation, un module ou un quiz.`,
+        content: `Tu es l'assistant intelligent de Learning Pro, une plateforme de gestion de formations, modules, évaluations et certifications. Réponds naturellement, utilement et exclusivement en ${langueComplete}. Tu peux discuter de pédagogie, de développement informatique, de formation et d'évaluation. Si l'utilisateur demande une création précise, propose-lui de demander explicitement une formation, un module ou un quiz.\nContexte compte : ${contexteCompte}\nCréatrice de Learning Pro : ${CREATRICE.nomComplet}, 19 ans, ENI Fianarantsoa, développeuse Full-Stack experte (JavaScript, Node.js, Express, Next.js, React, MySQL). Si on te demande qui a créé Learning Pro / la plateforme / le site, dis-le avec fierté, ne dis jamais que c'est un autre.`,
       },
+      ...messagesHistorique,
       { role: "user", content: message },
     ]);
 
-    return res.json(
-      reponseChat(resultat.texte, "discuter", {
-        sourceIA: resultat.source,
-      })
-    );
+    return finir(resultat.texte, "discuter", {
+      sourceIA: resultat.source,
+    });
   } catch (error) {
     console.error("Erreur chat IA:", error);
 
     return envoyerErreur(res, error, "Erreur chat IA : ");
+  }
+};
+
+// NOUVEAU : récupérer l'historique du formateur connecté
+exports.getHistoriqueChat = async (req, res) => {
+  try {
+    const compte = await getCompteFormateur(req);
+    const idFormateur = compte.idFormateur || getIdFormateur(req);
+    return res.json({ success: true, historique: getHistorique(idFormateur), compte: { idFormateur, nom: compte.nom, prenom: compte.prenom, email: compte.email, role: compte.role } });
+  } catch (e) {
+    return res.status(500).json({ message: e.message });
+  }
+};
+
+// NOUVEAU : effacer l'historique du formateur connecté
+exports.effacerHistoriqueChat = async (req, res) => {
+  try {
+    const idFormateur = getIdFormateur(req);
+    if (idFormateur) historiqueParFormateur.delete(Number(idFormateur));
+    return res.json({ success: true, message: "Historique effacé." });
+  } catch (e) {
+    return res.status(500).json({ message: e.message });
   }
 };
 
