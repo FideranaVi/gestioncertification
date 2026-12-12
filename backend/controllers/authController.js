@@ -1,4 +1,3 @@
-
 const bcrypt = require("bcrypt");
 const jwt = require("jsonwebtoken");
 const Utilisateur = require("../models/Utilisateur");
@@ -31,14 +30,19 @@ const obtenirIP = (req) => {
   );
 };
 
+// ✅ FIX PRINCIPAL : le log ne doit JAMAIS faire planter login / inscription
 const enregistrerLog = async (req, idUtilisateur, action, description) => {
-  await enregistrerActivite({
-    idUtilisateur,
-    action,
-    description,
-    typeAction: "AUTHENTIFICATION",
-    adresseIP: obtenirIP(req)
-  });
+  try {
+    await enregistrerActivite({
+      idUtilisateur,
+      action,
+      description,
+      typeAction: "AUTHENTIFICATION",
+      adresseIP: obtenirIP(req)
+    });
+  } catch (e) {
+    console.error("⚠️ Journal ignoré (login continue) :", e.message);
+  }
 };
 
 const inscription = async (req, res) => {
@@ -99,7 +103,9 @@ const inscription = async (req, res) => {
       prenom: prenomNormalise,
       email: emailNormalise,
       pwd: pwdHash,
-      role: "apprenant"
+      role: "apprenant",
+      // ✅ AJOUT : date d'inscription pour stats admin
+      dateInscription: new Date()
     });
 
     const token = jwt.sign(
@@ -128,7 +134,8 @@ const inscription = async (req, res) => {
         nom: utilisateur.nom,
         prenom: utilisateur.prenom,
         email: utilisateur.email,
-        role: utilisateur.role
+        role: utilisateur.role,
+        dateInscription: utilisateur.dateInscription
       },
       redirectTo: "/dashboard/apprenant"
     });
@@ -260,7 +267,8 @@ const connexion = async (req, res) => {
         nom: utilisateur.nom,
         prenom: utilisateur.prenom,
         email: utilisateur.email,
-        role
+        role,
+        dateInscription: utilisateur.dateInscription
       },
       redirectTo: `/dashboard/${role}`
     });
@@ -330,7 +338,9 @@ const connexionGoogle = async (req, res) => {
         prenom: prenomNormalise,
         email: emailNormalise,
         pwd: pwdHash,
-        role: "apprenant"
+        role: "apprenant",
+        // ✅ AJOUT : date d'inscription Google aussi
+        dateInscription: new Date()
       });
 
       nouvelUtilisateur = true;
@@ -395,7 +405,8 @@ const connexionGoogle = async (req, res) => {
         nom: utilisateur.nom,
         prenom: utilisateur.prenom,
         email: utilisateur.email,
-        role
+        role,
+        dateInscription: utilisateur.dateInscription
       },
       redirectTo: `/dashboard/${role}`
     });
