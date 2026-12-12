@@ -36,7 +36,7 @@ import {
   RotateCcw,
 } from "lucide-react";
 import styles from "./admin.module.css";
-import paramStyles from "./parametere.module.css";
+import paramStyles from "./parametre.module.css";
 import { obtenirApiAdmin } from "@/lib/api";
 
 const API = obtenirApiAdmin();
