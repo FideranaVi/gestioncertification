@@ -48,7 +48,7 @@ const PARAMETRES_DEFAUT = {
   theme: "light",
   langue: "fr",
   intervallePolling: 5000,
-  lignesParDefaut: 5, 
+  lignesParDefaut: 5,
   afficherBadgeNotifs: true,
   confirmerActionStatut: true,
 };
@@ -405,8 +405,14 @@ function idDe(u) {
   return u.idUtilisateur || u.id || u._id;
 }
 
+// ✅ FIX 2 : role tolérant à la casse / espaces / accents
 function roleDe(u) {
-  return (u.role || "").toLowerCase();
+  const brut = String(u?.role || u?.typeUtilisateur || u?.type || "");
+  return brut
+    .trim()
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
 }
 
 function classeRole(role) {
@@ -450,20 +456,38 @@ function lireListeLocale(cle) {
 
 /* ---------- Diagrammes (sans bibliothèque externe) ---------- */
 
-// ✅ FIX SEUL FIX : la Formation n'a pas dateCreation / createdAt, elle a dateDebut
+// ✅ FIX 1 : date universelle — ne rate AUCUN nom de champ date
 function dateCreationDe(item) {
-  return (
+  if (!item || typeof item !== "object") return null;
+  const direct =
     item.dateCreation ||
     item.createdAt ||
     item.created_at ||
     item.date_creation ||
     item.dateInscription ||
+    item.date_inscription ||
     item.dateDebut ||
     item.date_debut ||
     item.dateFormation ||
     item.date ||
-    null
-  );
+    null;
+  if (direct) return direct;
+  for (const [cle, valeur] of Object.entries(item)) {
+    if (!valeur || typeof valeur !== "string") continue;
+    const k = cle.toLowerCase();
+    if (
+      (k.includes("date") ||
+        k.includes("created") ||
+        k.includes("inscription") ||
+        k.includes("creation")) &&
+      !k.includes("naissance") &&
+      !k.includes("fin")
+    ) {
+      const v = new Date(valeur);
+      if (!Number.isNaN(v.getTime()) && v.getTime() > 0) return valeur;
+    }
+  }
+  return null;
 }
 
 function construireSerie(items, periode, langue) {
@@ -844,8 +868,9 @@ export default function AdminDashboard() {
         return okRecherche && okFiltre;
       })
       .sort((a, b) => {
-        const dateA = new Date(a.dateCreation || a.createdAt || 0);
-        const dateB = new Date(b.dateCreation || b.createdAt || 0);
+        // ✅ FIX 3 : tri avec la même date universelle que les graphiques
+        const dateA = new Date(dateCreationDe(a) || 0);
+        const dateB = new Date(dateCreationDe(b) || 0);
         if (dateB - dateA !== 0) return dateB - dateA;
         return (idDe(b) || 0) - (idDe(a) || 0);
       });
@@ -1442,7 +1467,7 @@ export default function AdminDashboard() {
                           <strong>{nomCompletDe(u)}</strong>
                           <span>{u.email || "—"}</span>
                           <span className={styles.userMeta}>
-                            {t.colRegistered} : {formatDate(u.dateCreation || u.createdAt, parametres.langue)} ·{" "}
+                            {t.colRegistered} : {formatDate(dateCreationDe(u), parametres.langue)} ·{" "}
                             {actif ? t.statusActive : t.statusInactive}
                           </span>
                         </div>
@@ -1557,7 +1582,7 @@ export default function AdminDashboard() {
                   <Calendar size={18} />
                   <div>
                     <span>{t.fieldRegistered}</span>
-                    <strong>{formatDate(utilisateurVoir.dateCreation || utilisateurVoir.createdAt, parametres.langue)}</strong>
+                    <strong>{formatDate(dateCreationDe(utilisateurVoir), parametres.langue)}</strong>
                   </div>
                 </div>
               </div>
