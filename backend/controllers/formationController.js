@@ -3,11 +3,12 @@ const { Op } = require("sequelize");
 
 const { db, reponseErreur } = require("./utilsController");
 
+// ✅ JOURNAL — juste l'import, rien d'autre en haut
+const { enregistrerActivite } = require("../utils/journal");
+
 const Formation = db.Formation;
 const Module = db.Module;
 
-// Table qui lie apprenant <-> formation.
-// On prend la première qui existe, sans planter.
 const ModeleInscription =
   db.Inscription ||
   db.Inscriptions ||
@@ -327,6 +328,8 @@ exports.ajouterFormation = async (req, res) => {
       actif: true,
       publie: false,
     });
+    // ✅ JOURNAL — Création formation
+    await enregistrerActivite(req, { action: "Création formation", description: `Formation créée : « ${formation.titre} »`, typeAction: "formation" });
     return res.status(201).json({ message: "Formation créée avec succès.", formation });
   } catch (error) {
     return reponseErreur(res, error);
@@ -373,6 +376,8 @@ exports.modifierFormation = async (req, res) => {
     formation.dateDebut = nouveauDebut;
     formation.dateFin = nouvelleFin;
     await formation.save();
+    // ✅ JOURNAL — Modification formation
+    await enregistrerActivite(req, { action: "Modification formation", description: `Formation modifiée : « ${formation.titre} »`, typeAction: "formation" });
     return res.status(200).json({ message: "Formation modifiée avec succès.", formation });
   } catch (error) {
     return reponseErreur(res, error);
@@ -396,7 +401,9 @@ exports.supprimerFormation = async (req, res) => {
       });
     }
 
+    const titreSupprime = acces.formation?.titre;
     await acces.formation.destroy();
+    await enregistrerActivite(req, { action: "Suppression formation", description: `Formation supprimée : « ${titreSupprime} »`, typeAction: "formation" });
     return res.status(200).json({ message: "Formation supprimée avec succès." });
   } catch (error) {
     if (error.name === "SequelizeForeignKeyConstraintError") {

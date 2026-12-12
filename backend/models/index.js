@@ -1,4 +1,3 @@
-
 const sequelize = require("../config/database");
 
 const Utilisateur = require("./Utilisateur");
@@ -240,14 +239,18 @@ SuiviModule.belongsTo(Module, {
   foreignKey: "codeModule",
   as: "module"
 });
+
 Utilisateur.hasMany(JournalActivite, {
-  foreignKey: "idUtilisateur"
+  foreignKey: "idUtilisateur",
+  as: "JournalActivites",
+  onDelete: "SET NULL"
 });
 
 JournalActivite.belongsTo(Utilisateur, {
-  foreignKey: "idUtilisateur"
+  foreignKey: "idUtilisateur",
+  as: "Utilisateur",
+  onDelete: "SET NULL"
 });
-
 
 module.exports = {
   sequelize,
@@ -265,4 +268,3 @@ module.exports = {
   SuiviModule,
   JournalActivite
 };
-

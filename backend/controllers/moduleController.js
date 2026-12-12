@@ -3,6 +3,9 @@ const { Op } = require("sequelize");
 const Module = require("../models/Module");
 const Formation = require("../models/Formation");
 
+// ✅ JOURNAL — juste l'import, rien d'autre en haut
+const { enregistrerActivite } = require("../utils/journal");
+
 const TYPES_BLOC_VALIDES = ["texte", "code", "exercice", "resume"];
 const TYPES_CONTENU_VALIDES = ["texte", "video", "pdf", "url"];
 
@@ -447,6 +450,8 @@ exports.ajouterModule = async (req, res) => {
       idFormateur: idUtilisateur,
       contenu: JSON.stringify(validation.contenu),
     });
+    // ✅ JOURNAL — Création module
+    await enregistrerActivite(req, { action: "Création module", description: `Module créé : « ${nouveau.titreModule} » (formation #${nouveau.numFormation})`, typeAction: "module" });
     return res.status(201).json(formaterModule(nouveau));
   } catch (e) {
     console.error("ajouterModule:", e);
@@ -503,6 +508,8 @@ exports.modifierModule = async (req, res) => {
     module.contenu = JSON.stringify(contenuFinal);
 
     await module.save();
+    // ✅ JOURNAL — Modification module
+    await enregistrerActivite(req, { action: "Modification module", description: `Module modifié : « ${module.titreModule} » (formation #${module.numFormation})`, typeAction: "module" });
     return res.json(formaterModule(module));
   } catch (e) {
     console.error("modifierModule:", e);
@@ -522,7 +529,12 @@ exports.supprimerModule = async (req, res) => {
     const check = await verifierFormationFormateur(module.numFormation, idUtilisateur);
     if (check.erreur) return res.status(check.statut).json({ message: check.erreur });
 
+    // ✅ JOURNAL — on sauve le titre AVANT destroy, sinon il est vide après
+    const titreSupprime = module.titreModule;
+    const numFormationSupprime = module.numFormation;
     await module.destroy();
+    // ✅ JOURNAL — Suppression module
+    await enregistrerActivite(req, { action: "Suppression module", description: `Module supprimé : « ${titreSupprime} » (formation #${numFormationSupprime})`, typeAction: "module" });
     return res.json({ message: "Module supprimé." });
   } catch (e) {
     console.error("supprimerModule:", e);
@@ -530,7 +542,6 @@ exports.supprimerModule = async (req, res) => {
   }
 };
 
-// Pour formationController, pour qu'il utilise le MÊME normaliseur
 exports.parseContenu = parseContenu;
 exports.formaterModule = formaterModule;
 exports.normaliserContenus = normaliserContenus;

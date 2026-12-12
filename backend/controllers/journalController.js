@@ -1,62 +1,130 @@
+// backend/controllers/journalController.js
+// CONFORME à ta route :
+// router.get("/", verifierRole("admin"), obtenirLogs)
+// router.get("/mes-activites", verifierRole("formateur"), obtenirMesLogs)
+// + même style que tes autres controllers : db + utilsController + reponseErreur
 
 const { Op } = require("sequelize");
-const JournalActivite = require("../models/JournalActivite");
-const Utilisateur = require("../models/Utilisateur");
 
-const enregistrerActivite = async ({
-  idUtilisateur = null,
-  action,
-  description = null,
-  typeAction = null,
-  adresseIP = null
-}) => {
+const {
+  db,
+  obtenirIdUtilisateur,
+  obtenirRole,
+  reponseErreur
+} = require("./utilsController");
+
+const { JournalActivite, Utilisateur } = db;
+
+// =====================================================
+// OBTENIR TOUS LES LOGS — ADMIN
+// GET /api/journal
+// =====================================================
+exports.obtenirLogs = async (req, res) => {
   try {
-    return await JournalActivite.create({
-      idUtilisateur,
-      action,
-      description,
-      typeAction,
-      adresseIP
+    const role = obtenirRole(req);
+    const idUtilisateur = obtenirIdUtilisateur(req);
+
+    if (!idUtilisateur) {
+      return res.status(401).json({ message: "Utilisateur non authentifié." });
+    }
+    // Double sécurité, même si verifierRole("admin") est déjà dans la route
+    if (String(role).toLowerCase() !== "admin" && String(role).toLowerCase() !== "administrateur") {
+      return res.status(403).json({ message: "Accès interdit." });
+    }
+
+    const page = Math.max(1, Number(req.query.page) || 1);
+    const limite = Math.min(50, Math.max(1, Number(req.query.limite) || Number(req.query.limit) || 10));
+    const offset = (page - 1) * limite;
+    const { recherche = "", typeAction = "", dateDebut = "", dateFin = "" } = req.query;
+
+    const where = {};
+    if (typeAction) where.typeAction = typeAction;
+    if (dateDebut || dateFin) {
+      where.dateAction = {};
+      if (dateDebut) where.dateAction[Op.gte] = new Date(`${dateDebut}T00:00:00.000Z`);
+      if (dateFin) where.dateAction[Op.lte] = new Date(`${dateFin}T23:59:59.999Z`);
+    }
+    if (String(recherche).trim()) {
+      const q = String(recherche).trim();
+      where[Op.or] = [
+        { action: { [Op.like]: `%${q}%` } },
+        { description: { [Op.like]: `%${q}%` } },
+        { adresseIP: { [Op.like]: `%${q}%` } },
+      ];
+    }
+
+    const { count, rows } = await JournalActivite.findAndCountAll({
+      where,
+      // "Utilisateur" = alias dans ton models/index.js
+      // JournalActivite.belongsTo(Utilisateur, { as: "Utilisateur" })
+      include: [
+        {
+          model: Utilisateur,
+          as: "Utilisateur",
+          attributes: ["idUtilisateur", "nom", "prenom", "email", "role"],
+          required: false,
+        },
+      ],
+      order: [["dateAction", "DESC"]],
+      limit: limite,
+      offset,
+      distinct: true,
+    });
+
+    return res.status(200).json({
+      logs: rows,
+      pagination: {
+        total: count,
+        page,
+        limite,
+        totalPages: Math.ceil(count / limite),
+      },
+      total: count,
     });
   } catch (error) {
-    console.error("Erreur enregistrement journal :", error.message);
-    return null;
+    console.error("Erreur obtenirLogs :", error);
+    return reponseErreur(res, error, "Impossible de récupérer les logs.");
   }
 };
 
-const obtenirLogs = async (req, res) => {
+// =====================================================
+// OBTENIR MES LOGS — FORMATEUR
+// GET /api/journal/mes-activites
+// =====================================================
+exports.obtenirMesLogs = async (req, res) => {
   try {
-    const page = Math.max(1, parseInt(req.query.page) || 1);
-    const limite = Math.min(100, Math.max(1, parseInt(req.query.limite) || 20));
-    const offset = (page - 1) * limite;
+    const idUtilisateur = obtenirIdUtilisateur(req);
 
-    const { recherche, typeAction, dateDebut, dateFin } = req.query;
-
-    const where = {};
-
-    if (typeAction) {
-      where.typeAction = typeAction;
+    if (!idUtilisateur) {
+      return res.status(401).json({ message: "Utilisateur non authentifié." });
     }
 
+    const page = Math.max(1, Number(req.query.page) || 1);
+    const limite = Math.min(50, Math.max(1, Number(req.query.limite) || Number(req.query.limit) || 10));
+    const offset = (page - 1) * limite;
+    const { recherche = "", typeAction = "", dateDebut = "", dateFin = "" } = req.query;
+
+    // Le formateur ne voit QUE ses propres logs
+    const where = { idUtilisateur: Number(idUtilisateur) };
+    if (typeAction) where.typeAction = typeAction;
     if (dateDebut || dateFin) {
       where.dateAction = {};
-
-      if (dateDebut) {
-        where.dateAction[Op.gte] = new Date(dateDebut);
-      }
-
-      if (dateFin) {
-        const fin = new Date(dateFin);
-        fin.setHours(23, 59, 59, 999);
-        where.dateAction[Op.lte] = fin;
-      }
+      if (dateDebut) where.dateAction[Op.gte] = new Date(`${dateDebut}T00:00:00.000Z`);
+      if (dateFin) where.dateAction[Op.lte] = new Date(`${dateFin}T23:59:59.999Z`);
     }
-
-    if (recherche) {
-      where[Op.or] = [
-        { action: { [Op.like]: `%${recherche}%` } },
-        { description: { [Op.like]: `%${recherche}%` } }
+    if (String(recherche).trim()) {
+      const q = String(recherche).trim();
+      where[Op.and] = [
+        { idUtilisateur: Number(idUtilisateur) },
+        {
+          [Op.or]: [
+            { action: { [Op.like]: `%${q}%` } },
+            { description: { [Op.like]: `%${q}%` } },
+            { adresseIP: { [Op.like]: `%${q}%` } },
+          ],
+        },
       ];
+      delete where.idUtilisateur;
     }
 
     const { count, rows } = await JournalActivite.findAndCountAll({
@@ -64,68 +132,32 @@ const obtenirLogs = async (req, res) => {
       include: [
         {
           model: Utilisateur,
-          attributes: ["idUtilisateur", "nom", "prenom", "email"],
-          required: false
-        }
+          as: "Utilisateur",
+          attributes: ["idUtilisateur", "nom", "prenom", "email", "role"],
+          required: false,
+        },
       ],
       order: [["dateAction", "DESC"]],
       limit: limite,
-      offset
+      offset,
+      distinct: true,
     });
 
     return res.status(200).json({
-      message: "Journaux récupérés avec succès.",
+      logs: rows,
+      pagination: {
+        total: count,
+        page,
+        limite,
+        totalPages: Math.ceil(count / limite),
+      },
       total: count,
-      page,
-      limite,
-      totalPages: Math.ceil(count / limite),
-      logs: rows
-    });
-  } catch (error) {
-    console.error("Erreur obtenirLogs :", error);
-
-    return res.status(500).json({
-      message: "Erreur lors de la récupération des journaux.",
-      erreur: error.message
-    });
-  }
-};
-
-const obtenirMesLogs = async (req, res) => {
-  try {
-    const idUtilisateur = req.utilisateur.idUtilisateur;
-
-    const page = Math.max(1, parseInt(req.query.page) || 1);
-    const limite = Math.min(100, Math.max(1, parseInt(req.query.limite) || 20));
-    const offset = (page - 1) * limite;
-
-    const { count, rows } = await JournalActivite.findAndCountAll({
-      where: { idUtilisateur },
-      order: [["dateAction", "DESC"]],
-      limit: limite,
-      offset
-    });
-
-    return res.status(200).json({
-      message: "Votre historique a été récupéré.",
-      total: count,
-      page,
-      limite,
-      totalPages: Math.ceil(count / limite),
-      logs: rows
     });
   } catch (error) {
     console.error("Erreur obtenirMesLogs :", error);
-
-    return res.status(500).json({
-      message: "Erreur lors de la récupération de votre historique.",
-      erreur: error.message
-    });
+    return reponseErreur(res, error, "Impossible de récupérer vos activités.");
   }
 };
 
-module.exports = {
-  enregistrerActivite,
-  obtenirLogs,
-  obtenirMesLogs
-};
+// Alias au cas où un autre fichier appelle encore l'ancien nom
+exports.listerJournal = exports.obtenirLogs;

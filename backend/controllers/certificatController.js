@@ -1,3 +1,4 @@
+// backend/controllers/certificatController.js
 const PDFDocument = require("pdfkit");
 const crypto = require("crypto");
 const QRCode = require("qrcode");
@@ -8,6 +9,9 @@ const {
   obtenirRole,
   reponseErreur
 } = require("./utilsController");
+
+// ✅ JOURNAL — juste l'import, rien d'autre en haut
+const { enregistrerActivite } = require("../utils/journal");
 
 const {
   Certificat,
@@ -240,6 +244,8 @@ exports.genererCertificat = async (req, res) => {
       numFormation,
       idFormateur: formateur.idUtilisateur
     });
+    // ✅ JOURNAL — Demande certificat (apprenant)
+    await enregistrerActivite(req, { action: "Demande certificat", description: `Demande de certificat pour la formation « ${formation.titre} » (n° ${numeroCertificat})`, typeAction: "certificat" });
     return res.status(201).json({ message: "Votre demande de certificat a été envoyée au formateur.", certificat });
   } catch (error) {
     console.error("Erreur genererCertificat :", error);
@@ -262,6 +268,16 @@ exports.modifierStatutCertificat = async (req, res) => {
     if (certificat.statutCertificat !== "en_attente") return res.status(409).json({ message: "Cette demande a déjà été traitée." });
     certificat.statutCertificat = statutCertificat;
     await certificat.save();
+    // ✅ JOURNAL — Validation / Refus certificat (formateur)
+    // On récupère le titre pour un message propre, sans casser la logique
+    const formationLog = await Formation.findByPk(certificat.numFormation).catch(() => null);
+    await enregistrerActivite(req, {
+      action: statutCertificat === "validee" ? "Validation certificat" : "Refus certificat",
+      description: statutCertificat === "validee"
+        ? `Certificat validé : n° ${certificat.numeroCertificat}${formationLog?.titre ? ` — formation « ${formationLog.titre} »` : ""}`
+        : `Demande de certificat refusée : n° ${certificat.numeroCertificat}${formationLog?.titre ? ` — formation « ${formationLog.titre} »` : ""}`,
+      typeAction: "certificat"
+    });
     return res.status(200).json({
       message: statutCertificat === "validee" ? "Certificat validé avec succès." : "Demande de certificat annulée.",
       certificat
@@ -413,6 +429,9 @@ exports.telechargerCertificatPDF = async (req, res) => {
 
     doc.fillColor(BLEU).font("Helvetica-Bold").fontSize(8.5).text("LEARNING PRO  •  APPRENDRE ET REUSSIR", 0, H - 48, { width: W, align: "center" });
     doc.end();
+
+    // ✅ JOURNAL — Téléchargement PDF (apprenant) — après doc.end(), ne bloque pas le PDF
+    await enregistrerActivite(req, { action: "Téléchargement certificat", description: `Certificat téléchargé : n° ${certificat.numeroCertificat} — formation « ${titreFormation} »`, typeAction: "certificat" });
   } catch (error) {
     console.error("Erreur génération certificat PDF :", error);
     if (!res.headersSent) return res.status(500).json({ message: "Impossible de générer le certificat PDF." });
