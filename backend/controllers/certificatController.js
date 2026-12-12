@@ -67,7 +67,7 @@ function genererNumeroCertificat() {
 }
 
 // ✅ VRAIE SIGNATURE MANUSCRITE - dessinée au stylo, pas du texte
-// Comme sur SoloLearn : une signature cursive bleue
+// Signature cursive, couleur ardoise sobre
 function dessinerSignature(doc, x, y, couleur) {
   doc.save();
   doc.strokeColor(couleur).lineWidth(1.6).lineCap("round").lineJoin("round");
@@ -302,8 +302,9 @@ exports.traiterCertificat = async (req, res) => {
 // =====================================================
 // TÉLÉCHARGER LE CERTIFICAT PDF
 // GET /certificats/:id/pdf
-// ✅ VRAI QR scannable + VRAIE signature manuscrite + bleu 【entity-Facebook¦canonical_name=Facebook】
-// ✅ LOGIQUE INCHANGÉE
+// ✅ VRAI QR scannable + VRAIE signature manuscrite
+// ✅ Style sobre et professionnel : ardoise #4a6b8a + accent or discret
+// ✅ LOGIQUE INCHANGÉE (seuls les couleurs et le style ont changé)
 // =====================================================
 exports.telechargerCertificatPDF = async (req, res) => {
   try {
@@ -351,11 +352,14 @@ exports.telechargerCertificatPDF = async (req, res) => {
       });
     } catch (e) { console.error("Erreur QR :", e); }
 
-    const BLEU = "#1877f2";
-    const BLEU_FONCE = "#1464d2";
+    // ===== PALETTE PRO (ardoise + or discret) =====
+    const ARDOISE = "#4a6b8a";        // couleur principale
+    const ARDOISE_FONCE = "#3d5a73";  // titres / signature
+    const ARDOISE_CLAIR = "#c9d4e0";  // filets fins
+    const FOND = "#fbfcfd";           // fond légèrement chaud
     const GRIS = "#65676b";
     const GRIS_FONCE = "#1c1e21";
-    const OR_DOux = "#c9a86a";
+    const OR = "#b8975a";             // accent doré discret
 
     const doc = new PDFDocument({
       size: "A4", layout: "landscape",
@@ -370,36 +374,52 @@ exports.telechargerCertificatPDF = async (req, res) => {
     const W = doc.page.width;
     const H = doc.page.height;
 
-    // Fond + bordures bleu 【entity-Facebook¦canonical_name=Facebook】
-    doc.rect(0, 0, W, H).fill("#ffffff");
-    doc.rect(18, 18, W - 36, H - 36).lineWidth(2.5).strokeColor(BLEU).stroke();
-    doc.rect(26, 26, W - 52, H - 52).lineWidth(0.7).strokeColor("#b3d4fc").stroke();
+    // Fond + double bordure (ardoise épaisse + filet doré fin)
+    doc.rect(0, 0, W, H).fill(FOND);
+    doc.rect(18, 18, W - 36, H - 36).lineWidth(2.2).strokeColor(ARDOISE).stroke();
+    doc.rect(26, 26, W - 52, H - 52).lineWidth(0.6).strokeColor(OR).stroke();
+
+    // Petits angles décoratifs dorés
+    const coin = 14;
+    doc.save();
+    doc.lineWidth(1.4).strokeColor(OR);
+    // haut gauche
+    doc.moveTo(34, 34 + coin).lineTo(34, 34).lineTo(34 + coin, 34).stroke();
+    // haut droite
+    doc.moveTo(W - 34 - coin, 34).lineTo(W - 34, 34).lineTo(W - 34, 34 + coin).stroke();
+    // bas gauche
+    doc.moveTo(34, H - 34 - coin).lineTo(34, H - 34).lineTo(34 + coin, H - 34).stroke();
+    // bas droite
+    doc.moveTo(W - 34 - coin, H - 34).lineTo(W - 34, H - 34).lineTo(W - 34, H - 34 - coin).stroke();
+    doc.restore();
 
     // Header
-    doc.rect(52, 42, 28, 28).fill(BLEU);
+    doc.rect(52, 42, 28, 28).fill(ARDOISE);
     doc.fillColor("#ffffff").font("Helvetica-Bold").fontSize(17).text("L", 52, 48, { width: 28, align: "center" });
     doc.fillColor(GRIS_FONCE).font("Helvetica-Bold").fontSize(15).text("LearningPro", 88, 48);
     doc.fillColor(GRIS).font("Helvetica").fontSize(9).text(`N° ${certificat.numeroCertificat}`, W - 220, 50, { width: 170, align: "right" });
+    // Filet sous l'en-tête
+    doc.moveTo(52, 82).lineTo(W - 52, 82).lineWidth(0.6).strokeColor(ARDOISE_CLAIR).stroke();
 
     // Titre
-    doc.fillColor(BLEU).font("Helvetica-Bold").fontSize(11).text("CERTIFICAT DE REUSSITE", 0, 102, { width: W, align: "center", characterSpacing: 2 });
-    doc.fillColor(BLEU_FONCE).font("Helvetica-Bold").fontSize(42).text("Certificat", 0, 122, { width: W, align: "center" });
+    doc.fillColor(OR).font("Helvetica-Bold").fontSize(11).text("CERTIFICAT DE REUSSITE", 0, 102, { width: W, align: "center", characterSpacing: 3 });
+    doc.fillColor(ARDOISE_FONCE).font("Times-Bold").fontSize(44).text("Certificat", 0, 120, { width: W, align: "center" });
 
     // Nom apprenant - DIARY Miotisoa Laetitia
     doc.fillColor(GRIS).font("Helvetica-Oblique").fontSize(12).text("Ce certificat est decerne a", 0, 192, { width: W, align: "center" });
-    doc.fillColor(GRIS_FONCE).font("Helvetica-Bold").fontSize(30).text(nomApprenant, 0, 214, { width: W, align: "center" });
-    doc.moveTo(W / 2 - 45, 258).lineTo(W / 2 + 45, 258).lineWidth(2.5).strokeColor(OR_DOux).stroke();
+    doc.fillColor(GRIS_FONCE).font("Times-Bold").fontSize(30).text(nomApprenant, 0, 212, { width: W, align: "center" });
+    doc.moveTo(W / 2 - 45, 258).lineTo(W / 2 + 45, 258).lineWidth(1.8).strokeColor(OR).stroke();
 
     // Formation
     doc.fillColor(GRIS).font("Helvetica").fontSize(12).text("Pour avoir reussi avec succes la formation", 0, 276, { width: W, align: "center" });
-    doc.fillColor(GRIS_FONCE).font("Helvetica-Bold").fontSize(20).text(titreFormation, 0, 298, { width: W, align: "center" });
+    doc.fillColor(ARDOISE_FONCE).font("Helvetica-Bold").fontSize(20).text(titreFormation, 0, 298, { width: W, align: "center" });
 
     // ===== BAS DE PAGE =====
     const basY = 412;
 
     // 1. VRAIE SIGNATURE (gauche) - dessinée, pas du texte
     const sigX = 70;
-    dessinerSignature(doc, sigX + 10, basY, BLEU_FONCE);
+    dessinerSignature(doc, sigX + 10, basY, ARDOISE_FONCE);
     doc.moveTo(sigX + 10, basY + 34).lineTo(sigX + 180, basY + 34).lineWidth(0.8).strokeColor(GRIS).stroke();
     doc.fillColor(GRIS_FONCE).font("Helvetica-Bold").fontSize(10).text(nomFormateur, sigX, basY + 40, { width: 190, align: "center" });
     doc.fillColor(GRIS).font("Helvetica").fontSize(9).text("Formateur", sigX, basY + 54, { width: 190, align: "center" });
@@ -409,25 +429,27 @@ exports.telechargerCertificatPDF = async (req, res) => {
     const qrX = W / 2 - 34;
     const qrY = basY - 4;
     if (qrBuffer) {
+      // Fin cadre autour du QR
+      doc.rect(qrX - 4, qrY - 4, 76, 76).lineWidth(0.6).strokeColor(ARDOISE_CLAIR).stroke();
       doc.image(qrBuffer, qrX, qrY, { width: 68, height: 68 });
     }
-    doc.fillColor(GRIS).font("Helvetica-Bold").fontSize(7).text("SCANNEZ POUR VERIFIER", qrX - 22, qrY + 72, { width: 112, align: "center" });
-    doc.fillColor(GRIS).font("Helvetica").fontSize(6.5).text(urlVerification, qrX - 50, qrY + 83, { width: 168, align: "center" });
+    doc.fillColor(ARDOISE).font("Helvetica-Bold").fontSize(7).text("SCANNEZ POUR VERIFIER", qrX - 22, qrY + 76, { width: 112, align: "center" });
+    doc.fillColor(GRIS).font("Helvetica").fontSize(6.5).text(urlVerification, qrX - 50, qrY + 87, { width: 168, align: "center" });
 
     // 3. TAMPON VALIDÉ (droite)
     const tamponCX = W - 155;
     const tamponCY = basY + 30;
-    doc.circle(tamponCX, tamponCY, 50).lineWidth(2.2).strokeColor(BLEU).stroke();
-    doc.circle(tamponCX, tamponCY, 43).lineWidth(0.6).strokeColor(BLEU).stroke();
+    doc.circle(tamponCX, tamponCY, 50).lineWidth(2).strokeColor(ARDOISE).stroke();
+    doc.circle(tamponCX, tamponCY, 43).lineWidth(0.6).strokeColor(OR).stroke();
     doc.save();
     doc.translate(tamponCX, tamponCY).rotate(-12);
-    doc.fillColor(BLEU).font("Helvetica-Bold").fontSize(8).text("LEARNING PRO", -50, -20, { width: 100, align: "center" });
-    doc.fillColor(BLEU).font("Helvetica-Bold").fontSize(16).text("Valide", -50, -6, { width: 100, align: "center" });
-    doc.fillColor(BLEU).font("Helvetica").fontSize(7).text("FIN DE FORMATION", -50, 13, { width: 100, align: "center" });
-    doc.fillColor(BLEU).font("Helvetica").fontSize(8).text("★  ★  ★", -50, 24, { width: 100, align: "center" });
+    doc.fillColor(ARDOISE).font("Helvetica-Bold").fontSize(8).text("LEARNING PRO", -50, -20, { width: 100, align: "center" });
+    doc.fillColor(ARDOISE_FONCE).font("Helvetica-Bold").fontSize(16).text("Valide", -50, -6, { width: 100, align: "center" });
+    doc.fillColor(ARDOISE).font("Helvetica").fontSize(7).text("FIN DE FORMATION", -50, 13, { width: 100, align: "center" });
+    doc.fillColor(OR).font("Helvetica").fontSize(8).text("★  ★  ★", -50, 24, { width: 100, align: "center" });
     doc.restore();
 
-    doc.fillColor(BLEU).font("Helvetica-Bold").fontSize(8.5).text("LEARNING PRO  •  APPRENDRE ET REUSSIR", 0, H - 48, { width: W, align: "center" });
+    doc.fillColor(ARDOISE).font("Helvetica-Bold").fontSize(8.5).text("LEARNING PRO  •  APPRENDRE ET REUSSIR", 0, H - 48, { width: W, align: "center", characterSpacing: 1 });
     doc.end();
 
     // ✅ JOURNAL — Téléchargement PDF (apprenant) — après doc.end(), ne bloque pas le PDF
