@@ -1538,3 +1538,26 @@
   .chatFab,
   .quickArrow { transition: none; }
 }
+.paramPanel{position:absolute;top:calc(100% + 12px);right:0;width:340px;max-width:calc(100vw - 24px);max-height:520px;overflow-y:auto;padding:8px 12px 12px;border:1px solid var(--line);border-radius:14px;background:var(--card);box-shadow:var(--shadow-lg);z-index:60}
+.paramGroup{display:flex;flex-direction:column;gap:8px;padding:12px 4px;border-bottom:1px solid var(--line)}
+.paramLabel{display:flex;align-items:center;gap:8px;font-size:13.5px;font-weight:700;color:var(--ink)}
+.paramOptions{display:flex;flex-wrap:wrap;gap:8px}
+.paramOption{display:inline-flex;align-items:center;gap:6px;padding:8px 12px;border:1px solid var(--line);border-radius:999px;background:var(--card);color:var(--ink);font-size:13px;font-weight:600;cursor:pointer}
+.paramOption:hover{border-color:var(--steel)}
+.paramOptionActive{background:var(--steel);border-color:var(--steel);color:#fff}
+.paramToggle{display:flex;align-items:center;gap:10px;width:fit-content;padding:6px 12px 6px 6px;border:1px solid var(--line);border-radius:999px;background:var(--card);color:var(--ink);font-size:13px;font-weight:600;cursor:pointer}
+.paramToggleOn{border-color:var(--ok)}
+.paramToggleKnob{width:32px;height:20px;border-radius:999px;background:#cbd5e1;position:relative;transition:.15s}
+.paramToggleKnob::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;transition:.15s}
+.paramToggleOn .paramToggleKnob{background:var(--ok)}
+.paramToggleOn .paramToggleKnob::after{left:14px}
+.paramReset{width:100%;margin-top:12px;padding:9px;border:1px solid var(--line);border-radius:10px;background:var(--steel-50);color:var(--steel-700);font-weight:700;cursor:pointer}
+.paramDot{position:absolute;top:-3px;right:-3px;width:10px;height:10px;border-radius:50%;background:#d24b4b;border:2px solid #fff}
+.compact .statCard{padding:12px}.compact .quickCard{padding:11px}.compact .content{gap:18px}
+/* Dark mode — piloté par document.documentElement[data-theme="dark"] */
+:root[data-theme="dark"]{color-scheme:dark}
+.dashboard:has(+ *){}
+html[data-theme="dark"] .dashboard{--steel:#6d9cc0;--steel-600:#5b8ab0;--steel-700:#a8c6de;--steel-200:#33465a;--steel-100:#1c2f42;--steel-50:#162736;--ink:#e8eef4;--muted:#9fb0c2;--line:#2b3d4f;--bg:#0f1a24;--card:#172635;--ok:#5fc493;--ok-bg:#16382a;--warn:#e0a83c;--warn-bg:#3a2d12;--danger:#e07a7a;--danger-bg:#3a1f1f}
+html[data-theme="dark"] .dashboard .topbar,html[data-theme="dark"] .dashboard .bottomNav{background:rgba(23,38,53,.94)}
+html[data-theme="dark"] .dashboard .notifButton,html[data-theme="dark"] .dashboard .logoutButton,html[data-theme="dark"] .dashboard .closeButton,html[data-theme="dark"] .dashboard .chatForm input{background:var(--card)}
+@media (max-width:900px){.paramPanel{position:fixed;top:68px;left:12px;right:12px;width:auto}}
