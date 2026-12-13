@@ -19,7 +19,6 @@ import {
   X,
   Plus,
   Clock,
-  Eye,
   Award,
   Search,
   Bell,
@@ -28,9 +27,10 @@ import {
   Send,
   AlertTriangle,
   Settings,
-  BarChart3,
+  Sun,
+  Moon,
+  Globe,
   Trash2,
-  RotateCcw,
 } from "lucide-react";
 import styles from "./formateur.module.css";
 
@@ -73,19 +73,93 @@ function obtenirBaseAi() {
 }
 const API_AI = obtenirBaseAi();
 
-const INTERVALLE_TENTATIVES_DEFAUT = 5000;
+const INTERVALLE_TENTATIVES = 5000;
 const DELAI_HORS_LIGNE = 30000;
 
 const formationInitiale = { titre: "", description: "", dateDebut: "", dateFin: "" };
 
-const parametresInitials = {
-  periodeGraphique: "1m", // "7j" | "1m" | "6m" | "1a"
-  afficherGraphique: true,
-  pollingMs: INTERVALLE_TENTATIVES_DEFAUT,
-  quizFinalAuto: true,
-  nbQuestionsFinal: 10,
-  difficulteFinal: "mixte",
-  alerterDesactivation: true,
+const parametresDefaut = {
+  theme: "light", // "light" | "dark"
+  langue: "fr", // "fr" | "en"
+  notifSons: false,
+  notifInscriptions: true,
+  notifCertificats: true,
+  notifDesactivations: true,
+};
+
+const TRADUCTIONS = {
+  fr: {
+    spaceTitle: "Espace Formateur",
+    navDashboard: "Tableau de bord",
+    navFormations: "Mes formations",
+    navModules: "Modules",
+    navQuiz: "Quiz",
+    navStudents: "Apprenants & Tentatives",
+    navCerts: "Certificats",
+    navSettings: "Paramètres",
+    aiAssistant: "Assistant IA",
+    logout: "Déconnexion",
+    welcomeTag: "Studio de formation",
+    welcomeTitlePrefix: "Bienvenue,",
+    welcomeSubtitle: "Créez vos formations, structurez vos modules, suivez vos apprenants et validez les certificats.",
+    newFormation: "Nouvelle formation",
+    generateAi: "Générer avec l'IA",
+    chartTitle: "Activité des formations créées",
+    chartSubtitle: "Nombre de formations créées selon la période choisie",
+    periodWeek: "1 semaine",
+    periodMonth: "1 mois",
+    periodSixMonths: "6 mois",
+    periodYear: "1 an",
+    settingsTitle: "Paramètres",
+    settingsSubtitle: "Thème d'affichage, langue de l'interface et préférences de notifications.",
+    themeLabel: "Mode d'affichage",
+    themeLight: "Clair",
+    themeDark: "Sombre",
+    langLabel: "Langue",
+    notifPrefs: "Préférences de notifications",
+    notifInscriptionsLbl: "Alertes nouvelles inscriptions d'apprenants",
+    notifCertificatsLbl: "Alertes certificats en attente de validation",
+    notifDesactivationsLbl: "Alertes formations désactivées par l'admin",
+    notifSonsLbl: "Effet sonore léger à l'arrivée d'une notification",
+    saveSettings: "Enregistrer",
+    settingsSaved: "Paramètres mis à jour.",
+  },
+  en: {
+    spaceTitle: "Instructor Workspace",
+    navDashboard: "Dashboard",
+    navFormations: "My courses",
+    navModules: "Modules",
+    navQuiz: "Quizzes",
+    navStudents: "Learners & Attempts",
+    navCerts: "Certificates",
+    navSettings: "Settings",
+    aiAssistant: "AI Assistant",
+    logout: "Log out",
+    welcomeTag: "Course Studio",
+    welcomeTitlePrefix: "Welcome,",
+    welcomeSubtitle: "Create courses, organize modules, track learners, and approve certificates.",
+    newFormation: "New course",
+    generateAi: "Generate with AI",
+    chartTitle: "Created courses activity",
+    chartSubtitle: "Courses created over your selected timeframe",
+    periodWeek: "1 week",
+    periodMonth: "1 month",
+    periodSixMonths: "6 months",
+    periodYear: "1 year",
+    settingsTitle: "Settings",
+    settingsSubtitle: "Display mode, interface language, and notification preferences.",
+    themeLabel: "Appearance mode",
+    themeLight: "Light",
+    themeDark: "Dark",
+    langLabel: "Language",
+    notifPrefs: "Notification preferences",
+    notifInscriptionsLbl: "Notify on new learner enrollments",
+    notifCertificatsLbl: "Notify on pending certificates",
+    notifDesactivationsLbl: "Notify when a course is disabled by admin",
+    notifSonsLbl: "Play a subtle sound on new notifications",
+    saveSettings: "Save settings",
+    settingsSaved: "Settings saved.",
+  },
 };
 
 class ApiError extends Error {
@@ -237,16 +311,16 @@ async function recupererProfilFormateur(signal) {
   return normaliserUtilisateur(obtenirUtilisateurDepuisToken());
 }
 
-function formaterDate(date) {
-  if (!date) return "Non définie";
+function formaterDate(date, locale = "fr-FR") {
+  if (!date) return locale === "en-US" ? "Not set" : "Non définie";
   const v = String(date).slice(0, 10);
   const r = new Date(`${v}T00:00:00`);
-  return Number.isNaN(r.getTime()) ? v : r.toLocaleDateString("fr-FR");
+  return Number.isNaN(r.getTime()) ? v : r.toLocaleDateString(locale);
 }
-function formaterHeure(date) {
+function formaterHeure(date, locale = "fr-FR") {
   if (!date) return "—";
   const r = new Date(date);
-  return Number.isNaN(r.getTime()) ? "—" : r.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+  return Number.isNaN(r.getTime()) ? "—" : r.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" });
 }
 function estActif(formation) {
   if (!formation) return false;
@@ -323,81 +397,79 @@ function lireNotificationsVues() {
     return [];
   }
 }
-function lireParametresFormateur() {
+function lireParametres() {
   try {
-    const raw = localStorage.getItem("parametresFormateur");
-    if (!raw) return { ...parametresInitials };
-    return { ...parametresInitials, ...JSON.parse(raw) };
+    const raw = localStorage.getItem("formateurSettings");
+    if (!raw) return { ...parametresDefaut };
+    return { ...parametresDefaut, ...JSON.parse(raw) };
   } catch {
-    return { ...parametresInitials };
+    return { ...parametresDefaut };
   }
 }
 
-function obtenirDateFormation(f) {
-  const brute = f?.createdAt || f?.dateCreation || f?.date_creation || f?.dateDebut || f?.date_debut;
-  if (!brute) return null;
-  const d = new Date(brute);
+function obtenirDateCreationFormation(f) {
+  const val = f?.createdAt || f?.dateCreation || f?.date_creation || f?.dateDebut || f?.date_debut;
+  if (!val) return null;
+  const d = new Date(val);
   return Number.isNaN(d.getTime()) ? null : d;
 }
 
-function construireSeriesActivite(formations, modules, periode) {
+function construireDonneesDiagramme(formations, periode, locale) {
   const maintenant = new Date();
-  const points = [];
+  const buckets = [];
 
-  if (periode === "7j") {
+  if (periode === "1w") {
     for (let i = 6; i >= 0; i--) {
-      const jour = new Date(maintenant.getFullYear(), maintenant.getMonth(), maintenant.getDate() - i);
-      const debut = new Date(jour.getFullYear(), jour.getMonth(), jour.getDate(), 0, 0, 0, 0).getTime();
-      const fin = new Date(jour.getFullYear(), jour.getMonth(), jour.getDate(), 23, 59, 59, 999).getTime();
-      const label = jour.toLocaleDateString("fr-FR", { weekday: "short", day: "numeric" });
-      points.push({ label, debut, fin, formationsCount: 0, modulesCount: 0 });
+      const d = new Date(maintenant.getFullYear(), maintenant.getMonth(), maintenant.getDate() - i);
+      buckets.push({
+        label: d.toLocaleDateString(locale, { weekday: "short", day: "numeric" }),
+        start: new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, 0, 0, 0).getTime(),
+        end: new Date(d.getFullYear(), d.getMonth(), d.getDate(), 23, 59, 59, 999).getTime(),
+        count: 0,
+      });
     }
   } else if (periode === "1m") {
     for (let i = 29; i >= 0; i--) {
-      const jour = new Date(maintenant.getFullYear(), maintenant.getMonth(), maintenant.getDate() - i);
-      const debut = new Date(jour.getFullYear(), jour.getMonth(), jour.getDate(), 0, 0, 0, 0).getTime();
-      const fin = new Date(jour.getFullYear(), jour.getMonth(), jour.getDate(), 23, 59, 59, 999).getTime();
-      const label = jour.toLocaleDateString("fr-FR", { day: "2-digit", month: "short" });
-      points.push({ label, debut, fin, formationsCount: 0, modulesCount: 0 });
+      const d = new Date(maintenant.getFullYear(), maintenant.getMonth(), maintenant.getDate() - i);
+      buckets.push({
+        label: d.toLocaleDateString(locale, { day: "2-digit", month: "short" }),
+        start: new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, 0, 0, 0).getTime(),
+        end: new Date(d.getFullYear(), d.getMonth(), d.getDate(), 23, 59, 59, 999).getTime(),
+        count: 0,
+      });
     }
   } else if (periode === "6m") {
     for (let i = 5; i >= 0; i--) {
-      const moisRef = new Date(maintenant.getFullYear(), maintenant.getMonth() - i, 1);
-      const debut = new Date(moisRef.getFullYear(), moisRef.getMonth(), 1, 0, 0, 0, 0).getTime();
-      const fin = new Date(moisRef.getFullYear(), moisRef.getMonth() + 1, 0, 23, 59, 59, 999).getTime();
-      const label = moisRef.toLocaleDateString("fr-FR", { month: "short" });
-      points.push({ label, debut, fin, formationsCount: 0, modulesCount: 0 });
+      const m = new Date(maintenant.getFullYear(), maintenant.getMonth() - i, 1);
+      buckets.push({
+        label: m.toLocaleDateString(locale, { month: "short", year: "2-digit" }),
+        start: new Date(m.getFullYear(), m.getMonth(), 1, 0, 0, 0, 0).getTime(),
+        end: new Date(m.getFullYear(), m.getMonth() + 1, 0, 23, 59, 59, 999).getTime(),
+        count: 0,
+      });
     }
   } else {
-    // "1a" : 12 mois
+    // "1y" -> 12 mois
     for (let i = 11; i >= 0; i--) {
-      const moisRef = new Date(maintenant.getFullYear(), maintenant.getMonth() - i, 1);
-      const debut = new Date(moisRef.getFullYear(), moisRef.getMonth(), 1, 0, 0, 0, 0).getTime();
-      const fin = new Date(moisRef.getFullYear(), moisRef.getMonth() + 1, 0, 23, 59, 59, 999).getTime();
-      const label = moisRef.toLocaleDateString("fr-FR", { month: "short" });
-      points.push({ label, debut, fin, formationsCount: 0, modulesCount: 0 });
+      const m = new Date(maintenant.getFullYear(), maintenant.getMonth() - i, 1);
+      buckets.push({
+        label: m.toLocaleDateString(locale, { month: "short" }),
+        start: new Date(m.getFullYear(), m.getMonth(), 1, 0, 0, 0, 0).getTime(),
+        end: new Date(m.getFullYear(), m.getMonth() + 1, 0, 23, 59, 59, 999).getTime(),
+        count: 0,
+      });
     }
   }
 
   formations.forEach((f) => {
-    const d = obtenirDateFormation(f);
-    if (!d) return;
-    const t = d.getTime();
-    const bucket = points.find((p) => t >= p.debut && t <= p.fin);
-    if (bucket) bucket.formationsCount += 1;
+    const dt = obtenirDateCreationFormation(f);
+    if (!dt) return;
+    const ts = dt.getTime();
+    const found = buckets.find((b) => ts >= b.start && ts <= b.end);
+    if (found) found.count += 1;
   });
 
-  modules.forEach((m) => {
-    const brute = m?.createdAt || m?.dateCreation || m?.date_creation;
-    if (!brute) return;
-    const d = new Date(brute);
-    if (Number.isNaN(d.getTime())) return;
-    const t = d.getTime();
-    const bucket = points.find((p) => t >= p.debut && t <= p.fin);
-    if (bucket) bucket.modulesCount += 1;
-  });
-
-  return points;
+  return buckets;
 }
 
 function normaliserModulesIA(formationIA) {
@@ -459,23 +531,21 @@ export default function FormateurDashboard() {
   const [chargement, setChargement] = useState(true);
   const [erreur, setErreur] = useState("");
   const [succes, setSucces] = useState("");
-
   const [afficherFormFormation, setAfficherFormFormation] = useState(false);
   const [formationEnCours, setFormationEnCours] = useState(formationInitiale);
   const [creationFormation, setCreationFormation] = useState(false);
-  const [suppressionId, setSuppressionId] = useState(null);
   const [recherche, setRecherche] = useState("");
-
   const [tentatives, setTentatives] = useState([]);
   const [inscriptions, setInscriptions] = useState([]);
   const [showProfil, setShowProfil] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
-  const [sectionActive, setSectionActive] = useState("apercu"); // "apercu" | "parametres"
-  const [barreSurvolIndex, setBarreSurvolIndex] = useState(null);
+  const [vueActive, setVueActive] = useState("dashboard"); // "dashboard" | "parametres"
+  const [periodeDiagramme, setPeriodeDiagramme] = useState("1m"); // "1w" | "1m" | "6m" | "1y"
+  const [hoverIdx, setHoverIdx] = useState(null);
 
   const [parametres, setParametres] = useState(() => {
-    if (typeof window === "undefined") return { ...parametresInitials };
-    return lireParametresFormateur();
+    if (typeof window === "undefined") return { ...parametresDefaut };
+    return lireParametres();
   });
 
   const [notificationsVues, setNotificationsVues] = useState(() => {
@@ -487,7 +557,7 @@ export default function FormateurDashboard() {
   );
   const fileRef = useRef(null);
   const notifRef = useRef(null);
-  const parametresSectionRef = useRef(null);
+  const settingsRef = useRef(null);
 
   const [chatOuvert, setChatOuvert] = useState(false);
   const [messages, setMessages] = useState([
@@ -503,19 +573,20 @@ export default function FormateurDashboard() {
   const [formationCibleIA, setFormationCibleIA] = useState("");
   const [dernierQuizFinalIA, setDernierQuizFinalIA] = useState(null);
   const [enregistrementIA, setEnregistrementIA] = useState(false);
-
-  const [quizFinalAuto, setQuizFinalAuto] = useState(() => lireParametresFormateur().quizFinalAuto);
-  const [nbQuestionsFinal, setNbQuestionsFinal] = useState(() => lireParametresFormateur().nbQuestionsFinal);
-  const [difficulteFinal, setDifficulteFinal] = useState(() => lireParametresFormateur().difficulteFinal);
-
+  const [quizFinalAuto, setQuizFinalAuto] = useState(true);
+  const [nbQuestionsFinal, setNbQuestionsFinal] = useState(10);
+  const [difficulteFinal, setDifficulteFinal] = useState("mixte");
   const chatFinRef = useRef(null);
   const [compteIA, setCompteIA] = useState(null);
   const [historiqueCharge, setHistoriqueCharge] = useState(false);
   const [effacementHistorique, setEffacementHistorique] = useState(false);
 
+  const t = TRADUCTIONS[parametres.langue] || TRADUCTIONS.fr;
+  const locale = parametres.langue === "en" ? "en-US" : "fr-FR";
+
   useEffect(() => {
     try {
-      localStorage.setItem("parametresFormateur", JSON.stringify(parametres));
+      localStorage.setItem("formateurSettings", JSON.stringify(parametres));
     } catch {}
   }, [parametres]);
 
@@ -808,7 +879,6 @@ export default function FormateurDashboard() {
   useEffect(() => {
     if (!obtenirToken()) return;
     const controller = new AbortController();
-    const intervalleMs = Number(parametres.pollingMs) || INTERVALLE_TENTATIVES_DEFAUT;
     const charger = () =>
       apiRequest("/tentatives", { signal: controller.signal })
         .then((data) => {
@@ -816,17 +886,16 @@ export default function FormateurDashboard() {
         })
         .catch(() => {});
     charger();
-    const intervalle = setInterval(charger, intervalleMs);
+    const intervalle = setInterval(charger, INTERVALLE_TENTATIVES);
     return () => {
       clearInterval(intervalle);
       controller.abort();
     };
-  }, [parametres.pollingMs]);
+  }, []);
 
   useEffect(() => {
     if (!obtenirToken()) return;
     const controller = new AbortController();
-    const intervalleMs = Number(parametres.pollingMs) || INTERVALLE_TENTATIVES_DEFAUT;
     const charger = () =>
       apiRequest("/inscriptions", { signal: controller.signal })
         .then((data) => {
@@ -836,12 +905,12 @@ export default function FormateurDashboard() {
           if (!controller.signal.aborted) setInscriptions([]);
         });
     charger();
-    const intervalle = setInterval(charger, intervalleMs);
+    const intervalle = setInterval(charger, INTERVALLE_TENTATIVES);
     return () => {
       clearInterval(intervalle);
       controller.abort();
     };
-  }, [parametres.pollingMs]);
+  }, []);
 
   useEffect(() => {
     if (!showNotifications) return;
@@ -892,7 +961,7 @@ export default function FormateurDashboard() {
 
   const notifications = useMemo(() => {
     const liste = [];
-    if (parametres.alerterDesactivation) {
+    if (parametres.notifDesactivations) {
       formations
         .filter((f) => !estActif(f))
         .forEach((f) => {
@@ -906,35 +975,66 @@ export default function FormateurDashboard() {
           });
         });
     }
-    inscriptions.forEach((ins) => {
-      const idStable =
-        ins.idInscription ??
-        ins.id ??
-        `${ins.numFormation ?? ins.formation?.numFormation}-${ins.idApprenant ?? ins.idUtilisateur ?? ins.apprenant?.idUtilisateur}`;
-      liste.push({
-        id: `inscription-${idStable}`,
-        type: "inscription",
-        titre: `${obtenirNomApprenantInscription(ins)} a suivi votre formation`,
-        texte: `Nouvel apprenant inscrit à "${obtenirTitreFormationInscription(ins, formations)}".`,
-        lien: "/dashboard/formateur/tentatives",
-        lienTexte: "Voir les apprenants →",
+    if (parametres.notifInscriptions) {
+      inscriptions.forEach((ins) => {
+        const idStable =
+          ins.idInscription ??
+          ins.id ??
+          `${ins.numFormation ?? ins.formation?.numFormation}-${ins.idApprenant ?? ins.idUtilisateur ?? ins.apprenant?.idUtilisateur}`;
+        liste.push({
+          id: `inscription-${idStable}`,
+          type: "inscription",
+          titre: `${obtenirNomApprenantInscription(ins)} a suivi votre formation`,
+          texte: `Nouvel apprenant inscrit à "${obtenirTitreFormationInscription(ins, formations)}".`,
+          lien: "/dashboard/formateur/tentatives",
+          lienTexte: "Voir les apprenants →",
+        });
       });
-    });
-    certificatsEnAttente.slice(0, 5).forEach((t) => {
-      liste.push({
-        id: `certificat-${t.idTentative}`,
-        type: "certificat",
-        titre: `${obtenirNomApprenant(t)} a réussi son quiz`,
-        texte: "En attente de votre validation pour son certificat.",
-        lien: "/dashboard/formateur/certificats",
-        lienTexte: "Valider le certificat →",
+    }
+    if (parametres.notifCertificats) {
+      certificatsEnAttente.slice(0, 5).forEach((t) => {
+        liste.push({
+          id: `certificat-${t.idTentative}`,
+          type: "certificat",
+          titre: `${obtenirNomApprenant(t)} a réussi son quiz`,
+          texte: "En attente de votre validation pour son certificat.",
+          lien: "/dashboard/formateur/certificats",
+          lienTexte: "Valider le certificat →",
+        });
       });
-    });
+    }
     return liste;
-  }, [formations, inscriptions, certificatsEnAttente, parametres.alerterDesactivation]);
+  }, [formations, inscriptions, certificatsEnAttente, parametres]);
 
   const notificationsNonVues = notifications.filter((n) => !notificationsVues.includes(n.id));
   const badgeNotifications = formaterBadgeNotifications(notificationsNonVues.length);
+
+  const jouerSonNotif = useCallback(() => {
+    if (!parametres.notifSons || typeof window === "undefined") return;
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      const ctx = new AudioCtx();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(660, ctx.currentTime);
+      gain.gain.setValueAtTime(0.04, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.16);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.16);
+    } catch {}
+  }, [parametres.notifSons]);
+
+  const prevUnreadRef = useRef(notificationsNonVues.length);
+  useEffect(() => {
+    if (notificationsNonVues.length > prevUnreadRef.current) {
+      jouerSonNotif();
+    }
+    prevUnreadRef.current = notificationsNonVues.length;
+  }, [notificationsNonVues.length, jouerSonNotif]);
 
   const marquerNotificationsVues = () => {
     if (notifications.length === 0) return;
@@ -1010,15 +1110,12 @@ export default function FormateurDashboard() {
       return afficherMessage(`La formation "${formation.titre}" est désactivée et ne peut pas être supprimée.`, "erreur");
     }
     if (!window.confirm(`Supprimer la formation "${formation.titre}" ?`)) return;
-    setSuppressionId(id);
     try {
       await apiRequest(`/formations/${id}`, { method: "DELETE" });
       await chargerDashboard();
       afficherMessage(`Formation "${formation.titre}" supprimée.`);
     } catch (err) {
       afficherMessage(err.message || "Impossible de supprimer cette formation.", "erreur");
-    } finally {
-      setSuppressionId(null);
     }
   };
 
@@ -1032,64 +1129,49 @@ export default function FormateurDashboard() {
     router.replace("/connexion");
   };
 
-  const allerVersParametres = () => {
-    setSectionActive("parametres");
+  const ouvrirParametres = () => {
+    setVueActive("parametres");
     setTimeout(() => {
-      parametresSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-    }, 50);
+      settingsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 40);
   };
 
   const sauvegarderParametres = (e) => {
     e.preventDefault();
-    setQuizFinalAuto(Boolean(parametres.quizFinalAuto));
-    setNbQuestionsFinal(Number(parametres.nbQuestionsFinal) || 10);
-    setDifficulteFinal(parametres.difficulteFinal || "mixte");
     try {
-      localStorage.setItem("parametresFormateur", JSON.stringify(parametres));
+      localStorage.setItem("formateurSettings", JSON.stringify(parametres));
     } catch {}
-    afficherMessage("Paramètres du tableau de bord enregistrés.");
+    afficherMessage(t.settingsSaved);
   };
 
-  const reinitialiserParametres = () => {
-    setParametres({ ...parametresInitials });
-    setQuizFinalAuto(parametresInitials.quizFinalAuto);
-    setNbQuestionsFinal(parametresInitials.nbQuestionsFinal);
-    setDifficulteFinal(parametresInitials.difficulteFinal);
-    afficherMessage("Paramètres réinitialisés aux valeurs par défaut.");
-  };
-
-  const seriesActivite = useMemo(
-    () => construireSeriesActivite(formations, modules, parametres.periodeGraphique),
-    [formations, modules, parametres.periodeGraphique]
+  const bucketsDiagramme = useMemo(
+    () => construireDonneesDiagramme(formations, periodeDiagramme, locale),
+    [formations, periodeDiagramme, locale]
   );
 
-  const maxValeurGraphique = useMemo(() => {
-    const max = seriesActivite.reduce((acc, p) => Math.max(acc, p.formationsCount, p.modulesCount), 0);
-    return Math.max(max, 1);
-  }, [seriesActivite]);
+  const maxBucket = useMemo(() => {
+    const m = bucketsDiagramme.reduce((acc, b) => Math.max(acc, b.count), 0);
+    return Math.max(m, 1);
+  }, [bucketsDiagramme]);
 
-  const totalFormationsPeriode = useMemo(
-    () => seriesActivite.reduce((acc, p) => acc + p.formationsCount, 0),
-    [seriesActivite]
+  const totalPeriode = useMemo(
+    () => bucketsDiagramme.reduce((acc, b) => acc + b.count, 0),
+    [bucketsDiagramme]
   );
-
-  const totalModulesPeriode = useMemo(
-    () => seriesActivite.reduce((acc, p) => acc + p.modulesCount, 0),
-    [seriesActivite]
-  );
-
-  const labelsPeriode = {
-    "7j": "7 derniers jours",
-    "1m": "1 dernier mois (30 jours)",
-    "6m": "6 derniers mois",
-    "1a": "12 derniers mois",
-  };
 
   return (
-    <div className={styles.dashboard}>
+    <div
+      className={styles.dashboard}
+      data-theme={parametres.theme}
+      lang={parametres.langue}
+    >
       {/* Sidebar */}
       <aside className={styles.sidebar}>
-        <Link href="/dashboard/formateur" className={styles.logo} onClick={() => setSectionActive("apercu")}>
+        <Link
+          href="/dashboard/formateur"
+          className={styles.logo}
+          onClick={() => setVueActive("dashboard")}
+        >
           <span className={styles.logoIcon}>L</span>
           <span>
             LEARNING <strong>PRO</strong>
@@ -1100,43 +1182,43 @@ export default function FormateurDashboard() {
         <nav className={styles.navigation} aria-label="Navigation formateur">
           <Link
             href="/dashboard/formateur"
-            className={`${styles.navLink} ${estActifLien("/dashboard/formateur") && sectionActive === "apercu" ? styles.active : ""}`}
-            onClick={() => setSectionActive("apercu")}
+            className={`${styles.navLink} ${estActifLien("/dashboard/formateur") && vueActive === "dashboard" ? styles.active : ""}`}
+            onClick={() => setVueActive("dashboard")}
           >
             <LayoutDashboard size={18} />
-            <span>Tableau de bord</span>
+            <span>{t.navDashboard}</span>
           </Link>
           <Link href="/dashboard/formateur/formations" className={`${styles.navLink} ${estActifLien("/dashboard/formateur/formations")}`}>
             <BookOpen size={18} />
-            <span>Mes formations</span>
+            <span>{t.navFormations}</span>
           </Link>
           <Link href="/dashboard/formateur/modules" className={`${styles.navLink} ${estActifLien("/dashboard/formateur/modules")}`}>
             <Layers size={18} />
-            <span>Modules</span>
+            <span>{t.navModules}</span>
           </Link>
           <Link href="/dashboard/formateur/quiz" className={`${styles.navLink} ${estActifLien("/dashboard/formateur/quiz")}`}>
             <FileText size={18} />
-            <span>Quiz</span>
+            <span>{t.navQuiz}</span>
           </Link>
           <Link href="/dashboard/formateur/tentatives" className={`${styles.navLink} ${estActifLien("/dashboard/formateur/tentatives")}`}>
             <CheckCircle2 size={18} />
-            <span>Apprenants &amp; Tentatives</span>
+            <span>{t.navStudents}</span>
           </Link>
           <Link href="/dashboard/formateur/certificats" className={`${styles.navLink} ${estActifLien("/dashboard/formateur/certificats")}`}>
             <Trophy size={18} />
-            <span>Certificats</span>
+            <span>{t.navCerts}</span>
           </Link>
           <button
             type="button"
-            className={`${styles.navLink} ${sectionActive === "parametres" ? styles.active : ""}`}
-            onClick={allerVersParametres}
+            className={`${styles.navLink} ${vueActive === "parametres" ? styles.active : ""}`}
+            onClick={ouvrirParametres}
           >
             <Settings size={18} />
-            <span>Paramètres</span>
+            <span>{t.navSettings}</span>
           </button>
           <button type="button" className={`${styles.navLink} ${styles.navAssistant}`} onClick={() => setChatOuvert(true)}>
             <IconeIA size={18} />
-            <span>Assistant IA</span>
+            <span>{t.aiAssistant}</span>
             <span className={styles.navAssistantDot} />
           </button>
         </nav>
@@ -1157,7 +1239,7 @@ export default function FormateurDashboard() {
           </button>
           <button type="button" className={styles.logoutButton} onClick={deconnexion}>
             <LogOut size={16} />
-            <span>Déconnexion</span>
+            <span>{t.logout}</span>
           </button>
         </div>
       </aside>
@@ -1165,15 +1247,12 @@ export default function FormateurDashboard() {
       {/* Main */}
       <div className={styles.main}>
         <header className={styles.topbar}>
-          <div>
-            <h1>Espace Formateur</h1>
-            <span className={styles.topbarSubtitle}>Gestion pédagogique, suivi d&apos;activité et paramètres</span>
-          </div>
+          <h1>{t.spaceTitle}</h1>
 
           <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
             <button type="button" className={styles.topAssistantButton} onClick={() => setChatOuvert(true)}>
               <IconeIA size={18} />
-              <span>Assistant IA</span>
+              <span>{t.aiAssistant}</span>
               <span className={styles.assistantDot} />
             </button>
 
@@ -1256,21 +1335,19 @@ export default function FormateurDashboard() {
           {/* Bannière d'accueil */}
           <section className={styles.welcome}>
             <div className={styles.welcomeText}>
-              <span className={styles.welcomeTag}>Studio de formation</span>
-              <h2>Bienvenue, {nomComplet}</h2>
-              <p>Créez vos formations, structurez vos modules, suivez vos apprenants et validez les certificats.</p>
+              <span className={styles.welcomeTag}>{t.welcomeTag}</span>
+              <h2>
+                {t.welcomeTitlePrefix} {nomComplet}
+              </h2>
+              <p>{t.welcomeSubtitle}</p>
               <div style={{ display: "flex", flexWrap: "wrap", gap: "10px" }}>
                 <button type="button" className={styles.welcomeButton} onClick={ouvrirFormulaireFormation}>
                   <Plus size={17} />
-                  <span>Nouvelle formation</span>
+                  <span>{t.newFormation}</span>
                 </button>
                 <button type="button" className={styles.welcomeAssistantButton} onClick={() => setChatOuvert(true)}>
                   <IconeIA size={17} />
-                  <span>Générer avec l&apos;IA</span>
-                </button>
-                <button type="button" className={styles.welcomeAssistantButton} onClick={allerVersParametres}>
-                  <Settings size={17} />
-                  <span>Paramètres</span>
+                  <span>{t.generateAi}</span>
                 </button>
               </div>
             </div>
@@ -1291,7 +1368,7 @@ export default function FormateurDashboard() {
             <div className={styles.errorMessage} role="alert">
               <AlertTriangle size={18} />
               <span>{erreur}</span>
-              <button type="button" onClick={() => setErreur("")} aria-label="Fermer l'erreur">
+              <button type="button" onClick={() => setErreur("")} aria-label="Fermer">
                 <X size={16} />
               </button>
             </div>
@@ -1300,14 +1377,14 @@ export default function FormateurDashboard() {
             <div className={styles.successMessage} role="status">
               <CheckCircle2 size={18} />
               <span>{succes}</span>
-              <button type="button" onClick={() => setSucces("")} aria-label="Fermer le message">
+              <button type="button" onClick={() => setSucces("")} aria-label="Fermer">
                 <X size={16} />
               </button>
             </div>
           )}
 
           {/* Statistiques */}
-          <section className={styles.statsGrid} aria-label="Statistiques clés">
+          <section className={styles.statsGrid} aria-label="Statistiques">
             <div className={styles.statCard}>
               <span className={`${styles.statIcon} ${styles.blueIcon}`}>
                 <BookOpen size={22} />
@@ -1359,139 +1436,115 @@ export default function FormateurDashboard() {
             </div>
           </section>
 
-          {/* Diagramme d'activité : formations créées par période */}
-          {parametres.afficherGraphique && (
-            <section className={styles.chartSection} aria-label="Diagramme d'activité">
-              <div className={styles.sectionHeading}>
-                <div>
-                  <span className={styles.sectionEyebrow}>Suivi temporel</span>
-                  <h2>Activité : formations créées ({labelsPeriode[parametres.periodeGraphique]})</h2>
-                  <p>
-                    {totalFormationsPeriode} formation(s) et {totalModulesPeriode} module(s) recensés sur la période sélectionnée.
-                  </p>
-                </div>
-
-                <div className={styles.periodeSwitch} role="group" aria-label="Choisir la période du diagramme">
-                  {[
-                    { key: "7j", label: "1 semaine" },
-                    { key: "1m", label: "1 mois" },
-                    { key: "6m", label: "6 mois" },
-                    { key: "1a", label: "1 an" },
-                  ].map((p) => (
-                    <button
-                      key={p.key}
-                      type="button"
-                      className={`${styles.periodeBtn} ${parametres.periodeGraphique === p.key ? styles.periodeBtnActive : ""}`}
-                      onClick={() => setParametres((prev) => ({ ...prev, periodeGraphique: p.key }))}
-                    >
-                      {p.label}
-                    </button>
-                  ))}
-                </div>
+          {/* Diagramme d'activité : formations créées (semaine / 1 mois / 6 mois / 1 an) */}
+          <section className={styles.chartSection} aria-label={t.chartTitle}>
+            <div className={styles.sectionHeading}>
+              <div>
+                <span className={styles.sectionEyebrow}>{totalPeriode} créée(s) sur la période</span>
+                <h2>{t.chartTitle}</h2>
+                <p>{t.chartSubtitle}</p>
               </div>
 
-              <div className={styles.chartCard}>
-                <div className={styles.chartLegend}>
-                  <span className={styles.legendItem}>
-                    <i className={styles.legendSwatchFormations} /> Formations créées
-                  </span>
-                  <span className={styles.legendItem}>
-                    <i className={styles.legendSwatchModules} /> Modules créés
-                  </span>
-                  {barreSurvolIndex !== null && seriesActivite[barreSurvolIndex] && (
-                    <span className={styles.chartTooltipBadge}>
-                      <strong>{seriesActivite[barreSurvolIndex].label}</strong> :{" "}
-                      {seriesActivite[barreSurvolIndex].formationsCount} formation(s),{" "}
-                      {seriesActivite[barreSurvolIndex].modulesCount} module(s)
-                    </span>
-                  )}
-                </div>
-
-                <div className={styles.svgChartWrap}>
-                  <svg
-                    viewBox={`0 0 ${Math.max(seriesActivite.length * 46, 360)} 230`}
-                    className={styles.activitySvg}
-                    role="img"
-                    aria-label="Diagramme en barres des formations créées"
+              <div className={styles.periodTabs} role="tablist" aria-label="Période du diagramme">
+                {[
+                  { id: "1w", label: t.periodWeek },
+                  { id: "1m", label: t.periodMonth },
+                  { id: "6m", label: t.periodSixMonths },
+                  { id: "1y", label: t.periodYear },
+                ].map((tab) => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={periodeDiagramme === tab.id}
+                    className={`${styles.periodTab} ${periodeDiagramme === tab.id ? styles.periodTabActive : ""}`}
+                    onClick={() => setPeriodeDiagramme(tab.id)}
                   >
-                    {[0, 0.25, 0.5, 0.75, 1].map((ratio, idx) => {
-                      const y = 175 - ratio * 140;
-                      const valeurAxe = Math.round(maxValeurGraphique * ratio);
-                      return (
-                        <g key={idx}>
-                          <line x1="36" y1={y} x2="100%" y2={y} className={styles.gridLine} />
-                          <text x="28" y={y + 4} textAnchor="end" className={styles.axisText}>
-                            {valeurAxe}
-                          </text>
-                        </g>
-                      );
-                    })}
-
-                    {seriesActivite.map((pt, index) => {
-                      const colWidth = Math.max(36, Math.floor((Math.max(seriesActivite.length * 46, 360) - 48) / seriesActivite.length));
-                      const xBase = 44 + index * colWidth;
-                      const hForm = (pt.formationsCount / maxValeurGraphique) * 140;
-                      const hMod = (pt.modulesCount / maxValeurGraphique) * 140;
-                      const barW = Math.min(14, Math.max(6, Math.floor(colWidth / 3)));
-                      const afficherLabelX =
-                        parametres.periodeGraphique !== "1m" || index % 5 === 0 || index === seriesActivite.length - 1;
-
-                      return (
-                        <g
-                          key={pt.label + index}
-                          onMouseEnter={() => setBarreSurvolIndex(index)}
-                          onMouseLeave={() => setBarreSurvolIndex(null)}
-                          className={styles.barGroup}
-                        >
-                          <rect
-                            x={xBase}
-                            y={175 - hForm}
-                            width={barW}
-                            height={Math.max(hForm, pt.formationsCount > 0 ? 4 : 0)}
-                            rx="4"
-                            className={styles.barFormation}
-                          />
-                          <rect
-                            x={xBase + barW + 2}
-                            y={175 - hMod}
-                            width={barW}
-                            height={Math.max(hMod, pt.modulesCount > 0 ? 4 : 0)}
-                            rx="4"
-                            className={styles.barModule}
-                          />
-                          {afficherLabelX && (
-                            <text
-                              x={xBase + barW}
-                              y="196"
-                              textAnchor="middle"
-                              className={styles.axisLabelX}
-                            >
-                              {pt.label}
-                            </text>
-                          )}
-                        </g>
-                      );
-                    })}
-                  </svg>
-                </div>
+                    {tab.label}
+                  </button>
+                ))}
               </div>
-            </section>
-          )}
+            </div>
+
+            <div className={styles.chartCard}>
+              <div className={styles.chartTopBar}>
+                <span>Formations créées</span>
+                {hoverIdx !== null && bucketsDiagramme[hoverIdx] ? (
+                  <span className={styles.chartHoverInfo}>
+                    {bucketsDiagramme[hoverIdx].label} : <strong>{bucketsDiagramme[hoverIdx].count}</strong> formation(s)
+                  </span>
+                ) : (
+                  <span className={styles.chartHoverInfo}>Survolez une barre pour le détail</span>
+                )}
+              </div>
+
+              <div className={styles.chartScroll}>
+                <svg
+                  viewBox={`0 0 ${Math.max(bucketsDiagramme.length * 42, 340)} 210`}
+                  className={styles.chartSvg}
+                  role="img"
+                  aria-label={t.chartTitle}
+                >
+                  {[0, 0.5, 1].map((frac, i) => {
+                    const y = 160 - frac * 125;
+                    const val = Math.round(maxBucket * frac);
+                    return (
+                      <g key={i}>
+                        <line x1="32" y1={y} x2="100%" y2={y} className={styles.chartGridLine} />
+                        <text x="24" y={y + 4} textAnchor="end" className={styles.chartAxisText}>
+                          {val}
+                        </text>
+                      </g>
+                    );
+                  })}
+
+                  {bucketsDiagramme.map((b, idx) => {
+                    const totalW = Math.max(bucketsDiagramme.length * 42, 340);
+                    const step = (totalW - 44) / bucketsDiagramme.length;
+                    const barW = Math.min(22, Math.max(8, step * 0.56));
+                    const x = 40 + idx * step + (step - barW) / 2;
+                    const h = (b.count / maxBucket) * 125;
+                    const y = 160 - h;
+                    const showTick =
+                      periodeDiagramme !== "1m" || idx % 5 === 0 || idx === bucketsDiagramme.length - 1;
+
+                    return (
+                      <g
+                        key={b.label + idx}
+                        className={styles.chartBarGroup}
+                        onMouseEnter={() => setHoverIdx(idx)}
+                        onMouseLeave={() => setHoverIdx(null)}
+                      >
+                        <rect
+                          x={x}
+                          y={b.count > 0 ? y : 157}
+                          width={barW}
+                          height={b.count > 0 ? Math.max(h, 4) : 3}
+                          rx="5"
+                          className={b.count > 0 ? styles.chartBar : styles.chartBarEmpty}
+                        />
+                        {showTick && (
+                          <text x={x + barW / 2} y="184" textAnchor="middle" className={styles.chartAxisText}>
+                            {b.label}
+                          </text>
+                        )}
+                      </g>
+                    );
+                  })}
+                </svg>
+              </div>
+            </div>
+          </section>
 
           {/* Formulaire de création de formation */}
           {afficherFormFormation && (
-            <section className={styles.creationForm} aria-label="Créer une formation">
+            <section className={styles.creationForm}>
               <div className={styles.formHeading}>
                 <div>
                   <h3>Créer une nouvelle formation</h3>
                   <p>Renseignez les informations principales de votre formation.</p>
                 </div>
-                <button
-                  type="button"
-                  className={styles.closeButton}
-                  onClick={() => setAfficherFormFormation(false)}
-                  aria-label="Fermer le formulaire"
-                >
+                <button type="button" className={styles.closeButton} onClick={() => setAfficherFormFormation(false)} aria-label="Fermer">
                   <X size={16} />
                 </button>
               </div>
@@ -1589,13 +1642,13 @@ export default function FormateurDashboard() {
                 </span>
               </Link>
 
-              <button type="button" className={styles.quickCard} onClick={allerVersParametres}>
+              <button type="button" className={styles.quickCard} onClick={ouvrirParametres}>
                 <span className={styles.quickIcon}>
                   <Settings size={20} />
                 </span>
                 <div>
-                  <strong>Paramètres</strong>
-                  <span>Période graphique, IA &amp; actualisation</span>
+                  <strong>{t.navSettings}</strong>
+                  <span>Thème, langue &amp; notifications</span>
                 </div>
                 <span className={styles.quickArrow}>
                   <ArrowRight size={18} />
@@ -1609,7 +1662,7 @@ export default function FormateurDashboard() {
             <div className={styles.sectionHeading}>
               <div>
                 <span className={styles.sectionEyebrow}>Catalogue</span>
-                <h2>Mes formations</h2>
+                <h2>{t.navFormations}</h2>
                 <p>Gérez vos formations, consultez leurs modules et suivez leur état.</p>
               </div>
               <button type="button" className={styles.primaryButton} onClick={ouvrirFormulaireFormation}>
@@ -1638,7 +1691,7 @@ export default function FormateurDashboard() {
                     type="button"
                     onClick={() => setRecherche("")}
                     style={{ background: "none", border: "none", cursor: "pointer", color: "inherit" }}
-                    aria-label="Effacer la recherche"
+                    aria-label="Effacer"
                   >
                     <X size={15} />
                   </button>
@@ -1697,10 +1750,10 @@ export default function FormateurDashboard() {
 
                       <div className={styles.formationMeta}>
                         <span>
-                          Début : <strong>{formaterDate(f.dateDebut)}</strong>
+                          Début : <strong>{formaterDate(f.dateDebut, locale)}</strong>
                         </span>
                         <span>
-                          Fin : <strong>{formaterDate(f.dateFin)}</strong>
+                          Fin : <strong>{formaterDate(f.dateFin, locale)}</strong>
                         </span>
                         <span>
                           Modules : <strong>{mods.length}</strong>
@@ -1714,10 +1767,10 @@ export default function FormateurDashboard() {
                         <button
                           type="button"
                           className={styles.deleteFormationButton}
-                          disabled={!actif || suppressionId === id}
+                          disabled={!actif}
                           onClick={() => supprimerFormation(f)}
                         >
-                          {suppressionId === id ? "Suppression..." : "Supprimer"}
+                          Supprimer
                         </button>
                       </div>
                     </article>
@@ -1743,8 +1796,8 @@ export default function FormateurDashboard() {
               {tentatives.length === 0 ? (
                 <div className={styles.noLessons}>Aucune tentative enregistrée pour le moment.</div>
               ) : (
-                tentatives.slice(0, 5).map((t, i) => {
-                  const etat = obtenirEtatTentative(t);
+                tentatives.slice(0, 5).map((tItem, i) => {
+                  const etat = obtenirEtatTentative(tItem);
                   const badgeClasse =
                     etat === "terminee"
                       ? styles.statusReady
@@ -1754,12 +1807,14 @@ export default function FormateurDashboard() {
                   const libelleEtat =
                     etat === "terminee" ? "Terminée" : etat === "en_ligne" ? "En ligne" : "Hors ligne";
                   return (
-                    <div key={t.idTentative ?? i} className={styles.lessonItem}>
+                    <div key={tItem.idTentative ?? i} className={styles.lessonItem}>
                       <div className={styles.lessonInfo}>
-                        <strong>{obtenirNomApprenant(t)}</strong>
+                        <strong>{obtenirNomApprenant(tItem)}</strong>
                         <span>
-                          {t.titreQuiz || t.quiz?.titre || `Quiz #${t.idQuiz ?? "—"}`} ·{" "}
-                          {t.derniereActivite ? `${formaterDate(t.derniereActivite)} à ${formaterHeure(t.derniereActivite)}` : "—"}
+                          {tItem.titreQuiz || tItem.quiz?.titre || `Quiz #${tItem.idQuiz ?? "—"}`} ·{" "}
+                          {tItem.derniereActivite
+                            ? `${formaterDate(tItem.derniereActivite, locale)} à ${formaterHeure(tItem.derniereActivite, locale)}`
+                            : "—"}
                         </span>
                       </div>
                       <span className={`${styles.statusBadge} ${badgeClasse}`}>{libelleEtat}</span>
@@ -1770,123 +1825,110 @@ export default function FormateurDashboard() {
             </div>
           </section>
 
-          {/* Section Paramètres */}
-          <section ref={parametresSectionRef} className={styles.creationForm} aria-label="Paramètres du formateur">
+          {/* Paramètres : Thème clair/sombre, Langue, Notifications */}
+          <section ref={settingsRef} className={styles.settingsCard} aria-label={t.settingsTitle}>
             <div className={styles.formHeading}>
               <div>
-                <span className={styles.sectionEyebrow}>Configuration</span>
-                <h3>Paramètres de l&apos;espace formateur</h3>
-                <p>Personnalisez l&apos;affichage du diagramme, la fréquence d&apos;actualisation et les options IA.</p>
+                <h3>{t.settingsTitle}</h3>
+                <p>{t.settingsSubtitle}</p>
               </div>
-              <button
-                type="button"
-                className={styles.cancelButton}
-                onClick={reinitialiserParametres}
-                title="Réinitialiser les paramètres"
-              >
-                <RotateCcw size={15} />
-                <span>Réinitialiser</span>
-              </button>
             </div>
 
             <form onSubmit={sauvegarderParametres}>
-              <div className={styles.formGrid}>
-                <label>
-                  Période par défaut du diagramme d&apos;activité
+              <div className={styles.settingsGrid}>
+                {/* Mode clair / sombre */}
+                <div className={styles.settingBlock}>
+                  <span className={styles.settingLabel}>
+                    {parametres.theme === "dark" ? <Moon size={16} /> : <Sun size={16} />}
+                    {t.themeLabel}
+                  </span>
+                  <div className={styles.segmentedGroup}>
+                    <button
+                      type="button"
+                      className={`${styles.segmentBtn} ${parametres.theme === "light" ? styles.segmentBtnActive : ""}`}
+                      onClick={() => setParametres((p) => ({ ...p, theme: "light" }))}
+                    >
+                      <Sun size={15} />
+                      <span>{t.themeLight}</span>
+                    </button>
+                    <button
+                      type="button"
+                      className={`${styles.segmentBtn} ${parametres.theme === "dark" ? styles.segmentBtnActive : ""}`}
+                      onClick={() => setParametres((p) => ({ ...p, theme: "dark" }))}
+                    >
+                      <Moon size={15} />
+                      <span>{t.themeDark}</span>
+                    </button>
+                  </div>
+                </div>
+
+                {/* Langue */}
+                <div className={styles.settingBlock}>
+                  <label className={styles.settingLabel} htmlFor="select-langue">
+                    <Globe size={16} />
+                    {t.langLabel}
+                  </label>
                   <select
-                    className={styles.selectInput}
-                    value={parametres.periodeGraphique}
-                    onChange={(e) => setParametres((p) => ({ ...p, periodeGraphique: e.target.value }))}
+                    id="select-langue"
+                    className={styles.settingSelect}
+                    value={parametres.langue}
+                    onChange={(e) => setParametres((p) => ({ ...p, langue: e.target.value }))}
                   >
-                    <option value="7j">1 semaine (7 jours)</option>
-                    <option value="1m">1 mois (30 jours)</option>
-                    <option value="6m">6 mois</option>
-                    <option value="1a">1 an (12 mois)</option>
+                    <option value="fr">Français (FR)</option>
+                    <option value="en">English (EN)</option>
                   </select>
-                </label>
+                </div>
 
-                <label>
-                  Fréquence d&apos;actualisation (tentatives &amp; inscriptions)
-                  <select
-                    className={styles.selectInput}
-                    value={parametres.pollingMs}
-                    onChange={(e) => setParametres((p) => ({ ...p, pollingMs: Number(e.target.value) }))}
-                  >
-                    <option value={5000}>Toutes les 5 secondes</option>
-                    <option value={15000}>Toutes les 15 secondes</option>
-                    <option value={30000}>Toutes les 30 secondes</option>
-                  </select>
-                </label>
+                {/* Notifications */}
+                <div className={`${styles.settingBlock} ${styles.fullWidth}`}>
+                  <span className={styles.settingLabel}>
+                    <Bell size={16} />
+                    {t.notifPrefs}
+                  </span>
 
-                <label>
-                  Nombre de questions du Quiz Final IA
-                  <input
-                    type="number"
-                    min={3}
-                    max={30}
-                    value={parametres.nbQuestionsFinal}
-                    onChange={(e) => setParametres((p) => ({ ...p, nbQuestionsFinal: Number(e.target.value) || 10 }))}
-                  />
-                </label>
+                  <div className={styles.notifSwitches}>
+                    <label className={styles.switchRow}>
+                      <input
+                        type="checkbox"
+                        checked={Boolean(parametres.notifInscriptions)}
+                        onChange={(e) => setParametres((p) => ({ ...p, notifInscriptions: e.target.checked }))}
+                      />
+                      <span>{t.notifInscriptionsLbl}</span>
+                    </label>
 
-                <label>
-                  Difficulté par défaut du Quiz Final IA
-                  <select
-                    className={styles.selectInput}
-                    value={parametres.difficulteFinal}
-                    onChange={(e) => setParametres((p) => ({ ...p, difficulteFinal: e.target.value }))}
-                  >
-                    <option value="facile">Facile</option>
-                    <option value="mixte">Mixte</option>
-                    <option value="difficile">Difficile</option>
-                  </select>
-                </label>
+                    <label className={styles.switchRow}>
+                      <input
+                        type="checkbox"
+                        checked={Boolean(parametres.notifCertificats)}
+                        onChange={(e) => setParametres((p) => ({ ...p, notifCertificats: e.target.checked }))}
+                      />
+                      <span>{t.notifCertificatsLbl}</span>
+                    </label>
 
-                <label className={styles.checkboxLabel}>
-                  <input
-                    type="checkbox"
-                    checked={Boolean(parametres.afficherGraphique)}
-                    onChange={(e) => setParametres((p) => ({ ...p, afficherGraphique: e.target.checked }))}
-                  />
-                  <span>Afficher le diagramme d&apos;activité sur le tableau de bord</span>
-                </label>
+                    <label className={styles.switchRow}>
+                      <input
+                        type="checkbox"
+                        checked={Boolean(parametres.notifDesactivations)}
+                        onChange={(e) => setParametres((p) => ({ ...p, notifDesactivations: e.target.checked }))}
+                      />
+                      <span>{t.notifDesactivationsLbl}</span>
+                    </label>
 
-                <label className={styles.checkboxLabel}>
-                  <input
-                    type="checkbox"
-                    checked={Boolean(parametres.quizFinalAuto)}
-                    onChange={(e) => setParametres((p) => ({ ...p, quizFinalAuto: e.target.checked }))}
-                  />
-                  <span>Générer automatiquement le quiz final lors de la création IA d&apos;une formation</span>
-                </label>
-
-                <label className={`${styles.checkboxLabel} ${styles.fullWidth}`}>
-                  <input
-                    type="checkbox"
-                    checked={Boolean(parametres.alerterDesactivation)}
-                    onChange={(e) => setParametres((p) => ({ ...p, alerterDesactivation: e.target.checked }))}
-                  />
-                  <span>Inclure les formations désactivées par l&apos;administrateur dans les notifications</span>
-                </label>
+                    <label className={styles.switchRow}>
+                      <input
+                        type="checkbox"
+                        checked={Boolean(parametres.notifSons)}
+                        onChange={(e) => setParametres((p) => ({ ...p, notifSons: e.target.checked }))}
+                      />
+                      <span>{t.notifSonsLbl}</span>
+                    </label>
+                  </div>
+                </div>
               </div>
 
               <div className={styles.formActions}>
-                <button
-                  type="button"
-                  className={styles.cancelButton}
-                  onClick={() => {
-                    setNotificationsVues([]);
-                    try {
-                      localStorage.removeItem("notificationsVuesFormateur");
-                    } catch {}
-                    afficherMessage("Notifications marquées comme non lues.");
-                  }}
-                >
-                  <Eye size={15} />
-                  <span>Réinitialiser les notifications vues</span>
-                </button>
                 <button type="submit" className={styles.primaryButton}>
-                  Enregistrer les paramètres
+                  {t.saveSettings}
                 </button>
               </div>
             </form>
@@ -1894,7 +1936,9 @@ export default function FormateurDashboard() {
 
           <footer className={styles.footer}>
             <span>LEARNING PRO</span>
-            <span>Espace Formateur · {nomComplet}</span>
+            <span>
+              {t.spaceTitle} · {nomComplet}
+            </span>
           </footer>
         </main>
       </div>
@@ -1919,8 +1963,8 @@ export default function FormateurDashboard() {
         </Link>
         <button
           type="button"
-          className={`${styles.bottomNavLink} ${sectionActive === "parametres" ? styles.active : ""}`}
-          onClick={allerVersParametres}
+          className={`${styles.bottomNavLink} ${vueActive === "parametres" ? styles.active : ""}`}
+          onClick={ouvrirParametres}
         >
           <Settings size={18} />
           <span>Réglages</span>
@@ -1973,8 +2017,10 @@ export default function FormateurDashboard() {
               <div className={styles.profilRow}>
                 <Clock size={18} />
                 <div>
-                  <small>Fréquence de suivi</small>
-                  <strong>{(Number(parametres.pollingMs) || 5000) / 1000} secondes</strong>
+                  <small>{t.themeLabel} / {t.langLabel}</small>
+                  <strong>
+                    {parametres.theme === "dark" ? t.themeDark : t.themeLight} · {parametres.langue.toUpperCase()}
+                  </strong>
                 </div>
               </div>
             </div>
@@ -1984,16 +2030,16 @@ export default function FormateurDashboard() {
               className={styles.profilFullButton}
               onClick={() => {
                 setShowProfil(false);
-                allerVersParametres();
+                ouvrirParametres();
               }}
             >
               <Settings size={16} />
-              <span>Ouvrir les paramètres</span>
+              <span>{t.navSettings}</span>
             </button>
 
             <button type="button" className={styles.profilLogout} onClick={deconnexion}>
               <LogOut size={16} />
-              <span>Se déconnecter</span>
+              <span>{t.logout}</span>
             </button>
           </div>
         </div>
@@ -2005,7 +2051,7 @@ export default function FormateurDashboard() {
           <span className={styles.aiBadge}>
             <IconeIA size={19} />
           </span>
-          <span>Assistant IA</span>
+          <span>{t.aiAssistant}</span>
           <span className={styles.chatFabDot} />
         </button>
       ) : (
@@ -2016,7 +2062,7 @@ export default function FormateurDashboard() {
                 <IconeIA size={20} />
               </span>
               <div>
-                <strong>Assistant IA</strong>
+                <strong>{t.aiAssistant}</strong>
                 <small>{compteIA ? `Requêtes : ${compteIA.utilises ?? 0}/${compteIA.limite ?? "∞"}` : "Création & pédagogie"}</small>
               </div>
             </div>
@@ -2065,7 +2111,7 @@ export default function FormateurDashboard() {
                 Module proposé : <strong>{dernierModuleIA.titreModule || dernierModuleIA.titre}</strong>
               </p>
               <select
-                className={styles.selectInput}
+                className={styles.settingSelect}
                 value={formationCibleIA}
                 onChange={(e) => setFormationCibleIA(e.target.value)}
               >

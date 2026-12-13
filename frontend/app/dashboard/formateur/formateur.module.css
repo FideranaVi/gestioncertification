@@ -2,7 +2,7 @@
 
 /* =========================================================
    LEARNING PRO — Espace formateur
-   Thème clair, couleur principale : #4a6b8a
+   Thème clair + thème sombre via [data-theme="dark"]
    ========================================================= */
 
 .dashboard {
@@ -17,6 +17,7 @@
   --line: #dce4ec;
   --bg: #f6f9fc;
   --card: #ffffff;
+  --topbar-bg: rgba(255, 255, 255, 0.92);
   --ok: #37845f;
   --ok-bg: #e4f2ea;
   --warn: #a8731a;
@@ -38,6 +39,30 @@
   font-family: "Plus Jakarta Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
   font-size: 15px;
   line-height: 1.5;
+  transition: background 0.2s, color 0.2s;
+}
+
+.dashboard[data-theme="dark"] {
+  --steel: #6891b8;
+  --steel-600: #577ea3;
+  --steel-700: #dce8f3;
+  --steel-200: #2e4256;
+  --steel-100: #1e2d3d;
+  --steel-50: #172330;
+  --ink: #e8eef4;
+  --muted: #93a6b8;
+  --line: #253444;
+  --bg: #0f1720;
+  --card: #15202c;
+  --topbar-bg: rgba(21, 32, 44, 0.92);
+  --ok: #58b888;
+  --ok-bg: rgba(55, 132, 95, 0.2);
+  --warn: #e0a744;
+  --warn-bg: rgba(168, 115, 26, 0.22);
+  --danger: #e06c6c;
+  --danger-bg: rgba(178, 72, 72, 0.22);
+  --shadow: 0 2px 10px rgba(0, 0, 0, 0.28);
+  --shadow-lg: 0 18px 50px rgba(0, 0, 0, 0.55);
 }
 
 .dashboard *,
@@ -53,7 +78,8 @@
 .dashboard a:focus-visible,
 .dashboard button:focus-visible,
 .dashboard input:focus-visible,
-.dashboard textarea:focus-visible {
+.dashboard textarea:focus-visible,
+.dashboard select:focus-visible {
   outline: 2px solid var(--steel);
   outline-offset: 2px;
 }
@@ -125,7 +151,7 @@
   border: none;
   border-radius: var(--radius-sm);
   background: transparent;
-  color: #46586a;
+  color: var(--muted);
   font-size: 14.5px;
   font-weight: 500;
   text-align: left;
@@ -245,7 +271,7 @@
   height: 40px;
   border-radius: 50%;
   object-fit: cover;
-  border: 2px solid #fff;
+  border: 2px solid var(--card);
   box-shadow: 0 0 0 1px var(--steel-200);
 }
 
@@ -275,7 +301,7 @@
   padding: 10px;
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);
-  background: #fff;
+  background: var(--card);
   color: var(--danger);
   font-size: 14px;
   font-weight: 600;
@@ -285,7 +311,6 @@
 
 .logoutButton:hover {
   background: var(--danger-bg);
-  border-color: #efc7c7;
 }
 
 /* ---------- Zone principale ---------- */
@@ -310,7 +335,7 @@
   justify-content: space-between;
   gap: 16px;
   padding: 14px 32px;
-  background: rgba(255, 255, 255, 0.92);
+  background: var(--topbar-bg);
   backdrop-filter: blur(8px);
   border-bottom: 1px solid var(--line);
 }
@@ -320,13 +345,6 @@
   font-size: 22px;
   font-weight: 800;
   letter-spacing: -0.01em;
-}
-
-.topbarSubtitle {
-  display: block;
-  color: var(--muted);
-  font-size: 12.5px;
-  font-weight: 500;
 }
 
 .topAssistantButton {
@@ -372,7 +390,6 @@
 
 .topbarUser strong { font-size: 14px; }
 .topbarUser span { color: var(--muted); font-size: 12px; }
-
 .topbarUser .avatarImg { width: 36px; height: 36px; }
 
 .content {
@@ -399,7 +416,7 @@
   place-items: center;
   border: 1px solid var(--line);
   border-radius: 50%;
-  background: #fff;
+  background: var(--card);
   color: var(--steel-700);
   cursor: pointer;
   transition: background 0.15s, border-color 0.15s, color 0.15s;
@@ -429,7 +446,7 @@
   padding: 0 5px;
   display: grid;
   place-items: center;
-  border: 2px solid #fff;
+  border: 2px solid var(--card);
   border-radius: 999px;
   background: #d24b4b;
   color: #fff;
@@ -448,7 +465,7 @@
   padding: 8px;
   border: 1px solid var(--line);
   border-radius: var(--radius);
-  background: #fff;
+  background: var(--card);
   box-shadow: var(--shadow-lg);
   z-index: 60;
 }
@@ -534,7 +551,7 @@
   margin-bottom: 10px;
   padding: 4px 12px;
   border-radius: 999px;
-  background: #fff;
+  background: var(--card);
   color: var(--steel);
   font-size: 12.5px;
   font-weight: 700;
@@ -550,7 +567,7 @@
 
 .welcome p {
   margin: 0 0 20px;
-  color: #50647a;
+  color: var(--muted);
   font-size: 15.5px;
 }
 
@@ -592,7 +609,7 @@
 .welcomeAssistantButton,
 .cancelButton {
   border: 1px solid var(--steel-200);
-  background: #fff;
+  background: var(--card);
   color: var(--steel-700);
 }
 
@@ -641,8 +658,8 @@
   font-weight: 500;
 }
 
-.errorMessage { background: var(--danger-bg); border: 1px solid #efc7c7; color: #8f3434; }
-.successMessage { background: var(--ok-bg); border: 1px solid #bfdfce; color: #2a6b4a; }
+.errorMessage { background: var(--danger-bg); border: 1px solid transparent; color: var(--danger); }
+.successMessage { background: var(--ok-bg); border: 1px solid transparent; color: var(--ok); }
 
 .errorMessage button,
 .successMessage button {
@@ -685,7 +702,7 @@
 
 .blueIcon { background: var(--steel-100); color: var(--steel); }
 .orangeIcon { background: var(--warn-bg); color: var(--warn); }
-.purpleIcon { background: #ebeaf5; color: #5f5c9a; }
+.purpleIcon { background: rgba(108, 103, 178, 0.16); color: #7d77c9; }
 
 .statCard > div:last-child {
   display: flex;
@@ -697,9 +714,130 @@
 .statCard strong { font-size: 26px; line-height: 1.15; font-weight: 800; color: var(--ink); }
 .statCard small { color: var(--muted); font-size: 12.5px; }
 
-/* ---------- Formulaire de création ---------- */
+/* ---------- Diagramme d'activité ---------- */
 
-.creationForm {
+.chartSection {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.periodTabs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--card);
+}
+
+.periodTab {
+  padding: 6px 14px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+
+.periodTab:hover {
+  color: var(--ink);
+  background: var(--steel-50);
+}
+
+.periodTabActive {
+  background: var(--steel);
+  color: #fff;
+}
+
+.periodTabActive:hover {
+  background: var(--steel-600);
+  color: #fff;
+}
+
+.chartCard {
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--card);
+  box-shadow: var(--shadow);
+}
+
+.chartTopBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.chartHoverInfo {
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: var(--steel-50);
+  border: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 500;
+}
+
+.chartHoverInfo strong {
+  color: var(--steel-700);
+}
+
+.chartScroll {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.chartSvg {
+  width: 100%;
+  min-width: 340px;
+  height: 205px;
+  display: block;
+}
+
+.chartGridLine {
+  stroke: var(--line);
+  stroke-dasharray: 3 3;
+  stroke-width: 1;
+}
+
+.chartAxisText {
+  fill: var(--muted);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.chartBarGroup {
+  cursor: pointer;
+}
+
+.chartBar {
+  fill: var(--steel);
+  transition: opacity 0.15s;
+}
+
+.chartBarEmpty {
+  fill: var(--steel-200);
+}
+
+.chartBarGroup:hover .chartBar {
+  opacity: 0.82;
+}
+
+/* ---------- Formulaire de création & Paramètres ---------- */
+
+.creationForm,
+.settingsCard {
   padding: 24px;
   border: 1px solid var(--line);
   border-radius: var(--radius);
@@ -725,14 +863,15 @@
   height: 34px;
   border: 1px solid var(--line);
   border-radius: 50%;
-  background: #fff;
+  background: var(--card);
   color: var(--muted);
   cursor: pointer;
 }
 
 .closeButton:hover { background: var(--steel-50); color: var(--ink); }
 
-.formGrid {
+.formGrid,
+.settingsGrid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
@@ -742,7 +881,7 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
-  color: #3d5063;
+  color: var(--ink);
   font-size: 13.5px;
   font-weight: 600;
 }
@@ -750,11 +889,12 @@
 .fullWidth { grid-column: 1 / -1; }
 
 .formGrid input,
-.formGrid textarea {
+.formGrid textarea,
+.settingSelect {
   padding: 11px 13px;
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);
-  background: #fff;
+  background: var(--card);
   color: var(--ink);
   font: inherit;
   font-weight: 400;
@@ -762,10 +902,92 @@
 }
 
 .formGrid input:focus,
-.formGrid textarea:focus {
+.formGrid textarea:focus,
+.settingSelect:focus {
   border-color: var(--steel);
   box-shadow: 0 0 0 3px rgba(74, 107, 138, 0.15);
   outline: none;
+}
+
+.settingBlock {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--steel-50);
+}
+
+.settingLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.segmentedGroup {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+
+.segmentBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 9px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--card);
+  color: var(--muted);
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.segmentBtn:hover {
+  color: var(--ink);
+  border-color: var(--steel-200);
+}
+
+.segmentBtnActive {
+  background: var(--steel);
+  border-color: var(--steel);
+  color: #fff;
+}
+
+.segmentBtnActive:hover {
+  background: var(--steel-600);
+  border-color: var(--steel-600);
+  color: #fff;
+}
+
+.notifSwitches {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 16px;
+}
+
+.switchRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.switchRow input[type="checkbox"] {
+  width: 17px;
+  height: 17px;
+  accent-color: var(--steel);
+  cursor: pointer;
 }
 
 .formActions {
@@ -789,6 +1011,7 @@
   align-items: flex-end;
   justify-content: space-between;
   gap: 16px;
+  flex-wrap: wrap;
 }
 
 .sectionHeading h2 { margin: 0; font-size: 20px; font-weight: 800; letter-spacing: -0.01em; }
@@ -895,7 +1118,7 @@
 
 .searchWrap:focus-within {
   border-color: var(--steel);
-  background: #fff;
+  background: var(--card);
   box-shadow: 0 0 0 3px rgba(74, 107, 138, 0.15);
 }
 
@@ -965,7 +1188,7 @@
 
 .formationDescription {
   margin: 0;
-  color: #50647a;
+  color: var(--muted);
   font-size: 14px;
   display: -webkit-box;
   -webkit-line-clamp: 3;
@@ -980,7 +1203,7 @@
   padding: 10px 12px;
   border-radius: var(--radius-sm);
   background: var(--steel-50);
-  color: #50647a;
+  color: var(--muted);
   font-size: 13px;
 }
 
@@ -1007,20 +1230,19 @@
 
 .deleteFormationButton {
   padding: 7px 12px;
-  border: 1px solid #efc7c7;
+  border: 1px solid transparent;
   border-radius: var(--radius-sm);
-  background: #fff;
+  background: var(--danger-bg);
   color: var(--danger);
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
-  transition: background 0.15s;
+  transition: opacity 0.15s;
 }
 
-.deleteFormationButton:hover:not(:disabled) { background: var(--danger-bg); }
+.deleteFormationButton:hover:not(:disabled) { opacity: 0.85; }
 
 .deleteFormationButton:disabled {
-  border-color: var(--line);
   background: var(--steel-50);
   color: var(--muted);
   cursor: not-allowed;
@@ -1120,7 +1342,7 @@
   display: grid;
   place-items: center;
   padding: 16px;
-  background: rgba(31, 45, 59, 0.45);
+  background: rgba(15, 23, 32, 0.55);
 }
 
 .profilModal {
@@ -1131,7 +1353,8 @@
   overflow-y: auto;
   padding: 28px 24px 24px;
   border-radius: 20px;
-  background: #fff;
+  background: var(--card);
+  color: var(--ink);
   box-shadow: var(--shadow-lg);
 }
 
@@ -1175,7 +1398,7 @@
 
 .profilPhoto {
   object-fit: cover;
-  border: 3px solid #fff;
+  border: 3px solid var(--card);
   box-shadow: 0 0 0 2px var(--steel-200);
 }
 
@@ -1187,7 +1410,7 @@
   place-items: center;
   width: 30px;
   height: 30px;
-  border: 2px solid #fff;
+  border: 2px solid var(--card);
   border-radius: 50%;
   background: var(--steel);
   color: #fff;
@@ -1251,12 +1474,10 @@
 
 .profilLogout {
   margin-top: 8px;
-  border: 1px solid #efc7c7;
-  background: #fff;
+  border: 1px solid transparent;
+  background: var(--danger-bg);
   color: var(--danger);
 }
-
-.profilLogout:hover { background: var(--danger-bg); }
 
 /* ---------- Assistant IA ---------- */
 
@@ -1287,7 +1508,7 @@
   font-size: 14.5px;
   font-weight: 700;
   cursor: pointer;
-  box-shadow: 0 10px 28px rgba(49, 74, 98, 0.35);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.25);
   transition: background 0.15s, transform 0.15s;
 }
 
@@ -1312,7 +1533,7 @@
   overflow: hidden;
   border: 1px solid var(--line);
   border-radius: 20px;
-  background: #fff;
+  background: var(--card);
   box-shadow: var(--shadow-lg);
 }
 
@@ -1329,7 +1550,7 @@
 .chatHeaderTitle { display: flex; align-items: center; gap: 12px; }
 .chatHeaderTitle > div { display: flex; flex-direction: column; line-height: 1.25; }
 .chatHeaderTitle strong { font-size: 15.5px; }
-.chatHeaderTitle small { color: rgba(255, 255, 255, 0.8); font-size: 12px; }
+.chatHeaderTitle small { color: rgba(255, 255, 255, 0.85); font-size: 12px; }
 
 .chatHeaderIcon {
   display: grid;
@@ -1387,7 +1608,7 @@
   align-self: flex-start;
   border: 1px solid var(--line);
   border-bottom-left-radius: 5px;
-  background: #fff;
+  background: var(--card);
   color: var(--ink);
 }
 
@@ -1409,7 +1630,7 @@
   gap: 8px;
   padding: 12px;
   border-top: 1px solid var(--line);
-  background: #fff;
+  background: var(--card);
 }
 
 .chatForm input {
@@ -1426,7 +1647,7 @@
 
 .chatForm input:focus {
   border-color: var(--steel);
-  background: #fff;
+  background: var(--card);
   outline: none;
 }
 
@@ -1483,7 +1704,7 @@
     grid-template-columns: repeat(6, 1fr);
     padding: 6px 4px calc(6px + env(safe-area-inset-bottom, 0px));
     border-top: 1px solid var(--line);
-    background: rgba(255, 255, 255, 0.96);
+    background: var(--topbar-bg);
     backdrop-filter: blur(8px);
   }
 
@@ -1519,8 +1740,10 @@
 
 @media (max-width: 640px) {
   .statsGrid,
-  .quickGrid { grid-template-columns: minmax(0, 1fr); }
-  .formGrid { grid-template-columns: minmax(0, 1fr); }
+  .quickGrid,
+  .formGrid,
+  .settingsGrid,
+  .notifSwitches { grid-template-columns: minmax(0, 1fr); }
   .formationList { grid-template-columns: minmax(0, 1fr); }
   .listToolbar { flex-direction: column; align-items: stretch; }
   .searchWrap { width: 100%; }
@@ -1537,175 +1760,4 @@
   .loader { animation: none; }
   .chatFab,
   .quickArrow { transition: none; }
-}
-/* ---------- Diagramme d'activité & Paramètres ---------- */
-
-.chartSection {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-
-.periodeSwitch {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  padding: 4px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: var(--card);
-}
-
-.periodeBtn {
-  padding: 6px 13px;
-  border: none;
-  border-radius: 999px;
-  background: transparent;
-  color: var(--muted);
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: background 0.15s, color 0.15s;
-}
-
-.periodeBtn:hover {
-  color: var(--ink);
-  background: var(--steel-50);
-}
-
-.periodeBtnActive {
-  background: var(--steel);
-  color: #fff;
-}
-
-.periodeBtnActive:hover {
-  background: var(--steel-600);
-  color: #fff;
-}
-
-.chartCard {
-  padding: 20px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--card);
-  box-shadow: var(--shadow);
-}
-
-.chartLegend {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 16px;
-  margin-bottom: 14px;
-  font-size: 13px;
-  color: var(--muted);
-}
-
-.legendItem {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  font-weight: 600;
-  color: var(--ink);
-}
-
-.legendSwatchFormations,
-.legendSwatchModules {
-  display: inline-block;
-  width: 12px;
-  height: 12px;
-  border-radius: 3px;
-}
-
-.legendSwatchFormations {
-  background: var(--steel);
-}
-
-.legendSwatchModules {
-  background: #8fb0cc;
-}
-
-.chartTooltipBadge {
-  margin-left: auto;
-  padding: 5px 12px;
-  border-radius: 999px;
-  background: var(--steel-50);
-  border: 1px solid var(--steel-200);
-  color: var(--steel-700);
-  font-size: 12.5px;
-}
-
-.svgChartWrap {
-  width: 100%;
-  overflow-x: auto;
-}
-
-.activitySvg {
-  width: 100%;
-  min-width: 340px;
-  height: 225px;
-  display: block;
-}
-
-.gridLine {
-  stroke: var(--line);
-  stroke-dasharray: 3 3;
-  stroke-width: 1;
-}
-
-.axisText,
-.axisLabelX {
-  fill: var(--muted);
-  font-size: 11px;
-  font-weight: 500;
-}
-
-.barGroup {
-  cursor: pointer;
-}
-
-.barFormation {
-  fill: var(--steel);
-  transition: opacity 0.15s;
-}
-
-.barModule {
-  fill: #8fb0cc;
-  transition: opacity 0.15s;
-}
-
-.barGroup:hover .barFormation,
-.barGroup:hover .barModule {
-  opacity: 0.85;
-}
-
-.selectInput {
-  padding: 11px 13px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  background: #fff;
-  color: var(--ink);
-  font: inherit;
-  font-weight: 500;
-}
-
-.selectInput:focus {
-  border-color: var(--steel);
-  box-shadow: 0 0 0 3px rgba(74, 107, 138, 0.15);
-  outline: none;
-}
-
-.checkboxLabel {
-  flex-direction: row !important;
-  align-items: center;
-  gap: 10px !important;
-  cursor: pointer;
-  font-weight: 500 !important;
-}
-
-.checkboxLabel input[type="checkbox"] {
-  width: 17px;
-  height: 17px;
-  accent-color: var(--steel);
-  cursor: pointer;
 }
