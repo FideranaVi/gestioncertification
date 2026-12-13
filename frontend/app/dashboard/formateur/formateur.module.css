@@ -1538,3 +1538,174 @@
   .chatFab,
   .quickArrow { transition: none; }
 }
+/* ---------- Diagramme d'activité & Paramètres ---------- */
+
+.chartSection {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.periodeSwitch {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--card);
+}
+
+.periodeBtn {
+  padding: 6px 13px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+
+.periodeBtn:hover {
+  color: var(--ink);
+  background: var(--steel-50);
+}
+
+.periodeBtnActive {
+  background: var(--steel);
+  color: #fff;
+}
+
+.periodeBtnActive:hover {
+  background: var(--steel-600);
+  color: #fff;
+}
+
+.chartCard {
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--card);
+  box-shadow: var(--shadow);
+}
+
+.chartLegend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 14px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.legendItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.legendSwatchFormations,
+.legendSwatchModules {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+}
+
+.legendSwatchFormations {
+  background: var(--steel);
+}
+
+.legendSwatchModules {
+  background: #8fb0cc;
+}
+
+.chartTooltipBadge {
+  margin-left: auto;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: var(--steel-50);
+  border: 1px solid var(--steel-200);
+  color: var(--steel-700);
+  font-size: 12.5px;
+}
+
+.svgChartWrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.activitySvg {
+  width: 100%;
+  min-width: 340px;
+  height: 225px;
+  display: block;
+}
+
+.gridLine {
+  stroke: var(--line);
+  stroke-dasharray: 3 3;
+  stroke-width: 1;
+}
+
+.axisText,
+.axisLabelX {
+  fill: var(--muted);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.barGroup {
+  cursor: pointer;
+}
+
+.barFormation {
+  fill: var(--steel);
+  transition: opacity 0.15s;
+}
+
+.barModule {
+  fill: #8fb0cc;
+  transition: opacity 0.15s;
+}
+
+.barGroup:hover .barFormation,
+.barGroup:hover .barModule {
+  opacity: 0.85;
+}
+
+.selectInput {
+  padding: 11px 13px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 500;
+}
+
+.selectInput:focus {
+  border-color: var(--steel);
+  box-shadow: 0 0 0 3px rgba(74, 107, 138, 0.15);
+  outline: none;
+}
+
+.checkboxLabel {
+  flex-direction: row !important;
+  align-items: center;
+  gap: 10px !important;
+  cursor: pointer;
+  font-weight: 500 !important;
+}
+
+.checkboxLabel input[type="checkbox"] {
+  width: 17px;
+  height: 17px;
+  accent-color: var(--steel);
+  cursor: pointer;
+}

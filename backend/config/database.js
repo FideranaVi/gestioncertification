@@ -10,16 +10,15 @@ const sequelize = new Sequelize(
     port: Number(process.env.DB_PORT || 3306),
     dialect: "mysql",
     logging: false,
-    // Clever Cloud met du temps à répondre, on lui laisse le temps
     dialectOptions: {
       connectTimeout: 30000,
-      // Clever Cloud exige SSL. Sans ça, il refuse.
+
       ssl: { rejectUnauthorized: false },
     },
     pool: {
       max: 5,
       min: 0,
-      acquire: 30000, // attend 30s avant de dire "échec"
+      acquire: 30000, 
       idle: 10000,
       evict: 10000,
     },
