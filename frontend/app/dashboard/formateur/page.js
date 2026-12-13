@@ -19,6 +19,7 @@ import {
   X,
   Plus,
   Clock,
+  Eye,
   Award,
   Search,
   Bell,
@@ -26,15 +27,11 @@ import {
   Users,
   Send,
   AlertTriangle,
-  Settings,
-  Sun,
-  Moon,
-  Globe,
-  Trash2,
 } from "lucide-react";
 import styles from "./formateur.module.css";
 
 /* Icone Assistant IA : bulle + etincelles */
+/* Version SANS JSX et SANS destructuring : c'est elle qui causait les erreurs ligne 34-39 */
 function IconeIA(props) {
   const size = props && props.size ? props.size : 22;
   return createElement(
@@ -78,95 +75,8 @@ const DELAI_HORS_LIGNE = 30000;
 
 const formationInitiale = { titre: "", description: "", dateDebut: "", dateFin: "" };
 
-const parametresDefaut = {
-  theme: "light", // "light" | "dark"
-  langue: "fr", // "fr" | "en"
-  notifSons: false,
-  notifInscriptions: true,
-  notifCertificats: true,
-  notifDesactivations: true,
-};
-
-const TRADUCTIONS = {
-  fr: {
-    spaceTitle: "Espace Formateur",
-    navDashboard: "Tableau de bord",
-    navFormations: "Mes formations",
-    navModules: "Modules",
-    navQuiz: "Quiz",
-    navStudents: "Apprenants & Tentatives",
-    navCerts: "Certificats",
-    navSettings: "Paramètres",
-    aiAssistant: "Assistant IA",
-    logout: "Déconnexion",
-    welcomeTag: "Studio de formation",
-    welcomeTitlePrefix: "Bienvenue,",
-    welcomeSubtitle: "Créez vos formations, structurez vos modules, suivez vos apprenants et validez les certificats.",
-    newFormation: "Nouvelle formation",
-    generateAi: "Générer avec l'IA",
-    chartTitle: "Activité des formations créées",
-    chartSubtitle: "Nombre de formations créées selon la période choisie",
-    periodWeek: "1 semaine",
-    periodMonth: "1 mois",
-    periodSixMonths: "6 mois",
-    periodYear: "1 an",
-    settingsTitle: "Paramètres",
-    settingsSubtitle: "Thème d'affichage, langue de l'interface et préférences de notifications.",
-    themeLabel: "Mode d'affichage",
-    themeLight: "Clair",
-    themeDark: "Sombre",
-    langLabel: "Langue",
-    notifPrefs: "Préférences de notifications",
-    notifInscriptionsLbl: "Alertes nouvelles inscriptions d'apprenants",
-    notifCertificatsLbl: "Alertes certificats en attente de validation",
-    notifDesactivationsLbl: "Alertes formations désactivées par l'admin",
-    notifSonsLbl: "Effet sonore léger à l'arrivée d'une notification",
-    saveSettings: "Enregistrer",
-    settingsSaved: "Paramètres mis à jour.",
-  },
-  en: {
-    spaceTitle: "Instructor Workspace",
-    navDashboard: "Dashboard",
-    navFormations: "My courses",
-    navModules: "Modules",
-    navQuiz: "Quizzes",
-    navStudents: "Learners & Attempts",
-    navCerts: "Certificates",
-    navSettings: "Settings",
-    aiAssistant: "AI Assistant",
-    logout: "Log out",
-    welcomeTag: "Course Studio",
-    welcomeTitlePrefix: "Welcome,",
-    welcomeSubtitle: "Create courses, organize modules, track learners, and approve certificates.",
-    newFormation: "New course",
-    generateAi: "Generate with AI",
-    chartTitle: "Created courses activity",
-    chartSubtitle: "Courses created over your selected timeframe",
-    periodWeek: "1 week",
-    periodMonth: "1 month",
-    periodSixMonths: "6 months",
-    periodYear: "1 year",
-    settingsTitle: "Settings",
-    settingsSubtitle: "Display mode, interface language, and notification preferences.",
-    themeLabel: "Appearance mode",
-    themeLight: "Light",
-    themeDark: "Dark",
-    langLabel: "Language",
-    notifPrefs: "Notification preferences",
-    notifInscriptionsLbl: "Notify on new learner enrollments",
-    notifCertificatsLbl: "Notify on pending certificates",
-    notifDesactivationsLbl: "Notify when a course is disabled by admin",
-    notifSonsLbl: "Play a subtle sound on new notifications",
-    saveSettings: "Save settings",
-    settingsSaved: "Settings saved.",
-  },
-};
-
 class ApiError extends Error {
-  constructor(message, status = 0) {
-    super(message);
-    this.status = status;
-  }
+  constructor(message, status = 0) { super(message); this.status = status; }
 }
 
 function obtenirToken() {
@@ -187,9 +97,7 @@ async function apiRequest(endpoint, options = {}) {
     throw new ApiError("Impossible de contacter le serveur. Vérifiez le backend.");
   }
   const data = await response.json().catch(() => ({}));
-  if (response.status === 401 || response.status === 403) {
-    throw new ApiError(data.message || "Accès refusé. Veuillez vous reconnecter.", response.status);
-  }
+  if (response.status === 401 || response.status === 403) throw new ApiError(data.message || "Accès refusé. Veuillez vous reconnecter.", response.status);
   if (!response.ok) throw new ApiError(data.message || "Une erreur est survenue.", response.status);
   return data;
 }
@@ -241,10 +149,7 @@ async function recupererDonnees(signal) {
     apiRequest("/formations", { signal }),
     apiRequest("/modules", { signal }),
   ]);
-  return {
-    formations: extraireListe(formationsData, "formations"),
-    modules: extraireListe(modulesData, "modules"),
-  };
+  return { formations: extraireListe(formationsData, "formations"), modules: extraireListe(modulesData, "modules") };
 }
 
 function obtenirUtilisateurDepuisToken() {
@@ -254,17 +159,8 @@ function obtenirUtilisateurDepuisToken() {
     const partie = token.split(".")[1];
     if (!partie) return null;
     const base64 = partie.replace(/-/g, "+").replace(/_/g, "/");
-    return JSON.parse(
-      decodeURIComponent(
-        atob(base64)
-          .split("")
-          .map((c) => `%${c.charCodeAt(0).toString(16).padStart(2, "0")}`)
-          .join("")
-      )
-    );
-  } catch {
-    return null;
-  }
+    return JSON.parse(decodeURIComponent(atob(base64).split("").map((c) => `%${c.charCodeAt(0).toString(16).padStart(2, "0")}`).join("")));
+  } catch { return null; }
 }
 
 function normaliserUtilisateur(brut) {
@@ -278,10 +174,7 @@ function normaliserUtilisateur(brut) {
   if (nomCompletBrut?.trim()) nomComplet = nomCompletBrut.trim();
   else if (prenom || nom) nomComplet = `${prenom} ${nom}`.trim();
   return {
-    ...u,
-    prenom,
-    nom,
-    nomComplet,
+    ...u, prenom, nom, nomComplet,
     email: u.email || u.mail || "",
     photo: u.photo || u.photoProfil || u.picture || u.avatar || "",
     picture: u.photo || u.photoProfil || u.picture || u.avatar || "",
@@ -296,10 +189,7 @@ async function recupererProfilFormateur(signal) {
       const data = await apiRequest(ep, { signal });
       const n = normaliserUtilisateur(data);
       if (n && (n.nomComplet || n.email)) return n;
-    } catch (e) {
-      if (e?.status === 401 || e?.status === 403) throw e;
-      continue;
-    }
+    } catch (e) { if (e?.status === 401 || e?.status === 403) throw e; continue; }
   }
   try {
     const sauve = localStorage.getItem("utilisateur") || localStorage.getItem("user");
@@ -311,16 +201,16 @@ async function recupererProfilFormateur(signal) {
   return normaliserUtilisateur(obtenirUtilisateurDepuisToken());
 }
 
-function formaterDate(date, locale = "fr-FR") {
-  if (!date) return locale === "en-US" ? "Not set" : "Non définie";
+function formaterDate(date) {
+  if (!date) return "Non définie";
   const v = String(date).slice(0, 10);
   const r = new Date(`${v}T00:00:00`);
-  return Number.isNaN(r.getTime()) ? v : r.toLocaleDateString(locale);
+  return Number.isNaN(r.getTime()) ? v : r.toLocaleDateString("fr-FR");
 }
-function formaterHeure(date, locale = "fr-FR") {
+function formaterHeure(date) {
   if (!date) return "—";
   const r = new Date(date);
-  return Number.isNaN(r.getTime()) ? "—" : r.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" });
+  return Number.isNaN(r.getTime()) ? "—" : r.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
 }
 function estActif(formation) {
   if (!formation) return false;
@@ -340,12 +230,7 @@ function obtenirNomApprenant(t) {
 }
 function obtenirNomApprenantInscription(ins) {
   const a = ins.apprenant || ins.utilisateur || ins.Apprenant || ins.Utilisateur || {};
-  return (
-    ins.nomApprenant ||
-    [a.prenom, a.nom].filter(Boolean).join(" ") ||
-    ins.nomComplet ||
-    `Apprenant #${ins.idApprenant ?? ins.idUtilisateur ?? "?"}`
-  );
+  return ins.nomApprenant || [a.prenom, a.nom].filter(Boolean).join(" ") || ins.nomComplet || `Apprenant #${ins.idApprenant ?? ins.idUtilisateur ?? "?"}`;
 }
 function obtenirTitreFormationInscription(ins, formations) {
   if (ins.titreFormation) return ins.titreFormation;
@@ -354,28 +239,11 @@ function obtenirTitreFormationInscription(ins, formations) {
   return f?.titre || `Formation #${ins.numFormation ?? "?"}`;
 }
 function normaliserTexte(v) {
-  return String(v || "")
-    .trim()
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[\s_-]+/g, "");
+  return String(v || "").trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[\s_-]+/g, "");
 }
-function obtenirResultatTentative(t) {
-  return t.resultat || t.evaluation?.resultat || t.Evaluation?.resultat || "";
-}
-function obtenirScore(t) {
-  return t.score ?? t.note ?? t.scoreFinal ?? t.evaluation?.score ?? null;
-}
-function obtenirStatutCertificat(t) {
-  return (
-    t.statutCertificat ||
-    t.certificat?.statutCertificat ||
-    t.Certificat?.statutCertificat ||
-    t.certificat?.statut ||
-    ""
-  );
-}
+function obtenirResultatTentative(t) { return t.resultat || t.evaluation?.resultat || t.Evaluation?.resultat || ""; }
+function obtenirScore(t) { return t.score ?? t.note ?? t.scoreFinal ?? t.evaluation?.score ?? null; }
+function obtenirStatutCertificat(t) { return t.statutCertificat || t.certificat?.statutCertificat || t.Certificat?.statutCertificat || t.certificat?.statut || ""; }
 function tentativeReussie(t) {
   const r = normaliserTexte(obtenirResultatTentative(t));
   if (["reussi", "reussie", "success", "passed"].includes(r)) return true;
@@ -391,85 +259,7 @@ function formaterBadgeNotifications(nombre) {
   return String(nombre);
 }
 function lireNotificationsVues() {
-  try {
-    return JSON.parse(localStorage.getItem("notificationsVuesFormateur") || "[]");
-  } catch {
-    return [];
-  }
-}
-function lireParametres() {
-  try {
-    const raw = localStorage.getItem("formateurSettings");
-    if (!raw) return { ...parametresDefaut };
-    return { ...parametresDefaut, ...JSON.parse(raw) };
-  } catch {
-    return { ...parametresDefaut };
-  }
-}
-
-function obtenirDateCreationFormation(f) {
-  const val = f?.createdAt || f?.dateCreation || f?.date_creation || f?.dateDebut || f?.date_debut;
-  if (!val) return null;
-  const d = new Date(val);
-  return Number.isNaN(d.getTime()) ? null : d;
-}
-
-function construireDonneesDiagramme(formations, periode, locale) {
-  const maintenant = new Date();
-  const buckets = [];
-
-  if (periode === "1w") {
-    for (let i = 6; i >= 0; i--) {
-      const d = new Date(maintenant.getFullYear(), maintenant.getMonth(), maintenant.getDate() - i);
-      buckets.push({
-        label: d.toLocaleDateString(locale, { weekday: "short", day: "numeric" }),
-        start: new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, 0, 0, 0).getTime(),
-        end: new Date(d.getFullYear(), d.getMonth(), d.getDate(), 23, 59, 59, 999).getTime(),
-        count: 0,
-      });
-    }
-  } else if (periode === "1m") {
-    for (let i = 29; i >= 0; i--) {
-      const d = new Date(maintenant.getFullYear(), maintenant.getMonth(), maintenant.getDate() - i);
-      buckets.push({
-        label: d.toLocaleDateString(locale, { day: "2-digit", month: "short" }),
-        start: new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, 0, 0, 0).getTime(),
-        end: new Date(d.getFullYear(), d.getMonth(), d.getDate(), 23, 59, 59, 999).getTime(),
-        count: 0,
-      });
-    }
-  } else if (periode === "6m") {
-    for (let i = 5; i >= 0; i--) {
-      const m = new Date(maintenant.getFullYear(), maintenant.getMonth() - i, 1);
-      buckets.push({
-        label: m.toLocaleDateString(locale, { month: "short", year: "2-digit" }),
-        start: new Date(m.getFullYear(), m.getMonth(), 1, 0, 0, 0, 0).getTime(),
-        end: new Date(m.getFullYear(), m.getMonth() + 1, 0, 23, 59, 59, 999).getTime(),
-        count: 0,
-      });
-    }
-  } else {
-    // "1y" -> 12 mois
-    for (let i = 11; i >= 0; i--) {
-      const m = new Date(maintenant.getFullYear(), maintenant.getMonth() - i, 1);
-      buckets.push({
-        label: m.toLocaleDateString(locale, { month: "short" }),
-        start: new Date(m.getFullYear(), m.getMonth(), 1, 0, 0, 0, 0).getTime(),
-        end: new Date(m.getFullYear(), m.getMonth() + 1, 0, 23, 59, 59, 999).getTime(),
-        count: 0,
-      });
-    }
-  }
-
-  formations.forEach((f) => {
-    const dt = obtenirDateCreationFormation(f);
-    if (!dt) return;
-    const ts = dt.getTime();
-    const found = buckets.find((b) => ts >= b.start && ts <= b.end);
-    if (found) found.count += 1;
-  });
-
-  return buckets;
+  try { return JSON.parse(localStorage.getItem("notificationsVuesFormateur") || "[]"); } catch { return []; }
 }
 
 function normaliserModulesIA(formationIA) {
@@ -478,18 +268,15 @@ function normaliserModulesIA(formationIA) {
   return brut.map((m, i) => {
     let contenuObj = m.contenu;
     if (typeof contenuObj === "string") {
-      try {
-        contenuObj = JSON.parse(contenuObj);
-      } catch {
-        contenuObj = { type: "texte", texte: contenuObj, blocs: [] };
-      }
+      try { contenuObj = JSON.parse(contenuObj); }
+      catch { contenuObj = { type: "texte", texte: contenuObj, blocs: [] }; }
     }
     if (Array.isArray(contenuObj)) contenuObj = { type: "texte", texte: "", blocs: [], contenus: contenuObj };
     if (!contenuObj || typeof contenuObj !== "object") contenuObj = { type: "texte", texte: "", blocs: [] };
     const ressourcesBrutes =
       Array.isArray(contenuObj.contenus) && contenuObj.contenus.length
         ? contenuObj.contenus
-        : m.contenus || m.resources || m.ressources || m.liens || [];
+        : (m.contenus || m.resources || m.ressources || m.liens || []);
     const ressources = (Array.isArray(ressourcesBrutes) ? ressourcesBrutes : [])
       .map((c) => ({
         type: c.type || c.categorie || "url",
@@ -523,8 +310,7 @@ function normaliserModulesIA(formationIA) {
 export default function FormateurDashboard() {
   const router = useRouter();
   const pathname = usePathname();
-  const estActifLien = (href) => (pathname === href ? styles.active : "");
-
+  const estActifLien = (href) => pathname === href ? styles.active : "";
   const [formations, setFormations] = useState([]);
   const [modules, setModules] = useState([]);
   const [utilisateur, setUtilisateur] = useState(null);
@@ -539,25 +325,13 @@ export default function FormateurDashboard() {
   const [inscriptions, setInscriptions] = useState([]);
   const [showProfil, setShowProfil] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
-  const [vueActive, setVueActive] = useState("dashboard"); // "dashboard" | "parametres"
-  const [periodeDiagramme, setPeriodeDiagramme] = useState("1m"); // "1w" | "1m" | "6m" | "1y"
-  const [hoverIdx, setHoverIdx] = useState(null);
-
-  const [parametres, setParametres] = useState(() => {
-    if (typeof window === "undefined") return { ...parametresDefaut };
-    return lireParametres();
-  });
-
   const [notificationsVues, setNotificationsVues] = useState(() => {
     if (typeof window === "undefined") return [];
     return lireNotificationsVues();
   });
-  const [photoProfil, setPhotoProfil] = useState(() =>
-    typeof window === "undefined" ? "" : localStorage.getItem("photoProfilFormateur") || ""
-  );
+  const [photoProfil, setPhotoProfil] = useState(() => (typeof window === "undefined" ? "" : localStorage.getItem("photoProfilFormateur") || ""));
   const fileRef = useRef(null);
   const notifRef = useRef(null);
-  const settingsRef = useRef(null);
 
   const [chatOuvert, setChatOuvert] = useState(false);
   const [messages, setMessages] = useState([
@@ -581,15 +355,6 @@ export default function FormateurDashboard() {
   const [historiqueCharge, setHistoriqueCharge] = useState(false);
   const [effacementHistorique, setEffacementHistorique] = useState(false);
 
-  const t = TRADUCTIONS[parametres.langue] || TRADUCTIONS.fr;
-  const locale = parametres.langue === "en" ? "en-US" : "fr-FR";
-
-  useEffect(() => {
-    try {
-      localStorage.setItem("formateurSettings", JSON.stringify(parametres));
-    } catch {}
-  }, [parametres]);
-
   useEffect(() => {
     chatFinRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, chatOuvert]);
@@ -606,13 +371,10 @@ export default function FormateurDashboard() {
         if (hist.length > 0) {
           setMessages(hist.map((h) => ({ role: h.role === "assistant" ? "ia" : "moi", texte: h.content || h.texte || "" })));
         }
-      } catch {} finally {
-        if (!annule) setHistoriqueCharge(true);
-      }
+      } catch {}
+      finally { if (!annule) setHistoriqueCharge(true); }
     })();
-    return () => {
-      annule = true;
-    };
+    return () => { annule = true; };
   }, [chatOuvert, historiqueCharge]);
 
   async function effacerHistoriqueIA() {
@@ -626,7 +388,7 @@ export default function FormateurDashboard() {
       setDernierModuleIA(null);
       setDernierQuizIA(null);
       setDernierQuizFinalIA(null);
-    } catch {
+    } catch (err) {
       setMessages((p) => [...p, { role: "ia", texte: "Désolé, je n'ai pas pu effacer l'historique. Réessaie." }]);
     } finally {
       setEffacementHistorique(false);
@@ -662,11 +424,8 @@ export default function FormateurDashboard() {
       if (data.action === "creer_module" && data.module) setDernierModuleIA(data.module);
       if (data.action === "generer_quiz" && data.questions) setDernierQuizIA(data.questions);
       if (data.action === "quiz_final" && data.quizFinal) setDernierQuizFinalIA(data.quizFinal);
-    } catch {
-      setMessages((p) => [
-        ...p,
-        { role: "ia", texte: "Désolé, je n'arrive pas à joindre le serveur IA 😅 Vérifie que le backend est bien lancé, puis réessaie." },
-      ]);
+    } catch (err) {
+      setMessages((p) => [...p, { role: "ia", texte: "Désolé, je n'arrive pas à joindre le serveur IA 😅 Vérifie que le backend est bien lancé, puis réessaie." }]);
     } finally {
       setChatLoading(false);
     }
@@ -711,9 +470,7 @@ export default function FormateurDashboard() {
       const modulesIA = normaliserModulesIA(derniereFormationIA);
       if (modulesIA.length === 0) {
         afficherMessage("Formation créée, mais l'IA n'a proposé aucun module.", "erreur");
-        setCreationIA(false);
-        setProgressionIA("");
-        return;
+        setCreationIA(false); setProgressionIA(""); return;
       }
       let crees = 0;
       const echecs = [];
@@ -746,12 +503,7 @@ export default function FormateurDashboard() {
       setChatOuvert(false);
       setProgressionIA("");
       if (echecs.length > 0) {
-        afficherMessage(
-          `Formation créée, mais ${echecs.length} module(s) non créé(s) : ${echecs.join(" | ")}${infoQuizFinal}${
-            erreurQuizFinal ? ` Quiz final non créé : ${erreurQuizFinal}` : ""
-          }`,
-          "erreur"
-        );
+        afficherMessage(`Formation créée, mais ${echecs.length} module(s) non créé(s) : ${echecs.join(" | ")}${infoQuizFinal}${erreurQuizFinal ? ` Quiz final non créé : ${erreurQuizFinal}` : ""}`, "erreur");
       } else if (erreurQuizFinal) {
         afficherMessage(`Formation créée avec ${crees} module(s), mais le quiz final n'a pas pu être créé : ${erreurQuizFinal}`, "erreur");
       } else {
@@ -786,10 +538,7 @@ export default function FormateurDashboard() {
     }
     const formation = formations.find((f) => String(f.numFormation) === String(formationCibleIA));
     if (formation && !estActif(formation)) {
-      afficherMessage(
-        `La formation "${formation.titre}" a été désactivée par l'administrateur. Vous ne pouvez pas lui ajouter de module.`,
-        "erreur"
-      );
+      afficherMessage(`La formation "${formation.titre}" a été désactivée par l'administrateur. Vous ne pouvez pas lui ajouter de module.`, "erreur");
       return;
     }
     setCreationIA(true);
@@ -831,20 +580,14 @@ export default function FormateurDashboard() {
     const file = e.target.files?.[0];
     if (!file) return;
     const reader = new FileReader();
-    reader.onload = () => {
-      setPhotoProfil(reader.result);
-      localStorage.setItem("photoProfilFormateur", reader.result);
-    };
+    reader.onload = () => { setPhotoProfil(reader.result); localStorage.setItem("photoProfilFormateur", reader.result); };
     reader.readAsDataURL(file);
   };
 
   const chargerDashboard = useCallback(async () => {
     try {
       const d = await recupererDonnees();
-      setFormations(d.formations);
-      setModules(d.modules);
-      setErreur("");
-      return true;
+      setFormations(d.formations); setModules(d.modules); setErreur(""); return true;
     } catch (error) {
       setErreur(error.message || "Impossible de charger le tableau de bord.");
       if (error.status === 401 || error.status === 403) router.replace("/connexion");
@@ -854,69 +597,46 @@ export default function FormateurDashboard() {
 
   useEffect(() => {
     const controller = new AbortController();
-    if (!obtenirToken()) {
-      router.replace("/connexion");
-      return () => controller.abort();
-    }
+    if (!obtenirToken()) { router.replace("/connexion"); return () => controller.abort(); }
     Promise.all([recupererProfilFormateur(controller.signal), recupererDonnees(controller.signal)])
       .then(([profil, donnees]) => {
         if (controller.signal.aborted) return;
-        setUtilisateur(profil);
-        setFormations(donnees.formations);
-        setModules(donnees.modules);
+        setUtilisateur(profil); setFormations(donnees.formations); setModules(donnees.modules);
       })
       .catch((error) => {
         if (error.name === "AbortError") return;
         setErreur(error.message || "Impossible de charger le tableau de bord.");
         if (error.status === 401 || error.status === 403) router.replace("/connexion");
       })
-      .finally(() => {
-        if (!controller.signal.aborted) setChargement(false);
-      });
+      .finally(() => { if (!controller.signal.aborted) setChargement(false); });
     return () => controller.abort();
   }, [router]);
 
   useEffect(() => {
     if (!obtenirToken()) return;
     const controller = new AbortController();
-    const charger = () =>
-      apiRequest("/tentatives", { signal: controller.signal })
-        .then((data) => {
-          if (!controller.signal.aborted) setTentatives(extraireListe(data, "tentatives"));
-        })
-        .catch(() => {});
+    const charger = () => apiRequest("/tentatives", { signal: controller.signal })
+      .then((data) => { if (!controller.signal.aborted) setTentatives(extraireListe(data, "tentatives")); })
+      .catch(() => {});
     charger();
     const intervalle = setInterval(charger, INTERVALLE_TENTATIVES);
-    return () => {
-      clearInterval(intervalle);
-      controller.abort();
-    };
+    return () => { clearInterval(intervalle); controller.abort(); };
   }, []);
 
   useEffect(() => {
     if (!obtenirToken()) return;
     const controller = new AbortController();
-    const charger = () =>
-      apiRequest("/inscriptions", { signal: controller.signal })
-        .then((data) => {
-          if (!controller.signal.aborted) setInscriptions(extraireListe(data, "inscriptions"));
-        })
-        .catch(() => {
-          if (!controller.signal.aborted) setInscriptions([]);
-        });
+    const charger = () => apiRequest("/inscriptions", { signal: controller.signal })
+      .then((data) => { if (!controller.signal.aborted) setInscriptions(extraireListe(data, "inscriptions")); })
+      .catch(() => { if (!controller.signal.aborted) setInscriptions([]); });
     charger();
     const intervalle = setInterval(charger, INTERVALLE_TENTATIVES);
-    return () => {
-      clearInterval(intervalle);
-      controller.abort();
-    };
+    return () => { clearInterval(intervalle); controller.abort(); };
   }, []);
 
   useEffect(() => {
     if (!showNotifications) return;
-    const fermer = (e) => {
-      if (notifRef.current && !notifRef.current.contains(e.target)) setShowNotifications(false);
-    };
+    const fermer = (e) => { if (notifRef.current && !notifRef.current.contains(e.target)) setShowNotifications(false); };
     document.addEventListener("mousedown", fermer);
     return () => document.removeEventListener("mousedown", fermer);
   }, [showNotifications]);
@@ -927,23 +647,13 @@ export default function FormateurDashboard() {
     return formations.filter((f) => `${f.titre || ""} ${f.description || ""}`.toLowerCase().includes(terme));
   }, [formations, recherche]);
 
-  const obtenirModules = useCallback(
-    (numFormation) =>
-      modules
-        .filter((m) => String(m.numFormation) === String(numFormation))
-        .sort((a, b) => Number(a.ordre || 0) - Number(b.ordre || 0)),
-    [modules]
-  );
+  const obtenirModules = useCallback((numFormation) => modules.filter((m) => String(m.numFormation) === String(numFormation)).sort((a, b) => Number(a.ordre || 0) - Number(b.ordre || 0)), [modules]);
 
   const nombreModules = modules.length;
   const formationsAvecModules = formations.filter((f) => obtenirModules(f.numFormation).length > 0).length;
   const formationsSansModules = formations.length - formationsAvecModules;
 
-  const nomComplet =
-    utilisateur?.nomComplet ||
-    `${utilisateur?.prenom || ""} ${utilisateur?.nom || ""}`.trim() ||
-    utilisateur?.username ||
-    "Formateur";
+  const nomComplet = utilisateur?.nomComplet || `${utilisateur?.prenom || ""} ${utilisateur?.nom || ""}`.trim() || utilisateur?.username || "Formateur";
   const emailFormateur = utilisateur?.email || "";
   const initiale = String(nomComplet || "F").charAt(0).toUpperCase();
   const photoAffichee = photoProfil || utilisateur?.photo || "";
@@ -952,97 +662,53 @@ export default function FormateurDashboard() {
   const nombreHorsLigne = tentatives.filter((t) => obtenirEtatTentative(t) === "hors_ligne").length;
   const tentativesTerminees = tentatives.filter((t) => normaliserTexte(t.statut) === "terminee");
   const tentativesReussies = tentativesTerminees.filter(tentativeReussie);
-  const certificatsEnAttente = tentativesReussies.filter((t) =>
-    ["enattente", "pending", "nonvalide", "nonattribue", ""].includes(normaliserTexte(obtenirStatutCertificat(t)))
-  );
-  const certificatsValides = tentativesReussies.filter((t) =>
-    ["validee", "valide", "approved", "approuve"].includes(normaliserTexte(obtenirStatutCertificat(t)))
-  );
+  const certificatsEnAttente = tentativesReussies.filter((t) => ["enattente", "pending", "nonvalide", "nonattribue", ""].includes(normaliserTexte(obtenirStatutCertificat(t))));
+  const certificatsValides = tentativesReussies.filter((t) => ["validee", "valide", "approved", "approuve"].includes(normaliserTexte(obtenirStatutCertificat(t))));
 
   const notifications = useMemo(() => {
     const liste = [];
-    if (parametres.notifDesactivations) {
-      formations
-        .filter((f) => !estActif(f))
-        .forEach((f) => {
-          liste.push({
-            id: `desactivee-${f.numFormation}`,
-            type: "desactivee",
-            titre: `Votre formation "${f.titre}" a été désactivée`,
-            texte: "Désactivée par l'administrateur. Vous ne pouvez plus la modifier, la supprimer ou gérer son quiz final.",
-            lien: "/dashboard/formateur/formations",
-            lienTexte: "Voir mes formations →",
-          });
-        });
-    }
-    if (parametres.notifInscriptions) {
-      inscriptions.forEach((ins) => {
-        const idStable =
-          ins.idInscription ??
-          ins.id ??
-          `${ins.numFormation ?? ins.formation?.numFormation}-${ins.idApprenant ?? ins.idUtilisateur ?? ins.apprenant?.idUtilisateur}`;
-        liste.push({
-          id: `inscription-${idStable}`,
-          type: "inscription",
-          titre: `${obtenirNomApprenantInscription(ins)} a suivi votre formation`,
-          texte: `Nouvel apprenant inscrit à "${obtenirTitreFormationInscription(ins, formations)}".`,
-          lien: "/dashboard/formateur/tentatives",
-          lienTexte: "Voir les apprenants →",
-        });
+    formations.filter((f) => !estActif(f)).forEach((f) => {
+      liste.push({
+        id: `desactivee-${f.numFormation}`,
+        type: "desactivee",
+        titre: `Votre formation "${f.titre}" a été désactivée`,
+        texte: "Désactivée par l'administrateur. Vous ne pouvez plus la modifier, la supprimer ou gérer son quiz final.",
+        lien: "/dashboard/formateur/formations",
+        lienTexte: "Voir mes formations →",
       });
-    }
-    if (parametres.notifCertificats) {
-      certificatsEnAttente.slice(0, 5).forEach((t) => {
-        liste.push({
-          id: `certificat-${t.idTentative}`,
-          type: "certificat",
-          titre: `${obtenirNomApprenant(t)} a réussi son quiz`,
-          texte: "En attente de votre validation pour son certificat.",
-          lien: "/dashboard/formateur/certificats",
-          lienTexte: "Valider le certificat →",
-        });
+    });
+    inscriptions.forEach((ins) => {
+      const idStable = ins.idInscription ?? ins.id ?? `${ins.numFormation ?? ins.formation?.numFormation}-${ins.idApprenant ?? ins.idUtilisateur ?? ins.apprenant?.idUtilisateur}`;
+      liste.push({
+        id: `inscription-${idStable}`,
+        type: "inscription",
+        titre: `${obtenirNomApprenantInscription(ins)} a suivi votre formation`,
+        texte: `Nouvel apprenant inscrit à "${obtenirTitreFormationInscription(ins, formations)}".`,
+        lien: "/dashboard/formateur/tentatives",
+        lienTexte: "Voir les apprenants →",
       });
-    }
+    });
+    certificatsEnAttente.slice(0, 5).forEach((t) => {
+      liste.push({
+        id: `certificat-${t.idTentative}`,
+        type: "certificat",
+        titre: `${obtenirNomApprenant(t)} a réussi son quiz`,
+        texte: "En attente de votre validation pour son certificat.",
+        lien: "/dashboard/formateur/certificats",
+        lienTexte: "Valider le certificat →",
+      });
+    });
     return liste;
-  }, [formations, inscriptions, certificatsEnAttente, parametres]);
+  }, [formations, inscriptions, certificatsEnAttente]);
 
   const notificationsNonVues = notifications.filter((n) => !notificationsVues.includes(n.id));
   const badgeNotifications = formaterBadgeNotifications(notificationsNonVues.length);
-
-  const jouerSonNotif = useCallback(() => {
-    if (!parametres.notifSons || typeof window === "undefined") return;
-    try {
-      const AudioCtx = window.AudioContext || window.webkitAudioContext;
-      if (!AudioCtx) return;
-      const ctx = new AudioCtx();
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = "sine";
-      osc.frequency.setValueAtTime(660, ctx.currentTime);
-      gain.gain.setValueAtTime(0.04, ctx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.16);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start();
-      osc.stop(ctx.currentTime + 0.16);
-    } catch {}
-  }, [parametres.notifSons]);
-
-  const prevUnreadRef = useRef(notificationsNonVues.length);
-  useEffect(() => {
-    if (notificationsNonVues.length > prevUnreadRef.current) {
-      jouerSonNotif();
-    }
-    prevUnreadRef.current = notificationsNonVues.length;
-  }, [notificationsNonVues.length, jouerSonNotif]);
 
   const marquerNotificationsVues = () => {
     if (notifications.length === 0) return;
     setNotificationsVues((prev) => {
       const fusion = Array.from(new Set([...prev, ...notifications.map((n) => n.id)]));
-      try {
-        localStorage.setItem("notificationsVuesFormateur", JSON.stringify(fusion));
-      } catch {}
+      try { localStorage.setItem("notificationsVuesFormateur", JSON.stringify(fusion)); } catch {}
       return fusion;
     });
   };
@@ -1056,722 +722,199 @@ export default function FormateurDashboard() {
     }
   };
 
-  const afficherMessage = (msg, type = "succes") => {
-    if (type === "erreur") {
-      setErreur(msg);
-      setSucces("");
-    } else {
-      setSucces(msg);
-      setErreur("");
-    }
+  const afficherMessage = (message, type = "succes") => {
+    if (type === "erreur") { setErreur(message); setSucces(""); } else { setSucces(message); setErreur(""); }
   };
-
-  const ouvrirFormulaireFormation = () => {
-    setFormationEnCours({ ...formationInitiale });
-    setAfficherFormFormation(true);
-    setErreur("");
-    setSucces("");
-  };
+  const ouvrirFormulaireFormation = () => { setFormationEnCours({ ...formationInitiale }); setAfficherFormFormation(true); setErreur(""); setSucces(""); };
 
   const creerFormation = async (event) => {
     event.preventDefault();
     if (!formationEnCours.titre.trim()) return afficherMessage("Le titre de la formation est obligatoire.", "erreur");
     if (!formationEnCours.dateDebut) return afficherMessage("La date de début est obligatoire.", "erreur");
-    if (formationEnCours.dateFin && formationEnCours.dateFin < formationEnCours.dateDebut) {
-      return afficherMessage("La date de fin doit être postérieure ou égale à la date de début.", "erreur");
-    }
+    if (formationEnCours.dateFin && formationEnCours.dateFin < formationEnCours.dateDebut) return afficherMessage("La date de fin doit être postérieure à la date de début.", "erreur");
     setCreationFormation(true);
     try {
-      await apiRequest("/formations", {
-        method: "POST",
-        body: JSON.stringify({
-          titre: formationEnCours.titre.trim().slice(0, 100),
-          description: formationEnCours.description.trim().slice(0, 250),
-          dateDebut: formationEnCours.dateDebut,
-          dateFin: formationEnCours.dateFin || null,
-        }),
-      });
-      await chargerDashboard();
-      setAfficherFormFormation(false);
-      setFormationEnCours({ ...formationInitiale });
-      afficherMessage("Formation créée avec succès.");
-    } catch (err) {
-      afficherMessage(err.message || "Impossible de créer la formation.", "erreur");
-    } finally {
-      setCreationFormation(false);
-    }
+      await apiRequest("/formations", { method: "POST", body: JSON.stringify({ titre: formationEnCours.titre.trim(), description: formationEnCours.description.trim(), dateDebut: formationEnCours.dateDebut, dateFin: formationEnCours.dateFin || null }) });
+      setFormationEnCours({ ...formationInitiale }); setAfficherFormFormation(false);
+      if (await chargerDashboard()) afficherMessage("Formation créée avec succès.");
+    } catch (error) { afficherMessage(error.message, "erreur"); } finally { setCreationFormation(false); }
   };
 
-  const supprimerFormation = async (formation) => {
-    if (!formation) return;
-    const id = formation.numFormation ?? formation.idFormation ?? formation.id;
-    if (!id) return;
-    if (!estActif(formation)) {
-      return afficherMessage(`La formation "${formation.titre}" est désactivée et ne peut pas être supprimée.`, "erreur");
+  const supprimerFormation = async (numFormation) => {
+    const formation = formations.find((f) => String(f.numFormation) === String(numFormation));
+    if (formation && !estActif(formation)) {
+      afficherMessage(`La formation "${formation.titre}" a été désactivée par l'administrateur. Vous ne pouvez pas la supprimer.`, "erreur");
+      return;
     }
-    if (!window.confirm(`Supprimer la formation "${formation.titre}" ?`)) return;
-    try {
-      await apiRequest(`/formations/${id}`, { method: "DELETE" });
-      await chargerDashboard();
-      afficherMessage(`Formation "${formation.titre}" supprimée.`);
-    } catch (err) {
-      afficherMessage(err.message || "Impossible de supprimer cette formation.", "erreur");
-    }
+    if (!window.confirm("Voulez-vous vraiment supprimer cette formation ?")) return;
+    try { await apiRequest(`/formations/${numFormation}`, { method: "DELETE" }); if (await chargerDashboard()) afficherMessage("Formation supprimée avec succès."); }
+    catch (error) { afficherMessage(error.message, "erreur"); }
   };
 
-  const deconnexion = () => {
-    try {
-      sessionStorage.removeItem("token");
-      localStorage.removeItem("token");
-      localStorage.removeItem("utilisateur");
-      localStorage.removeItem("user");
-    } catch {}
+  const fermerSession = () => {
+    sessionStorage.removeItem("token"); localStorage.removeItem("token"); localStorage.removeItem("utilisateur"); localStorage.removeItem("user");
     router.replace("/connexion");
   };
 
-  const ouvrirParametres = () => {
-    setVueActive("parametres");
-    setTimeout(() => {
-      settingsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-    }, 40);
-  };
-
-  const sauvegarderParametres = (e) => {
-    e.preventDefault();
-    try {
-      localStorage.setItem("formateurSettings", JSON.stringify(parametres));
-    } catch {}
-    afficherMessage(t.settingsSaved);
-  };
-
-  const bucketsDiagramme = useMemo(
-    () => construireDonneesDiagramme(formations, periodeDiagramme, locale),
-    [formations, periodeDiagramme, locale]
-  );
-
-  const maxBucket = useMemo(() => {
-    const m = bucketsDiagramme.reduce((acc, b) => Math.max(acc, b.count), 0);
-    return Math.max(m, 1);
-  }, [bucketsDiagramme]);
-
-  const totalPeriode = useMemo(
-    () => bucketsDiagramme.reduce((acc, b) => acc + b.count, 0),
-    [bucketsDiagramme]
-  );
-
   return (
-    <div
-      className={styles.dashboard}
-      data-theme={parametres.theme}
-      lang={parametres.langue}
-    >
-      {/* Sidebar */}
+    <div className={styles.dashboard}>
       <aside className={styles.sidebar}>
-        <Link
-          href="/dashboard/formateur"
-          className={styles.logo}
-          onClick={() => setVueActive("dashboard")}
-        >
-          <span className={styles.logoIcon}>L</span>
-          <span>
-            LEARNING <strong>PRO</strong>
-          </span>
-        </Link>
-
-        <span className={styles.sidebarLabel}>Navigation</span>
-        <nav className={styles.navigation} aria-label="Navigation formateur">
-          <Link
-            href="/dashboard/formateur"
-            className={`${styles.navLink} ${estActifLien("/dashboard/formateur") && vueActive === "dashboard" ? styles.active : ""}`}
-            onClick={() => setVueActive("dashboard")}
-          >
-            <LayoutDashboard size={18} />
-            <span>{t.navDashboard}</span>
-          </Link>
-          <Link href="/dashboard/formateur/formations" className={`${styles.navLink} ${estActifLien("/dashboard/formateur/formations")}`}>
-            <BookOpen size={18} />
-            <span>{t.navFormations}</span>
-          </Link>
-          <Link href="/dashboard/formateur/modules" className={`${styles.navLink} ${estActifLien("/dashboard/formateur/modules")}`}>
-            <Layers size={18} />
-            <span>{t.navModules}</span>
-          </Link>
-          <Link href="/dashboard/formateur/quiz" className={`${styles.navLink} ${estActifLien("/dashboard/formateur/quiz")}`}>
-            <FileText size={18} />
-            <span>{t.navQuiz}</span>
-          </Link>
-          <Link href="/dashboard/formateur/tentatives" className={`${styles.navLink} ${estActifLien("/dashboard/formateur/tentatives")}`}>
-            <CheckCircle2 size={18} />
-            <span>{t.navStudents}</span>
-          </Link>
-          <Link href="/dashboard/formateur/certificats" className={`${styles.navLink} ${estActifLien("/dashboard/formateur/certificats")}`}>
-            <Trophy size={18} />
-            <span>{t.navCerts}</span>
-          </Link>
-          <button
-            type="button"
-            className={`${styles.navLink} ${vueActive === "parametres" ? styles.active : ""}`}
-            onClick={ouvrirParametres}
-          >
-            <Settings size={18} />
-            <span>{t.navSettings}</span>
-          </button>
-          <button type="button" className={`${styles.navLink} ${styles.navAssistant}`} onClick={() => setChatOuvert(true)}>
-            <IconeIA size={18} />
-            <span>{t.aiAssistant}</span>
-            <span className={styles.navAssistantDot} />
-          </button>
+        <Link href="/dashboard/formateur" className={styles.logo}><span className={styles.logoIcon}>L</span><span>LEARNING <strong>PRO</strong></span></Link>
+        <div className={styles.sidebarLabel}>Menu principal</div>
+        <nav className={styles.navigation}>
+          <Link href="/dashboard/formateur" className={`${styles.navLink} ${estActifLien("/dashboard/formateur")}`}><LayoutDashboard size={20} /> Tableau de bord</Link>
+          <Link href="/dashboard/formateur/formations" className={`${styles.navLink} ${estActifLien("/dashboard/formateur/formations")}`}><BookOpen size={20} /> Mes formations</Link>
+          <Link href="/dashboard/formateur/modules" className={`${styles.navLink} ${estActifLien("/dashboard/formateur/modules")}`}><Layers size={20} /> Mes modules</Link>
+          <Link href="/dashboard/formateur/quiz" className={`${styles.navLink} ${estActifLien("/dashboard/formateur/quiz")}`}><FileText size={20} /> Quiz et évaluations</Link>
+          <Link href="/dashboard/formateur/tentatives" className={`${styles.navLink} ${estActifLien("/dashboard/formateur/tentatives")}`}><Clock size={20} /> Tentatives des apprenants</Link>
+          <Link href="/dashboard/formateur/certificats" className={`${styles.navLink} ${estActifLien("/dashboard/formateur/certificats")}`}><Trophy size={20} /> Certifications</Link>
+          <Link href="/dashboard/formateur/profil" className={`${styles.navLink} ${estActifLien("/dashboard/formateur/profil")}`}><User size={20} /> Mon profil</Link>
+          <button type="button" className={`${styles.navLink} ${styles.navAssistant}`} onClick={() => setChatOuvert(true)}><IconeIA size={20} /> Assistant IA<span className={styles.navAssistantDot} /></button>
         </nav>
-
         <div className={styles.sidebarBottom}>
           <button type="button" className={styles.profileMiniButton} onClick={() => setShowProfil(true)}>
             <div className={styles.sidebarProfile}>
-              {photoAffichee ? (
-                <img src={photoAffichee} alt={nomComplet} className={styles.avatarImg} />
-              ) : (
-                <span className={styles.avatar}>{initiale}</span>
-              )}
-              <div className={styles.profileInfo}>
-                <strong>{nomComplet}</strong>
-                <span>Formateur</span>
-              </div>
+              {photoAffichee ? <img src={photoAffichee} alt="Profil" className={styles.avatarImg} /> : <div className={styles.avatar}>{initiale}</div>}
+              <div className={styles.profileInfo}><strong>{nomComplet}</strong><span>Formateur • Voir mon profil</span></div>
             </div>
           </button>
-          <button type="button" className={styles.logoutButton} onClick={deconnexion}>
-            <LogOut size={16} />
-            <span>{t.logout}</span>
-          </button>
+          <button type="button" className={styles.logoutButton} onClick={fermerSession}><LogOut size={18} /> Déconnexion</button>
         </div>
       </aside>
 
-      {/* Main */}
-      <div className={styles.main}>
+      <main className={styles.main}>
         <header className={styles.topbar}>
-          <h1>{t.spaceTitle}</h1>
-
-          <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-            <button type="button" className={styles.topAssistantButton} onClick={() => setChatOuvert(true)}>
-              <IconeIA size={18} />
-              <span>{t.aiAssistant}</span>
-              <span className={styles.assistantDot} />
-            </button>
-
-            <div className={styles.notifWrap} ref={notifRef}>
-              <button
-                type="button"
-                className={`${styles.notifButton} ${showNotifications ? styles.notifButtonOpen : ""}`}
-                onClick={basculerNotifications}
-                aria-label="Notifications"
-              >
-                <Bell size={18} />
-                {badgeNotifications ? <span className={styles.notifBadge}>{badgeNotifications}</span> : null}
+          <div><span className={styles.topbarSubtitle}>Votre espace de travail</span><h1>Tableau de bord</h1></div>
+          <div style={{ display: "flex", gap: "10px", alignItems: "center" }}>
+            <div ref={notifRef} className={styles.notifWrap}>
+              <button type="button" onClick={basculerNotifications} aria-label="Notifications" title="Notifications" className={`${styles.notifButton} ${showNotifications ? styles.notifButtonOpen : ""}`}>
+                <Bell size={20} strokeWidth={2.1} />
+                {badgeNotifications && <span className={styles.notifBadge}>{badgeNotifications}</span>}
               </button>
-
               {showNotifications && (
                 <div className={styles.notifPanel}>
                   <div className={styles.notifHead}>
-                    <strong>Notifications ({notifications.length})</strong>
-                    <button type="button" className={styles.notifClose} onClick={() => setShowNotifications(false)} aria-label="Fermer">
-                      <X size={16} />
-                    </button>
+                    <strong>Notifications</strong>
+                    <button type="button" className={styles.notifClose} onClick={() => setShowNotifications(false)} aria-label="Fermer"><X size={18} /></button>
                   </div>
                   {notifications.length === 0 ? (
                     <p className={styles.notifEmpty}>Aucune notification pour le moment.</p>
                   ) : (
-                    notifications.map((n) => {
-                      const estNouvelle = !notificationsVues.includes(n.id);
-                      const iconClass =
-                        n.type === "desactivee"
-                          ? styles.notifIconDesactivee
-                          : n.type === "inscription"
-                          ? styles.notifIconInscription
-                          : styles.notifIconCertificat;
-                      return (
-                        <Link
-                          key={n.id}
-                          href={n.lien}
-                          className={`${styles.notifItem} ${estNouvelle ? styles.notifItemNew : ""}`}
-                          onClick={() => setShowNotifications(false)}
-                        >
-                          <span className={`${styles.notifIcon} ${iconClass}`}>
-                            {n.type === "desactivee" ? (
-                              <ShieldAlert size={16} />
-                            ) : n.type === "inscription" ? (
-                              <Users size={16} />
-                            ) : (
-                              <Award size={16} />
-                            )}
-                          </span>
-                          <div>
-                            <span className={styles.notifTitle}>{n.titre}</span>
-                            <span className={styles.notifText}>{n.texte}</span>
-                            <span className={styles.notifLink}>{n.lienTexte}</span>
-                          </div>
-                        </Link>
-                      );
-                    })
+                    notifications.map((n) => (
+                      <Link key={n.id} href={n.lien} onClick={() => setShowNotifications(false)} className={`${styles.notifItem} ${notificationsVues.includes(n.id) ? "" : styles.notifItemNew}`}>
+                        <span className={`${styles.notifIcon} ${n.type === "desactivee" ? styles.notifIconDesactivee : n.type === "inscription" ? styles.notifIconInscription : styles.notifIconCertificat}`}>
+                          {n.type === "desactivee" ? <ShieldAlert size={18} /> : n.type === "inscription" ? <Users size={18} /> : <Award size={18} />}
+                        </span>
+                        <span>
+                          <span className={styles.notifTitle}>{n.titre}</span>
+                          <span className={styles.notifText}>{n.texte}</span>
+                          <span className={styles.notifLink}>{n.lienTexte}</span>
+                        </span>
+                      </Link>
+                    ))
                   )}
                 </div>
               )}
             </div>
-
+            <button type="button" className={styles.topAssistantButton} onClick={() => setChatOuvert(true)}><IconeIA size={18} /> Assistant IA<span className={styles.assistantDot} /></button>
             <button type="button" className={styles.topProfileButton} onClick={() => setShowProfil(true)}>
               <div className={styles.topbarUser}>
-                {photoAffichee ? (
-                  <img src={photoAffichee} alt={nomComplet} className={styles.avatarImg} />
-                ) : (
-                  <span className={styles.avatarSmall}>{initiale}</span>
-                )}
-                <div>
-                  <strong>{nomComplet}</strong>
-                  <span>{emailFormateur || "Formateur"}</span>
-                </div>
+                {photoAffichee ? <img src={photoAffichee} alt="Profil" className={styles.avatarImg} /> : <div className={styles.avatarSmall}>{initiale}</div>}
+                <div><strong>{nomComplet}</strong><span>Formateur</span></div>
               </div>
             </button>
           </div>
         </header>
 
-        <main className={styles.content}>
-          {/* Bannière d'accueil */}
+        <div className={styles.content}>
           <section className={styles.welcome}>
             <div className={styles.welcomeText}>
-              <span className={styles.welcomeTag}>{t.welcomeTag}</span>
-              <h2>
-                {t.welcomeTitlePrefix} {nomComplet}
-              </h2>
-              <p>{t.welcomeSubtitle}</p>
-              <div style={{ display: "flex", flexWrap: "wrap", gap: "10px" }}>
-                <button type="button" className={styles.welcomeButton} onClick={ouvrirFormulaireFormation}>
-                  <Plus size={17} />
-                  <span>{t.newFormation}</span>
-                </button>
-                <button type="button" className={styles.welcomeAssistantButton} onClick={() => setChatOuvert(true)}>
-                  <IconeIA size={17} />
-                  <span>{t.generateAi}</span>
-                </button>
+              <span className={styles.welcomeTag}>Espace formateur</span>
+              <h2>Créez vos formations.</h2>
+              <p>Créez vos formations, organisez vos modules, suivez les évaluations et validez les certificats de vos apprenants.</p>
+              <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
+                <button type="button" className={styles.welcomeButton} onClick={ouvrirFormulaireFormation}><Plus size={18} /> Créer une formation</button>
+                <button type="button" className={styles.welcomeAssistantButton} onClick={() => setChatOuvert(true)}><IconeIA size={18} /> Demander à l&apos;assistant IA</button>
               </div>
             </div>
-
             <div className={styles.welcomeDecoration}>
-              <div className={styles.decorationCircle}>
-                <GraduationCap size={44} />
-              </div>
-              <div className={styles.decorationText}>
-                <strong>{formations.length}</strong>
-                <span>formation{formations.length > 1 ? "s" : ""}</span>
-              </div>
+              <div className={styles.decorationCircle}><GraduationCap size={48} /></div>
+              <div className={styles.decorationText}><strong>Enseignez.</strong><strong>Partagez.</strong><strong>Faites progresser.</strong></div>
             </div>
           </section>
 
-          {/* Messages */}
-          {erreur && (
-            <div className={styles.errorMessage} role="alert">
-              <AlertTriangle size={18} />
-              <span>{erreur}</span>
-              <button type="button" onClick={() => setErreur("")} aria-label="Fermer">
-                <X size={16} />
-              </button>
-            </div>
-          )}
-          {succes && (
-            <div className={styles.successMessage} role="status">
-              <CheckCircle2 size={18} />
-              <span>{succes}</span>
-              <button type="button" onClick={() => setSucces("")} aria-label="Fermer">
-                <X size={16} />
-              </button>
-            </div>
-          )}
+          {erreur && <div className={styles.errorMessage}><AlertTriangle size={18} />{erreur}<button type="button" onClick={() => setErreur("")}><X size={16} /></button></div>}
+          {succes && <div className={styles.successMessage}><CheckCircle2 size={18} />{succes}<button type="button" onClick={() => setSucces("")}><X size={16} /></button></div>}
 
-          {/* Statistiques */}
-          <section className={styles.statsGrid} aria-label="Statistiques">
-            <div className={styles.statCard}>
-              <span className={`${styles.statIcon} ${styles.blueIcon}`}>
-                <BookOpen size={22} />
-              </span>
-              <div>
-                <span>Formations</span>
-                <strong>{formations.length}</strong>
-                <small>
-                  {formationsAvecModules} avec module(s) · {formationsSansModules} sans
-                </small>
-              </div>
-            </div>
-
-            <div className={styles.statCard}>
-              <span className={`${styles.statIcon} ${styles.orangeIcon}`}>
-                <Layers size={22} />
-              </span>
-              <div>
-                <span>Modules</span>
-                <strong>{nombreModules}</strong>
-                <small>Contenus pédagogiques</small>
-              </div>
-            </div>
-
-            <div className={styles.statCard}>
-              <span className={`${styles.statIcon} ${styles.purpleIcon}`}>
-                <Users size={22} />
-              </span>
-              <div>
-                <span>Apprenants &amp; Tentatives</span>
-                <strong>{tentatives.length}</strong>
-                <small>
-                  {nombreEnLigne} en ligne · {nombreHorsLigne} hors ligne
-                </small>
-              </div>
-            </div>
-
-            <div className={styles.statCard}>
-              <span className={`${styles.statIcon} ${styles.blueIcon}`}>
-                <Award size={22} />
-              </span>
-              <div>
-                <span>Certificats</span>
-                <strong>{certificatsValides.length}</strong>
-                <small>
-                  {certificatsEnAttente.length} en attente · {tentativesReussies.length} quiz réussi(s)
-                </small>
-              </div>
-            </div>
+          <section className={styles.statsGrid}>
+            <article className={styles.statCard}><div className={`${styles.statIcon} ${styles.blueIcon}`}><BookOpen size={22} /></div><div><span>Mes formations</span><strong>{chargement ? "—" : formations.length}</strong><small>Formations créées</small></div></article>
+            <article className={styles.statCard}><div className={`${styles.statIcon} ${styles.blueIcon}`}><Layers size={22} /></div><div><span>Mes modules</span><strong>{chargement ? "—" : nombreModules}</strong><small>Modules créés</small></div></article>
+            <article className={styles.statCard}><div className={`${styles.statIcon} ${styles.orangeIcon}`}><CheckCircle2 size={22} /></div><div><span>Avec des modules</span><strong>{formationsAvecModules}</strong><small>Formations organisées</small></div></article>
+            <article className={styles.statCard}><div className={`${styles.statIcon} ${styles.purpleIcon}`}><Plus size={22} /></div><div><span>À compléter</span><strong>{formationsSansModules}</strong><small>Sans module</small></div></article>
           </section>
 
-          {/* Diagramme d'activité : formations créées (semaine / 1 mois / 6 mois / 1 an) */}
-          <section className={styles.chartSection} aria-label={t.chartTitle}>
-            <div className={styles.sectionHeading}>
-              <div>
-                <span className={styles.sectionEyebrow}>{totalPeriode} créée(s) sur la période</span>
-                <h2>{t.chartTitle}</h2>
-                <p>{t.chartSubtitle}</p>
-              </div>
-
-              <div className={styles.periodTabs} role="tablist" aria-label="Période du diagramme">
-                {[
-                  { id: "1w", label: t.periodWeek },
-                  { id: "1m", label: t.periodMonth },
-                  { id: "6m", label: t.periodSixMonths },
-                  { id: "1y", label: t.periodYear },
-                ].map((tab) => (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={periodeDiagramme === tab.id}
-                    className={`${styles.periodTab} ${periodeDiagramme === tab.id ? styles.periodTabActive : ""}`}
-                    onClick={() => setPeriodeDiagramme(tab.id)}
-                  >
-                    {tab.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className={styles.chartCard}>
-              <div className={styles.chartTopBar}>
-                <span>Formations créées</span>
-                {hoverIdx !== null && bucketsDiagramme[hoverIdx] ? (
-                  <span className={styles.chartHoverInfo}>
-                    {bucketsDiagramme[hoverIdx].label} : <strong>{bucketsDiagramme[hoverIdx].count}</strong> formation(s)
-                  </span>
-                ) : (
-                  <span className={styles.chartHoverInfo}>Survolez une barre pour le détail</span>
-                )}
-              </div>
-
-              <div className={styles.chartScroll}>
-                <svg
-                  viewBox={`0 0 ${Math.max(bucketsDiagramme.length * 42, 340)} 210`}
-                  className={styles.chartSvg}
-                  role="img"
-                  aria-label={t.chartTitle}
-                >
-                  {[0, 0.5, 1].map((frac, i) => {
-                    const y = 160 - frac * 125;
-                    const val = Math.round(maxBucket * frac);
-                    return (
-                      <g key={i}>
-                        <line x1="32" y1={y} x2="100%" y2={y} className={styles.chartGridLine} />
-                        <text x="24" y={y + 4} textAnchor="end" className={styles.chartAxisText}>
-                          {val}
-                        </text>
-                      </g>
-                    );
-                  })}
-
-                  {bucketsDiagramme.map((b, idx) => {
-                    const totalW = Math.max(bucketsDiagramme.length * 42, 340);
-                    const step = (totalW - 44) / bucketsDiagramme.length;
-                    const barW = Math.min(22, Math.max(8, step * 0.56));
-                    const x = 40 + idx * step + (step - barW) / 2;
-                    const h = (b.count / maxBucket) * 125;
-                    const y = 160 - h;
-                    const showTick =
-                      periodeDiagramme !== "1m" || idx % 5 === 0 || idx === bucketsDiagramme.length - 1;
-
-                    return (
-                      <g
-                        key={b.label + idx}
-                        className={styles.chartBarGroup}
-                        onMouseEnter={() => setHoverIdx(idx)}
-                        onMouseLeave={() => setHoverIdx(null)}
-                      >
-                        <rect
-                          x={x}
-                          y={b.count > 0 ? y : 157}
-                          width={barW}
-                          height={b.count > 0 ? Math.max(h, 4) : 3}
-                          rx="5"
-                          className={b.count > 0 ? styles.chartBar : styles.chartBarEmpty}
-                        />
-                        {showTick && (
-                          <text x={x + barW / 2} y="184" textAnchor="middle" className={styles.chartAxisText}>
-                            {b.label}
-                          </text>
-                        )}
-                      </g>
-                    );
-                  })}
-                </svg>
-              </div>
-            </div>
+          <section className={styles.statsGrid}>
+            <article className={styles.statCard}><div className={`${styles.statIcon} ${styles.orangeIcon}`}><Clock size={22} /></div><div><span>Tentatives en cours</span><strong>{nombreEnLigne}</strong><small>Apprenants en ligne</small></div></article>
+            <article className={styles.statCard}><div className={`${styles.statIcon} ${styles.blueIcon}`}><Eye size={22} /></div><div><span>Hors ligne</span><strong>{nombreHorsLigne}</strong><small>Activité récente ou interrompue</small></div></article>
+            <article className={styles.statCard}><div className={`${styles.statIcon} ${styles.blueIcon}`}><CheckCircle2 size={22} /></div><div><span>Quiz réussis</span><strong>{tentativesReussies.length}</strong><small>Tentatives réussies</small></div></article>
+            <article className={styles.statCard}><div className={`${styles.statIcon} ${styles.orangeIcon}`}><Award size={22} /></div><div><span>Certificats à examiner</span><strong>{certificatsEnAttente.length}</strong><small>Demandes en attente</small></div></article>
           </section>
 
-          {/* Formulaire de création de formation */}
           {afficherFormFormation && (
-            <section className={styles.creationForm}>
-              <div className={styles.formHeading}>
-                <div>
-                  <h3>Créer une nouvelle formation</h3>
-                  <p>Renseignez les informations principales de votre formation.</p>
-                </div>
-                <button type="button" className={styles.closeButton} onClick={() => setAfficherFormFormation(false)} aria-label="Fermer">
-                  <X size={16} />
-                </button>
+            <form className={styles.creationForm} onSubmit={creerFormation}>
+              <div className={styles.formHeading}><div><h3>Créer une formation</h3><p>Renseignez les informations de votre nouvelle formation.</p></div><button type="button" className={styles.closeButton} onClick={() => setAfficherFormFormation(false)}><X size={18} /></button></div>
+              <div className={styles.formGrid}>
+                <label className={styles.fullWidth}>Titre de la formation *<input type="text" value={formationEnCours.titre} onChange={(e) => setFormationEnCours((p) => ({ ...p, titre: e.target.value }))} placeholder="Ex : Développement web avec React" required /></label>
+                <label className={styles.fullWidth}>Description<textarea value={formationEnCours.description} onChange={(e) => setFormationEnCours((p) => ({ ...p, description: e.target.value }))} placeholder="Décrivez brièvement cette formation..." rows={3} /></label>
+                <label>Date de début *<input type="date" value={formationEnCours.dateDebut} onChange={(e) => setFormationEnCours((p) => ({ ...p, dateDebut: e.target.value }))} required /></label>
+                <label>Date de fin<input type="date" value={formationEnCours.dateFin} min={formationEnCours.dateDebut || undefined} onChange={(e) => setFormationEnCours((p) => ({ ...p, dateFin: e.target.value }))} /></label>
               </div>
-
-              <form onSubmit={creerFormation}>
-                <div className={styles.formGrid}>
-                  <label>
-                    Titre de la formation *
-                    <input
-                      type="text"
-                      maxLength={100}
-                      required
-                      placeholder="Ex. Développement Web Full-Stack"
-                      value={formationEnCours.titre}
-                      onChange={(e) => setFormationEnCours((p) => ({ ...p, titre: e.target.value }))}
-                    />
-                  </label>
-
-                  <label>
-                    Date de début *
-                    <input
-                      type="date"
-                      required
-                      value={formationEnCours.dateDebut}
-                      onChange={(e) => setFormationEnCours((p) => ({ ...p, dateDebut: e.target.value }))}
-                    />
-                  </label>
-
-                  <label>
-                    Date de fin (optionnelle)
-                    <input
-                      type="date"
-                      value={formationEnCours.dateFin}
-                      onChange={(e) => setFormationEnCours((p) => ({ ...p, dateFin: e.target.value }))}
-                    />
-                  </label>
-
-                  <label>
-                    Description
-                    <textarea
-                      rows={2}
-                      maxLength={250}
-                      placeholder="Objectifs pédagogiques ou résumé..."
-                      value={formationEnCours.description}
-                      onChange={(e) => setFormationEnCours((p) => ({ ...p, description: e.target.value }))}
-                    />
-                  </label>
-                </div>
-
-                <div className={styles.formActions}>
-                  <button type="button" className={styles.cancelButton} onClick={() => setAfficherFormFormation(false)}>
-                    Annuler
-                  </button>
-                  <button type="submit" className={styles.primaryButton} disabled={creationFormation}>
-                    {creationFormation ? "Création..." : "Créer la formation"}
-                  </button>
-                </div>
-              </form>
-            </section>
+              <div className={styles.formActions}><button type="button" className={styles.cancelButton} onClick={() => setAfficherFormFormation(false)}>Annuler</button><button type="submit" className={styles.primaryButton} disabled={creationFormation}>{creationFormation ? "Création..." : "Créer la formation"}</button></div>
+            </form>
           )}
 
-          {/* Accès rapide */}
           <section className={styles.quickSection}>
-            <div className={styles.sectionHeading}>
-              <div>
-                <span className={styles.sectionEyebrow}>Raccourcis</span>
-                <h2>Accès rapide</h2>
-              </div>
-            </div>
-
+            <div className={styles.sectionHeading}><div><span className={styles.sectionEyebrow}>Accès rapide</span><h2>Gérer mes activités</h2></div></div>
             <div className={styles.quickGrid}>
-              <Link href="/dashboard/formateur/modules/creer" className={styles.quickCard}>
-                <span className={styles.quickIcon}>
-                  <Layers size={20} />
-                </span>
-                <div>
-                  <strong>Créer un module</strong>
-                  <span>Ajouter des chapitres et ressources</span>
-                </div>
-                <span className={styles.quickArrow}>
-                  <ArrowRight size={18} />
-                </span>
-              </Link>
-
-              <Link href="/dashboard/formateur/quiz/creer" className={styles.quickCard}>
-                <span className={styles.quickIcon}>
-                  <FileText size={20} />
-                </span>
-                <div>
-                  <strong>Créer un quiz</strong>
-                  <span>Évaluer les apprenants</span>
-                </div>
-                <span className={styles.quickArrow}>
-                  <ArrowRight size={18} />
-                </span>
-              </Link>
-
-              <button type="button" className={styles.quickCard} onClick={ouvrirParametres}>
-                <span className={styles.quickIcon}>
-                  <Settings size={20} />
-                </span>
-                <div>
-                  <strong>{t.navSettings}</strong>
-                  <span>Thème, langue &amp; notifications</span>
-                </div>
-                <span className={styles.quickArrow}>
-                  <ArrowRight size={18} />
-                </span>
-              </button>
+              <Link href="/dashboard/formateur/formations" className={styles.quickCard}><div className={styles.quickIcon}><BookOpen size={22} /></div><div><strong>Mes formations</strong><span>{formations.length} formation(s) — créer, voir, modifier</span></div><span className={styles.quickArrow}><ArrowRight size={18} /></span></Link>
+              <Link href="/dashboard/formateur/modules" className={styles.quickCard}><div className={styles.quickIcon}><Layers size={22} /></div><div><strong>Gérer les modules</strong><span>Organiser les contenus de vos formations</span></div><span className={styles.quickArrow}><ArrowRight size={18} /></span></Link>
+              <Link href="/dashboard/formateur/quiz" className={styles.quickCard}><div className={styles.quickIcon}><FileText size={22} /></div><div><strong>Créer un quiz</strong><span>Préparer des évaluations pour les apprenants</span></div><span className={styles.quickArrow}><ArrowRight size={18} /></span></Link>
+              <Link href="/dashboard/formateur/tentatives" className={styles.quickCard}><div className={styles.quickIcon}><Clock size={22} /></div><div><strong>Suivre les tentatives</strong><span>Voir qui a passé les quiz et combien de fois — résultats inclus</span></div><span className={styles.quickArrow}><ArrowRight size={18} /></span></Link>
+              <Link href="/dashboard/formateur/certificats" className={styles.quickCard}><div className={styles.quickIcon}><Trophy size={22} /></div><div><strong>Certifications</strong><span>{certificatsEnAttente.length} en attente · {certificatsValides.length} validé(s)</span></div><span className={styles.quickArrow}><ArrowRight size={18} /></span></Link>
+              <button type="button" className={styles.quickCard} onClick={() => setChatOuvert(true)}><div className={styles.quickIcon}><IconeIA size={22} /></div><div><strong>Assistant IA</strong><span>Générer une formation, un module ou un quiz</span></div><span className={styles.quickArrow}><ArrowRight size={18} /></span></button>
             </div>
           </section>
 
-          {/* Liste des formations */}
           <section className={styles.formationsSection}>
             <div className={styles.sectionHeading}>
-              <div>
-                <span className={styles.sectionEyebrow}>Catalogue</span>
-                <h2>{t.navFormations}</h2>
-                <p>Gérez vos formations, consultez leurs modules et suivez leur état.</p>
-              </div>
-              <button type="button" className={styles.primaryButton} onClick={ouvrirFormulaireFormation}>
-                <Plus size={17} />
-                <span>Ajouter</span>
-              </button>
+              <div><span className={styles.sectionEyebrow}>Votre contenu</span><h2>Aperçu de mes formations</h2><p>Les 3 dernières. La liste complète est sur la page Formations.</p></div>
+              <Link href="/dashboard/formateur/formations" className={styles.primaryButton}>Tout voir →</Link>
             </div>
-
             <div className={styles.listToolbar}>
-              <div>
-                <strong>{formationsFiltrees.length} formation(s) affichée(s)</strong>
-                <span>Sur {formations.length} au total</span>
-              </div>
-
-              <div className={styles.searchWrap}>
-                <Search size={16} />
-                <input
-                  type="text"
-                  className={styles.searchInput}
-                  placeholder="Rechercher une formation..."
-                  value={recherche}
-                  onChange={(e) => setRecherche(e.target.value)}
-                />
-                {recherche && (
-                  <button
-                    type="button"
-                    onClick={() => setRecherche("")}
-                    style={{ background: "none", border: "none", cursor: "pointer", color: "inherit" }}
-                    aria-label="Effacer"
-                  >
-                    <X size={15} />
-                  </button>
-                )}
-              </div>
+              <div><strong>Recherche rapide</strong><span>{formations.length} formation(s)</span></div>
+              <div className={styles.searchWrap}><Search size={16} /><input type="search" className={styles.searchInput} placeholder="Rechercher une formation..." value={recherche} onChange={(e) => setRecherche(e.target.value)} /></div>
             </div>
-
             {chargement ? (
-              <div className={styles.loadingState}>
-                <div className={styles.loader} />
-                <p>Chargement de vos formations...</p>
-              </div>
+              <div className={styles.loadingState}><div className={styles.loader}></div><p>Chargement de vos formations...</p></div>
             ) : formationsFiltrees.length === 0 ? (
-              <div className={styles.emptyState}>
-                <div className={styles.emptyIcon}>
-                  <BookOpen size={32} />
-                </div>
-                <h3>Aucune formation trouvée</h3>
-                <p>
-                  {recherche
-                    ? "Aucun résultat ne correspond à votre recherche."
-                    : "Commencez par créer votre première formation ou utilisez l'Assistant IA."}
-                </p>
-                {!recherche && (
-                  <button type="button" className={styles.primaryButton} onClick={ouvrirFormulaireFormation}>
-                    <Plus size={17} />
-                    <span>Créer une formation</span>
-                  </button>
-                )}
-              </div>
+              <div className={styles.emptyState}><div className={styles.emptyIcon}><BookOpen size={44} /></div><h3>{recherche ? "Aucune formation trouvée" : "Vous n'avez pas encore de formation"}</h3><p>{recherche ? "Essayez avec un autre mot-clé." : "Commencez par créer votre première formation."}</p>{!recherche && <button type="button" className={styles.primaryButton} onClick={ouvrirFormulaireFormation}>+ Créer ma première formation</button>}</div>
             ) : (
               <div className={styles.formationList}>
-                {formationsFiltrees.map((f) => {
-                  const id = f.numFormation ?? f.idFormation ?? f.id;
-                  const mods = obtenirModules(f.numFormation ?? id);
-                  const actif = estActif(f);
+                {formationsFiltrees.slice(0, 3).map((formation) => {
+                  const mods = obtenirModules(formation.numFormation);
+                  const actif = estActif(formation);
                   return (
-                    <article key={id} className={styles.formationCard}>
+                    <article className={styles.formationCard} key={formation.numFormation}>
                       <div className={styles.formationCardHeader}>
-                        <div className={styles.formationTitleGroup}>
-                          <span className={styles.formationIcon}>
-                            <BookOpen size={20} />
-                          </span>
-                          <div>
-                            <h3>{f.titre}</h3>
-                            <span>#{id}</span>
-                          </div>
-                        </div>
-
-                        <span className={`${styles.statusBadge} ${actif ? styles.statusReady : styles.statusPending}`}>
-                          {actif ? "Actif" : "Désactivé"}
-                        </span>
+                        <div className={styles.formationTitleGroup}><div className={styles.formationIcon}><BookOpen size={20} /></div><div><h3>{formation.titre}</h3><span>Formation #{formation.numFormation}</span></div></div>
+                        <span className={`${styles.statusBadge} ${!actif ? styles.statusPending : mods.length > 0 ? styles.statusReady : styles.statusPending}`}>{!actif ? "Désactivée par l'admin" : mods.length > 0 ? "Contenu disponible" : "À compléter"}</span>
                       </div>
-
-                      {f.description && <p className={styles.formationDescription}>{f.description}</p>}
-
-                      <div className={styles.formationMeta}>
-                        <span>
-                          Début : <strong>{formaterDate(f.dateDebut, locale)}</strong>
-                        </span>
-                        <span>
-                          Fin : <strong>{formaterDate(f.dateFin, locale)}</strong>
-                        </span>
-                        <span>
-                          Modules : <strong>{mods.length}</strong>
-                        </span>
-                      </div>
-
+                      {!actif && <div className={styles.errorMessage}><AlertTriangle size={18} />Votre formation &quot;{formation.titre}&quot; a été désactivée par l&apos;administrateur.</div>}
+                      <p className={styles.formationDescription}>{formation.description || "Aucune description renseignée."}</p>
+                      <div className={styles.formationMeta}><span><strong>Début :</strong> {formaterDate(formation.dateDebut)}</span><span><strong>Fin :</strong> {formaterDate(formation.dateFin)}</span><span><strong>{mods.length}</strong> module(s)</span></div>
                       <div className={styles.formationFooter}>
-                        <Link href={`/dashboard/formateur/formations/${id}`} className={styles.manageLink}>
-                          Gérer la formation →
-                        </Link>
-                        <button
-                          type="button"
-                          className={styles.deleteFormationButton}
-                          disabled={!actif}
-                          onClick={() => supprimerFormation(f)}
-                        >
-                          Supprimer
-                        </button>
+                        <Link href="/dashboard/formateur/formations" className={styles.manageLink}>Gérer cette formation →</Link>
+                        <button type="button" className={styles.deleteFormationButton} onClick={() => supprimerFormation(formation.numFormation)} disabled={!actif}>{!actif ? "Suppression bloquée — désactivée" : "Supprimer la formation"}</button>
                       </div>
                     </article>
                   );
@@ -1780,389 +923,159 @@ export default function FormateurDashboard() {
             )}
           </section>
 
-          {/* Tentatives récentes */}
           <section className={styles.formationsSection}>
-            <div className={styles.sectionHeading}>
-              <div>
-                <span className={styles.sectionEyebrow}>Suivi en direct</span>
-                <h2>Dernières tentatives d&apos;apprenants</h2>
-              </div>
-              <Link href="/dashboard/formateur/tentatives" className={styles.manageLink}>
-                Tout voir →
-              </Link>
-            </div>
-
+            <div className={styles.sectionHeading}><div><span className={styles.sectionEyebrow}>Suivi des apprenants</span><h2>Dernières tentatives</h2><p>{nombreEnLigne} en ligne · {nombreHorsLigne} hors ligne — mise à jour toutes les 5 secondes</p></div><Link href="/dashboard/formateur/tentatives" className={styles.primaryButton}>Tout voir →</Link></div>
             <div className={styles.lessonList}>
-              {tentatives.length === 0 ? (
-                <div className={styles.noLessons}>Aucune tentative enregistrée pour le moment.</div>
-              ) : (
-                tentatives.slice(0, 5).map((tItem, i) => {
-                  const etat = obtenirEtatTentative(tItem);
-                  const badgeClasse =
-                    etat === "terminee"
-                      ? styles.statusReady
-                      : etat === "en_ligne"
-                      ? styles.statusReady
-                      : styles.statusPending;
-                  const libelleEtat =
-                    etat === "terminee" ? "Terminée" : etat === "en_ligne" ? "En ligne" : "Hors ligne";
-                  return (
-                    <div key={tItem.idTentative ?? i} className={styles.lessonItem}>
-                      <div className={styles.lessonInfo}>
-                        <strong>{obtenirNomApprenant(tItem)}</strong>
-                        <span>
-                          {tItem.titreQuiz || tItem.quiz?.titre || `Quiz #${tItem.idQuiz ?? "—"}`} ·{" "}
-                          {tItem.derniereActivite
-                            ? `${formaterDate(tItem.derniereActivite, locale)} à ${formaterHeure(tItem.derniereActivite, locale)}`
-                            : "—"}
-                        </span>
-                      </div>
-                      <span className={`${styles.statusBadge} ${badgeClasse}`}>{libelleEtat}</span>
-                    </div>
-                  );
-                })
-              )}
+              {tentatives.length === 0 ? <div className={styles.noLessons}>Aucune tentative pour le moment.</div> : tentatives.slice(0, 3).map((t, i) => {
+                const etat = obtenirEtatTentative(t);
+                return (
+                  <div className={styles.lessonItem} key={t.idTentative ?? i}>
+                    <div className={styles.lessonInfo}><strong>{obtenirNomApprenant(t)}</strong><span>Question {t.questionActuelle ?? "—"} · {t.nbReponsesDonnees ?? 0} réponse(s) · Dernière activité : {formaterHeure(t.derniereActivite)}</span></div>
+                    <span className={`${styles.statusBadge} ${etat === "hors_ligne" ? styles.statusPending : styles.statusReady}`}>{etat === "en_ligne" ? "En ligne" : etat === "hors_ligne" ? "A quitté l'onglet" : `Terminée${t.score != null ? ` (${t.score}%)` : ""}`}</span>
+                  </div>
+                );
+              })}
             </div>
           </section>
 
-          {/* Paramètres : Thème clair/sombre, Langue, Notifications */}
-          <section ref={settingsRef} className={styles.settingsCard} aria-label={t.settingsTitle}>
-            <div className={styles.formHeading}>
-              <div>
-                <h3>{t.settingsTitle}</h3>
-                <p>{t.settingsSubtitle}</p>
-              </div>
-            </div>
+          <footer className={styles.footer}><span>Learning Pro</span><span>Votre espace de formation et d&apos;apprentissage</span></footer>
+        </div>
+      </main>
 
-            <form onSubmit={sauvegarderParametres}>
-              <div className={styles.settingsGrid}>
-                {/* Mode clair / sombre */}
-                <div className={styles.settingBlock}>
-                  <span className={styles.settingLabel}>
-                    {parametres.theme === "dark" ? <Moon size={16} /> : <Sun size={16} />}
-                    {t.themeLabel}
-                  </span>
-                  <div className={styles.segmentedGroup}>
-                    <button
-                      type="button"
-                      className={`${styles.segmentBtn} ${parametres.theme === "light" ? styles.segmentBtnActive : ""}`}
-                      onClick={() => setParametres((p) => ({ ...p, theme: "light" }))}
-                    >
-                      <Sun size={15} />
-                      <span>{t.themeLight}</span>
-                    </button>
-                    <button
-                      type="button"
-                      className={`${styles.segmentBtn} ${parametres.theme === "dark" ? styles.segmentBtnActive : ""}`}
-                      onClick={() => setParametres((p) => ({ ...p, theme: "dark" }))}
-                    >
-                      <Moon size={15} />
-                      <span>{t.themeDark}</span>
-                    </button>
-                  </div>
-                </div>
-
-                {/* Langue */}
-                <div className={styles.settingBlock}>
-                  <label className={styles.settingLabel} htmlFor="select-langue">
-                    <Globe size={16} />
-                    {t.langLabel}
-                  </label>
-                  <select
-                    id="select-langue"
-                    className={styles.settingSelect}
-                    value={parametres.langue}
-                    onChange={(e) => setParametres((p) => ({ ...p, langue: e.target.value }))}
-                  >
-                    <option value="fr">Français (FR)</option>
-                    <option value="en">English (EN)</option>
-                  </select>
-                </div>
-
-                {/* Notifications */}
-                <div className={`${styles.settingBlock} ${styles.fullWidth}`}>
-                  <span className={styles.settingLabel}>
-                    <Bell size={16} />
-                    {t.notifPrefs}
-                  </span>
-
-                  <div className={styles.notifSwitches}>
-                    <label className={styles.switchRow}>
-                      <input
-                        type="checkbox"
-                        checked={Boolean(parametres.notifInscriptions)}
-                        onChange={(e) => setParametres((p) => ({ ...p, notifInscriptions: e.target.checked }))}
-                      />
-                      <span>{t.notifInscriptionsLbl}</span>
-                    </label>
-
-                    <label className={styles.switchRow}>
-                      <input
-                        type="checkbox"
-                        checked={Boolean(parametres.notifCertificats)}
-                        onChange={(e) => setParametres((p) => ({ ...p, notifCertificats: e.target.checked }))}
-                      />
-                      <span>{t.notifCertificatsLbl}</span>
-                    </label>
-
-                    <label className={styles.switchRow}>
-                      <input
-                        type="checkbox"
-                        checked={Boolean(parametres.notifDesactivations)}
-                        onChange={(e) => setParametres((p) => ({ ...p, notifDesactivations: e.target.checked }))}
-                      />
-                      <span>{t.notifDesactivationsLbl}</span>
-                    </label>
-
-                    <label className={styles.switchRow}>
-                      <input
-                        type="checkbox"
-                        checked={Boolean(parametres.notifSons)}
-                        onChange={(e) => setParametres((p) => ({ ...p, notifSons: e.target.checked }))}
-                      />
-                      <span>{t.notifSonsLbl}</span>
-                    </label>
-                  </div>
-                </div>
-              </div>
-
-              <div className={styles.formActions}>
-                <button type="submit" className={styles.primaryButton}>
-                  {t.saveSettings}
-                </button>
-              </div>
-            </form>
-          </section>
-
-          <footer className={styles.footer}>
-            <span>LEARNING PRO</span>
-            <span>
-              {t.spaceTitle} · {nomComplet}
-            </span>
-          </footer>
-        </main>
-      </div>
-
-      {/* Navigation mobile */}
-      <nav className={styles.bottomNav} aria-label="Navigation mobile">
-        <Link href="/dashboard/formateur" className={`${styles.bottomNavLink} ${estActifLien("/dashboard/formateur")}`}>
-          <LayoutDashboard size={18} />
-          <span>Accueil</span>
-        </Link>
-        <Link href="/dashboard/formateur/formations" className={`${styles.bottomNavLink} ${estActifLien("/dashboard/formateur/formations")}`}>
-          <BookOpen size={18} />
-          <span>Formations</span>
-        </Link>
-        <Link href="/dashboard/formateur/modules" className={`${styles.bottomNavLink} ${estActifLien("/dashboard/formateur/modules")}`}>
-          <Layers size={18} />
-          <span>Modules</span>
-        </Link>
-        <Link href="/dashboard/formateur/tentatives" className={`${styles.bottomNavLink} ${estActifLien("/dashboard/formateur/tentatives")}`}>
-          <Users size={18} />
-          <span>Suivi</span>
-        </Link>
-        <button
-          type="button"
-          className={`${styles.bottomNavLink} ${vueActive === "parametres" ? styles.active : ""}`}
-          onClick={ouvrirParametres}
-        >
-          <Settings size={18} />
-          <span>Réglages</span>
-        </button>
-        <button type="button" className={styles.bottomNavLink} onClick={() => setChatOuvert(true)}>
-          <IconeIA size={18} />
-          <span>IA</span>
-        </button>
+      <nav className={styles.bottomNav}>
+        <Link href="/dashboard/formateur" className={`${styles.bottomNavLink} ${estActifLien("/dashboard/formateur")}`}><LayoutDashboard size={20} /><span>Accueil</span></Link>
+        <Link href="/dashboard/formateur/formations" className={`${styles.bottomNavLink} ${estActifLien("/dashboard/formateur/formations")}`}><BookOpen size={20} /><span>Formations</span></Link>
+        <Link href="/dashboard/formateur/modules" className={`${styles.bottomNavLink} ${estActifLien("/dashboard/formateur/modules")}`}><Layers size={20} /><span>Modules</span></Link>
+        <Link href="/dashboard/formateur/quiz" className={`${styles.bottomNavLink} ${estActifLien("/dashboard/formateur/quiz")}`}><FileText size={20} /><span>Quiz</span></Link>
+        <Link href="/dashboard/formateur/certificats" className={`${styles.bottomNavLink} ${estActifLien("/dashboard/formateur/certificats")}`}><Trophy size={20} /><span>Certificats</span></Link>
+        <button type="button" className={`${styles.bottomNavLink} ${chatOuvert ? styles.active : ""}`} onClick={() => setChatOuvert(true)}><IconeIA size={20} /><span>Assistant</span></button>
       </nav>
 
-      {/* Modale Profil */}
       {showProfil && (
         <div className={styles.profilOverlay} onClick={() => setShowProfil(false)}>
           <div className={styles.profilModal} onClick={(e) => e.stopPropagation()}>
-            <button type="button" className={styles.profilClose} onClick={() => setShowProfil(false)} aria-label="Fermer">
-              <X size={16} />
-            </button>
-
+            <button type="button" className={styles.profilClose} onClick={() => setShowProfil(false)}><X size={20} /></button>
             <div className={styles.profilHeader}>
               <div className={styles.profilPhotoWrap}>
-                {photoAffichee ? (
-                  <img src={photoAffichee} alt={nomComplet} className={styles.profilPhoto} />
-                ) : (
-                  <span className={styles.profilAvatar}>{initiale}</span>
-                )}
-                <button type="button" className={styles.profilCamera} onClick={() => fileRef.current?.click()} aria-label="Changer la photo">
-                  <Camera size={14} />
-                </button>
+                {photoAffichee ? <img src={photoAffichee} alt="Profil" className={styles.profilPhoto} /> : <div className={styles.profilAvatar}>{initiale}</div>}
+                <button type="button" className={styles.profilCamera} onClick={() => fileRef.current?.click()}><Camera size={16} /></button>
                 <input ref={fileRef} type="file" accept="image/*" hidden onChange={changerPhoto} />
               </div>
-              <h2>{nomComplet}</h2>
-              <span className={styles.profilRole}>Formateur</span>
+              <h2>{nomComplet}</h2><span className={styles.profilRole}>Formateur</span>
             </div>
-
             <div className={styles.profilInfos}>
-              <div className={styles.profilRow}>
-                <User size={18} />
-                <div>
-                  <small>Nom complet</small>
-                  <strong>{nomComplet}</strong>
-                </div>
-              </div>
-              <div className={styles.profilRow}>
-                <Mail size={18} />
-                <div>
-                  <small>Adresse e-mail</small>
-                  <strong>{emailFormateur || "Non renseignée"}</strong>
-                </div>
-              </div>
-              <div className={styles.profilRow}>
-                <Clock size={18} />
-                <div>
-                  <small>{t.themeLabel} / {t.langLabel}</small>
-                  <strong>
-                    {parametres.theme === "dark" ? t.themeDark : t.themeLight} · {parametres.langue.toUpperCase()}
-                  </strong>
-                </div>
-              </div>
+              <div className={styles.profilRow}><User size={18} /><div><small>Nom complet</small><strong>{nomComplet}</strong></div></div>
+              <div className={styles.profilRow}><Mail size={18} /><div><small>Adresse email</small><strong>{emailFormateur || "Non renseignée"}</strong></div></div>
+              <div className={styles.profilRow}><GraduationCap size={18} /><div><small>Rôle</small><strong>Formateur</strong></div></div>
+              <div className={styles.profilRow}><BookOpen size={18} /><div><small>Formations créées</small><strong>{formations.length}</strong></div></div>
+              <div className={styles.profilRow}><Layers size={18} /><div><small>Modules créés</small><strong>{nombreModules}</strong></div></div>
             </div>
-
-            <button
-              type="button"
-              className={styles.profilFullButton}
-              onClick={() => {
-                setShowProfil(false);
-                ouvrirParametres();
-              }}
-            >
-              <Settings size={16} />
-              <span>{t.navSettings}</span>
-            </button>
-
-            <button type="button" className={styles.profilLogout} onClick={deconnexion}>
-              <LogOut size={16} />
-              <span>{t.logout}</span>
-            </button>
+            <Link href="/dashboard/formateur/profil" className={styles.profilFullButton}>Voir mon profil complet</Link>
+            <button type="button" className={styles.profilLogout} onClick={fermerSession}><LogOut size={18} /> Se déconnecter</button>
           </div>
         </div>
       )}
 
-      {/* Assistant IA */}
-      {!chatOuvert ? (
-        <button type="button" className={styles.chatFab} onClick={() => setChatOuvert(true)}>
-          <span className={styles.aiBadge}>
-            <IconeIA size={19} />
-          </span>
-          <span>{t.aiAssistant}</span>
-          <span className={styles.chatFabDot} />
+      {!chatOuvert && (
+        <button type="button" className={styles.chatFab} onClick={() => setChatOuvert(true)} title="Ouvrir l'assistant IA">
+          <span className={styles.aiBadge}><IconeIA size={22} /></span><span>Assistant IA</span><span className={styles.chatFabDot} />
         </button>
-      ) : (
-        <aside className={styles.chatBox} aria-label="Assistant IA formateur">
+      )}
+      {chatOuvert && (
+        <div className={styles.chatBox}>
           <div className={styles.chatHeader}>
-            <div className={styles.chatHeaderTitle}>
-              <span className={styles.chatHeaderIcon}>
-                <IconeIA size={20} />
-              </span>
-              <div>
-                <strong>{t.aiAssistant}</strong>
-                <small>{compteIA ? `Requêtes : ${compteIA.utilises ?? 0}/${compteIA.limite ?? "∞"}` : "Création & pédagogie"}</small>
-              </div>
-            </div>
-            <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-              <button
-                type="button"
-                className={styles.chatClose}
-                onClick={effacerHistoriqueIA}
-                disabled={effacementHistorique}
-                title="Effacer l'historique"
-                aria-label="Effacer l'historique"
-              >
-                <Trash2 size={15} />
-              </button>
-              <button type="button" className={styles.chatClose} onClick={() => setChatOuvert(false)} aria-label="Fermer le chat">
-                <X size={16} />
-              </button>
+            <div className={styles.chatHeaderTitle}><span className={styles.chatHeaderIcon}><IconeIA size={22} /></span><div><strong>Assistant IA</strong><small>Formation • Module • Quiz{compteIA?.nom || compteIA?.prenom ? ` • ${[compteIA.prenom, compteIA.nom].filter(Boolean).join(" ")}` : ""}</small></div></div>
+            <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+              <button type="button" onClick={effacerHistoriqueIA} disabled={effacementHistorique} className={styles.chatClose} title="Effacer l'historique de ce chat" aria-label="Effacer l'historique">{effacementHistorique ? "..." : "Effacer"}</button>
+              <button type="button" onClick={() => setChatOuvert(false)} className={styles.chatClose} aria-label="Fermer l'assistant"><X size={18} /></button>
             </div>
           </div>
-
+          {compteIA?.email && (
+            <div style={{ padding: "6px 12px", fontSize: 12, color: "#65676b", borderBottom: "1px solid #e4e6eb" }}>
+              Connecté en tant que : <strong style={{ color: "#1c1e21" }}>{compteIA.email}</strong> — cet historique appartient à ce compte uniquement.
+            </div>
+          )}
+          <div style={{ padding: "8px 12px", borderBottom: "1px solid #e4e6eb", display: "flex", flexDirection: "column", gap: 4 }}>
+            <label style={{ fontSize: 12, color: "#65676b" }}>Formation concernée (pour ajouter un module ou créer son quiz final)</label>
+            <select value={formationCibleIA} onChange={(e) => setFormationCibleIA(e.target.value)} style={{ padding: "6px 8px", border: "1px solid #e4e6eb", borderRadius: 8, background: "#fff", color: "#1c1e21", fontSize: 13 }}>
+              <option value="">Aucune (nouvelle formation)</option>
+              {formations.filter(estActif).map((f) => (
+                <option key={f.numFormation} value={f.numFormation}>{f.titre}</option>
+              ))}
+            </select>
+          </div>
           <div className={styles.chatMessages}>
-            {messages.map((m, idx) => (
-              <div key={idx} className={m.role === "moi" ? styles.msgMoi : styles.msgIA}>
-                {m.texte}
-              </div>
+            {messages.map((m, i) => (
+              <div key={i} className={m.role === "moi" ? styles.msgMoi : styles.msgIA} style={{ whiteSpace: "pre-wrap" }}>{m.texte}</div>
             ))}
-            {chatLoading && <div className={styles.msgIA}>Réflexion en cours...</div>}
-            {progressionIA && <div className={styles.msgIA}>{progressionIA}</div>}
+            {chatLoading && <div className={styles.msgIA}>L&apos;IA écrit...</div>}
             <div ref={chatFinRef} />
           </div>
-
           {derniereFormationIA && (
             <div className={styles.chatAction}>
-              <p>
-                Formation proposée : <strong>{derniereFormationIA.titre}</strong>
-              </p>
-              <button type="button" className={styles.primaryButton} disabled={creationIA} onClick={utiliserFormationIA}>
-                {creationIA ? "Création..." : "Créer la formation + modules"}
+              <p>Formation prête : <strong>{derniereFormationIA.titre}</strong> — {normaliserModulesIA(derniereFormationIA).length} module(s)</p>
+              {!creationIA && (
+                <div style={{ display: "flex", flexDirection: "column", gap: 6, margin: "6px 0 10px", fontSize: 13 }}>
+                  <label style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                    <input type="checkbox" checked={quizFinalAuto} onChange={(e) => setQuizFinalAuto(e.target.checked)} />
+                    Générer aussi le quiz final (pour le certificat)
+                  </label>
+                  {quizFinalAuto && (
+                    <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+                      <input type="number" min={3} max={30} value={nbQuestionsFinal} onChange={(e) => setNbQuestionsFinal(e.target.value)} style={{ width: 64, padding: "5px 8px", border: "1px solid #e4e6eb", borderRadius: 8 }} />
+                      <span>questions</span>
+                      <select value={difficulteFinal} onChange={(e) => setDifficulteFinal(e.target.value)} style={{ padding: "5px 8px", border: "1px solid #e4e6eb", borderRadius: 8, background: "#fff" }}>
+                        <option value="mixte">Difficulté mixte</option>
+                        <option value="facile">Facile</option>
+                        <option value="moyen">Moyen</option>
+                        <option value="difficile">Difficile</option>
+                      </select>
+                    </div>
+                  )}
+                </div>
+              )}
+              {creationIA && <p style={{ color: "#4a6b8a" }}>{progressionIA}</p>}
+              <button type="button" onClick={utiliserFormationIA} disabled={creationIA} className={styles.primaryButton}>
+                {creationIA ? "Création en cours..." : "Utiliser cette formation"}
               </button>
             </div>
           )}
-
           {dernierModuleIA && (
             <div className={styles.chatAction}>
-              <p>
-                Module proposé : <strong>{dernierModuleIA.titreModule || dernierModuleIA.titre}</strong>
-              </p>
-              <select
-                className={styles.settingSelect}
-                value={formationCibleIA}
-                onChange={(e) => setFormationCibleIA(e.target.value)}
-              >
-                <option value="">Choisir une formation cible...</option>
-                {formations.map((f) => (
-                  <option key={f.numFormation} value={f.numFormation}>
-                    {f.titre}
-                  </option>
-                ))}
-              </select>
-              <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
-                <button type="button" className={styles.primaryButton} disabled={creationIA} onClick={ajouterModuleIAALaFormation}>
-                  Ajouter directement
+              <p>Module prêt : <strong>{dernierModuleIA.titreModule || dernierModuleIA.titre}</strong></p>
+              {creationIA && <p style={{ color: "#4a6b8a" }}>{progressionIA}</p>}
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                <button type="button" onClick={ajouterModuleIAALaFormation} disabled={creationIA || !formationCibleIA} title={formationCibleIA ? "Ajouter ce module à la formation choisie" : "Choisis d'abord la formation concernée en haut du chat"} className={styles.primaryButton}>
+                  {creationIA ? "Ajout en cours..." : "Ajouter à la formation choisie"}
                 </button>
-                <button type="button" className={styles.cancelButton} onClick={utiliserModuleIA}>
-                  Ouvrir l&apos;éditeur
-                </button>
+                <button type="button" onClick={utiliserModuleIA} className={styles.primaryButton}>Utiliser ce module</button>
               </div>
             </div>
           )}
-
           {dernierQuizIA && (
             <div className={styles.chatAction}>
-              <p>Quiz généré ({Array.isArray(dernierQuizIA) ? dernierQuizIA.length : ""} question(s)).</p>
-              <button type="button" className={styles.primaryButton} onClick={utiliserQuizIA}>
-                Utiliser ce quiz
-              </button>
+              <p>Quiz prêt : <strong>{dernierQuizIA.length} questions</strong></p>
+              <button type="button" onClick={utiliserQuizIA} className={styles.primaryButton}>Utiliser dans un quiz</button>
             </div>
           )}
-
-          {dernierQuizFinalIA && (
-            <div className={styles.chatAction}>
-              <p>Quiz final généré pour le certificat.</p>
-              <button type="button" className={styles.primaryButton} disabled={enregistrementIA} onClick={enregistrerQuizFinalIA}>
-                {enregistrementIA ? "Enregistrement..." : "Enregistrer le quiz final"}
-              </button>
-            </div>
-          )}
-
-          <form className={styles.chatForm} onSubmit={envoyerMessageChat}>
-            <input
-              type="text"
-              placeholder="Demandez une formation, un module ou un quiz..."
-              value={message}
-              onChange={(e) => setMessage(e.target.value)}
-            />
-            <button type="submit" disabled={chatLoading || !message.trim()} aria-label="Envoyer">
-              <Send size={16} />
-            </button>
+          {dernierQuizFinalIA && (() => {
+            const qs = dernierQuizFinalIA.questions || [];
+            const nb = (d) => qs.filter((q) => q.difficulte === d).length;
+            const f = formations.find((x) => String(x.numFormation) === String(dernierQuizFinalIA.numFormation));
+            return (
+              <div className={styles.chatAction}>
+                <p>Quiz final prêt{f ? <> pour <strong>{f.titre}</strong></> : null} : <strong>{qs.length} questions</strong> ({nb("facile")} facile(s), {nb("moyen")} moyenne(s), {nb("difficile")} difficile(s))</p>
+                <button type="button" onClick={enregistrerQuizFinalIA} disabled={enregistrementIA} className={styles.primaryButton}>
+                  {enregistrementIA ? "Enregistrement..." : "Enregistrer comme quiz final"}
+                </button>
+              </div>
+            );
+          })()}
+          <form onSubmit={envoyerMessageChat} className={styles.chatForm}>
+            <input value={message} onChange={(e) => setMessage(e.target.value)} placeholder="Ex : Crée une formation sur Python..." />
+            <button type="submit" disabled={chatLoading} aria-label="Envoyer"><Send size={18} /></button>
           </form>
-        </aside>
+        </div>
       )}
     </div>
   );
