@@ -62,6 +62,21 @@ function envoyerActivite(idTentative, type, extra = {}) {
   } catch {}
 }
 
+function envoyerActiviteBeacon(idTentative, type) {
+  try {
+    const token = obtenirToken();
+    const data = JSON.stringify({ type });
+    const blob = new Blob([data], { type: "application/json" });
+    const url = token
+      ? `${API}/tentatives/${idTentative}/activite?token=${encodeURIComponent(token)}`
+      : `${API}/tentatives/${idTentative}/activite`;
+    const ok = navigator.sendBeacon(url, blob);
+    if (!ok) envoyerActivite(idTentative, type);
+  } catch {
+    envoyerActivite(idTentative, type);
+  }
+}
+
 const estObjet = (valeur) => valeur !== null && typeof valeur === "object" && !Array.isArray(valeur);
 
 function obtenirStatutCertificat(item) {
@@ -250,6 +265,28 @@ function QuizContent() {
     } finally { setSoumission(false); }
   }, [tentative, reponses, afficherResultat, chargerQuiz]);
 
+  const abandonnerQuiz = useCallback(async () => {
+    if (!tentative?.idTentative || soumissionRef.current) return;
+    const confirmer = window.confirm("Voulez-vous vraiment abandonner ce quiz ? Votre progression sera enregistree comme abandonnee.");
+    if (!confirmer) return;
+    try {
+      await requete(`/tentatives/${tentative.idTentative}/abandonner`, { method: "PATCH" });
+    } catch {}
+    quizLanceRef.current = "";
+    resultatRef.current = false;
+    soumissionRef.current = false;
+    setResultat(null);
+    setQuiz(null);
+    setTentative(null);
+    setReponses({});
+    setDureeRestante(null);
+    setNbSorties(0);
+    setAvertissement("");
+    setMessage("Quiz abandonne.");
+    await chargerQuiz();
+    router.replace("/dashboard/apprenant/quiz");
+  }, [tentative, chargerQuiz, router]);
+
   useEffect(() => {
     if (dureeRestante === null || dureeRestante <= 0 || !tentative || resultat || soumission) return;
     const interval = setInterval(() => { setDureeRestante((v) => v === null ? null : Math.max(0, v - 1)); }, 1000);
@@ -271,10 +308,30 @@ function QuizContent() {
     const surVisibilite = () => { if (document.hidden) { clearTimeout(timerBlur); commencerSortie("sortie_onglet"); } else terminerSortie(); };
     const surBlur = () => { clearTimeout(timerBlur); timerBlur = setTimeout(() => { if (!document.hidden) commencerSortie("sortie_fenetre"); }, 300); };
     const surFocus = () => { clearTimeout(timerBlur); if (!document.hidden) terminerSortie(); };
-    const surQuitter = () => { if (!sortie) envoyerActivite(idTentative, "page_quittee"); };
+    const surQuitter = () => { envoyerActiviteBeacon(idTentative, "page_quittee"); };
     document.addEventListener("visibilitychange", surVisibilite);
-    window.addEventListener("blur", surBlur); window.addEventListener("focus", surFocus); window.addEventListener("pagehide", surQuitter);
-    return () => { clearTimeout(timerBlur); document.removeEventListener("visibilitychange", surVisibilite); window.removeEventListener("blur", surBlur); window.removeEventListener("focus", surFocus); window.removeEventListener("pagehide", surQuitter); };
+    window.addEventListener("blur", surBlur); window.addEventListener("focus", surFocus); window.addEventListener("pagehide", surQuitter); window.addEventListener("beforeunload", surQuitter);
+    return () => { clearTimeout(timerBlur); document.removeEventListener("visibilitychange", surVisibilite); window.removeEventListener("blur", surBlur); window.removeEventListener("focus", surFocus); window.removeEventListener("pagehide", surQuitter); window.removeEventListener("beforeunload", surQuitter); };
+  }, [tentative, resultat]);
+
+  // HEARTBEAT toutes les 10s = preuve qu'il est en ligne, meme sans repondre
+  useEffect(() => {
+    if (!tentative?.idTentative || resultat) return;
+    const idTentative = tentative.idTentative;
+    const envoyerHeartbeat = () => {
+      const token = obtenirToken();
+      fetch(`${API}/tentatives/${idTentative}/heartbeat`, {
+        method: "PATCH",
+        keepalive: true,
+        headers: {
+          "Content-Type": "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+      }).catch(() => {});
+    };
+    envoyerHeartbeat();
+    const interval = setInterval(envoyerHeartbeat, 10000);
+    return () => clearInterval(interval);
   }, [tentative, resultat]);
 
   const estQuestionMultiple = useCallback((q) => { const t = String(q.typeQuestion || q.type || "").toLowerCase(); return t.includes("multiple") || t.includes("plusieurs") || t.includes("checkbox"); }, []);
@@ -362,7 +419,7 @@ function QuizContent() {
             <div className={styles.optionsList}>{choix.map((reponse, indexReponse) => { const numeroReponse = obtenirNumeroReponse(reponse, indexReponse); const coche = selection.includes(Number(numeroReponse)); return (<label key={numeroReponse} className={`${styles.option} ${coche ? styles.optionSelected : ""} ${soumission ? styles.optionDisabled : ""}`}><input type={multiple ? "checkbox" : "radio"} name={`question-${numero}`} checked={coche} disabled={soumission} onChange={() => changerReponse(numero, numeroReponse, multiple)} className={styles.optionInput} /><span className={styles.optionText}>{obtenirTexteReponse(reponse)}</span></label>); })}</div></section>
           );
         }))}
-        <section className={styles.submitCard}><div className={styles.submitInfo}><strong>{nombreReponses} reponse(s) selectionnee(s)</strong><p>Verifiez vos reponses avant de terminer.</p></div><button className={`${styles.primaryButton} ${soumission ? styles.buttonDisabled : ""}`} disabled={soumission || questions.length === 0} onClick={() => soumettreQuiz(false)}>{soumission ? "Soumission..." : "Terminer le quiz"}</button></section>
+        <section className={styles.submitCard}><div className={styles.submitInfo}><strong>{nombreReponses} reponse(s) selectionnee(s)</strong><p>Verifiez vos reponses avant de terminer.</p></div><div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}><button className={styles.secondaryButton} disabled={soumission} onClick={abandonnerQuiz}>Abandonner</button><button className={`${styles.primaryButton} ${soumission ? styles.buttonDisabled : ""}`} disabled={soumission || questions.length === 0} onClick={() => soumettreQuiz(false)}>{soumission ? "Soumission..." : "Terminer le quiz"}</button></div></section>
         <BottomNav actif="quiz" />
       </main>
     );
@@ -378,6 +435,7 @@ function QuizContent() {
         <button className={styles.dashboardButton} onClick={allerDashboard}>Tableau de bord</button>
       </header>
       {erreur && <div className={styles.errorNotice}>{erreur}</div>}
+      {message && <div className={styles.infoNotice}>{message}</div>}
       {demarrage && (<div className={styles.infoNotice}>Preparation de votre quiz...</div>)}
       {!chargement && quizListe.length === 0 && (<section className={styles.emptyState}><div className={styles.emptyIcon}>Q</div><h2>Aucun quiz disponible</h2><p>Les evaluations apparaitront ici lorsque les conditions d&apos;acces seront remplies.</p></section>)}
       <div className={styles.quizList}>{quizListe.map((item, index) => {

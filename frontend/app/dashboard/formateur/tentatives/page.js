@@ -68,9 +68,22 @@ function derniereActiviteMs(t) {
 function estSortie(type) {
   return ["sortie_onglet", "sortie_fenetre", "page_quittee", "sortie", "hors_ecran", "hidden", "blur"].includes(String(type || "").toLowerCase());
 }
+function activitesTriees(t) {
+  const acts = Array.isArray(t.activites) ? [...t.activites] : [];
+  acts.sort((a, b) => new Date(a.dateActivite || 0).getTime() - new Date(b.dateActivite || 0).getTime());
+  return acts;
+}
 function derniereActiviteJournal(t) {
-  const acts = Array.isArray(t.activites) ? t.activites : [];
+  const acts = activitesTriees(t);
   return acts.length ? acts[acts.length - 1] : null;
+}
+function obtenirProgression(t) {
+  const p = Number(t.progression || 0);
+  if (p > 0) return Math.max(0, Math.min(100, p));
+  const nbQ = Number(t.nbQuestions || 0);
+  const nbR = Number(t.nbReponses || 0);
+  if (nbQ > 0 && nbR >= 0) return Math.max(0, Math.min(100, Math.round((nbR / nbQ) * 100)));
+  return 0;
 }
 
 /* ========== VRAIE LOGIQUE ========== */
@@ -86,12 +99,18 @@ function statutTentative(t, maintenant) {
   // À partir d'ici : seulement une tentative en cours
   if (base !== "en_cours") return "en_cours";
 
+  const age = maintenant - derniereActiviteMs(t);
+  // FIX : hors ligne d'abord. Si heartbeat s'est arrêté depuis >30s, il n'est plus là,
+  // même si sa dernière activité était une sortie. Sinon il reste bloqué en hors_ecran.
+  if (age > DELAI_HORS_LIGNE_MS) return "hors_ligne";
+
   const derniere = derniereActiviteJournal(t);
   if (derniere && estSortie(derniere.type)) return "hors_ecran";
   if (t.horsEcran === true) return "hors_ecran";
 
-  const age = maintenant - derniereActiviteMs(t);
-  if (age > DELAI_HORS_LIGNE_MS) return "hors_ligne";
+  // Backend peut dire directement qu'il est en ligne
+  if (t.estEnLigne === true) return "en_cours";
+
   return "en_cours";
 }
 
@@ -111,6 +130,13 @@ function classeStatut(s) {
 }
 function toInputDate(d) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+function ordreStatut(s) {
+  if (s === "en_cours") return 0;
+  if (s === "hors_ecran") return 1;
+  if (s === "hors_ligne") return 2;
+  if (s === "abandonnee") return 3;
+  return 4;
 }
 
 export default function TentativesFormateurPage() {
@@ -197,7 +223,7 @@ export default function TentativesFormateurPage() {
     const terme = recherche.trim().toLowerCase();
     const debutMs = dateDebut ? new Date(dateDebut + "T00:00:00").getTime() : null;
     const finMs = dateFin ? new Date(dateFin + "T23:59:59").getTime() : null;
-    return tentatives.filter((t) => {
+    const liste = tentatives.filter((t) => {
       if (filtre !== "toutes") {
         if (filtre === "avec_sorties") {
           if (Number(t.nbSorties || t.nbSortiesEcran || 0) <= 0) return false;
@@ -214,6 +240,14 @@ export default function TentativesFormateurPage() {
       const textes = [nomApprenant(t), t.apprenant?.email, t.quiz?.nomQuiz, t.formation?.titre, t.statut];
       return textes.some((x) => String(x || "").toLowerCase().includes(terme));
     });
+    // Tri : En cours d'abord, puis Hors écran, Hors ligne, Abandonnée, Terminée. Dans chaque groupe, plus récent d'abord.
+    liste.sort((a, b) => {
+      const sa = statutTentative(a, maintenant);
+      const sb = statutTentative(b, maintenant);
+      if (ordreStatut(sa) !== ordreStatut(sb)) return ordreStatut(sa) - ordreStatut(sb);
+      return derniereActiviteMs(b) - derniereActiviteMs(a);
+    });
+    return liste;
   }, [tentatives, recherche, filtre, formationSelectionnee, maintenant, dateDebut, dateFin]);
 
   const validerCertificat = async (tentative, decision) => {
@@ -356,10 +390,10 @@ export default function TentativesFormateurPage() {
           const certValide = ["valide", "validé", "validee", "validée"].includes(certStatut);
           const certRefuse = ["refuse", "refusé", "refusee", "refusée", "annulee", "annulée", "annule", "rejete", "rejeté"].includes(certStatut);
           const ouvert = Boolean(detailsOuverts[id]);
-          const activites = Array.isArray(t.activites) ? t.activites : [];
+          const activites = activitesTriees(t);
           const nbQuestions = Number(t.nbQuestions || 0);
           const nbReponses = Number(t.nbReponses || 0);
-          const progression = Math.max(0, Math.min(100, Number(t.progression || 0)));
+          const progression = obtenirProgression(t);
           const sorties = Number(t.nbSorties || t.nbSortiesEcran || 0);
           const tempsHorsEcran = Number(t.tempsHorsEcran || 0);
           return (
