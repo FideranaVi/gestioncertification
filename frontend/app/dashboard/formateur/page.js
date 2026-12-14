@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, useRef, createElement } from "react";
+import { useCallback, useEffect, useMemo, useState, useRef } from "react";
 import Link from "next/link";
 import { useRouter, usePathname } from "next/navigation";
 import {
@@ -8,29 +8,14 @@ import {
   GraduationCap, ArrowRight, User, Mail, LogOut, Camera, X, Plus,
   Clock, Eye, Award, Search, Bell, ShieldAlert, Users, Send,
   AlertTriangle, Settings, Sun, Moon, Languages, BellOff,
-  LayoutGrid, Rows3
+  LayoutGrid, Rows3, Sparkles, Monitor, Trash2, RotateCcw
 } from "lucide-react";
 import styles from "./formateur.module.css";
 
+/* Icône de l'assistant IA (même nom qu'avant, rendu lucide homogène) */
 function IconeIA(props) {
-  const size = props && props.size ? props.size : 22;
-
-  return createElement(
-    "svg",
-    { width: size, height: size, viewBox: "0 0 24 24", fill: "none", "aria-hidden": "true" },
-    createElement("path", {
-      d: "M5 4.5h10A3.5 3.5 0 0 1 18.5 8v5a3.5 3.5 0 0 1-3.5 3.5h-4.1l-3.5 3a.6.6 0 0 1-1-.46V16.5H5A3.5 3.5 0 0 1 1.5 13V8A3.5 3.5 0 0 1 5 4.5Z",
-      stroke: "currentColor", strokeWidth: "1.6", strokeLinejoin: "round"
-    }),
-    createElement("path", {
-      d: "M10 7.4l.95 2.25 2.25.95-2.25.95L10 13.8l-.95-2.25-2.25-.95 2.25-.95L10 7.4Z",
-      fill: "currentColor"
-    }),
-    createElement("path", {
-      d: "M20.2 1.4l.6 1.4 1.4.6-1.4.6-.6 1.4-.6-1.4-1.4-.6 1.4-.6.6-1.4Z",
-      fill: "currentColor"
-    })
-  );
+  const size = props && props.size ? props.size : 20;
+  return <Sparkles size={size} strokeWidth={1.75} aria-hidden="true" />;
 }
 
 const TEXTES = {
@@ -52,7 +37,7 @@ const TEXTES = {
     toutVoir: "Tout voir →", rechercheRapide: "Recherche rapide", rechercher: "Rechercher une formation...",
     dernieresTentatives: "Dernières tentatives", aucuneTentative: "Aucune tentative pour le moment.",
     parametres: "Paramètres", apparence: "Apparence", theme: "Thème", clair: "Clair", sombre: "Sombre",
-    auto: "Auto (système)", langue: "Langue", francais: "Français", anglais: "English",
+    auto: "Auto", langue: "Langue", francais: "Français", anglais: "English",
     notifications: "Notifications", notifOn: "Notifications activées", notifOff: "Notifications coupées",
     affichage: "Affichage", confortable: "Confortable", compact: "Compact", reinitialiser: "Réinitialiser",
     fermer: "Fermer", notificationsTitre: "Notifications", aucuneNotif: "Aucune notification pour le moment.",
@@ -78,7 +63,7 @@ const TEXTES = {
     toutVoir: "See all →", rechercheRapide: "Quick search", rechercher: "Search a course...",
     dernieresTentatives: "Latest attempts", aucuneTentative: "No attempts yet.",
     parametres: "Settings", apparence: "Appearance", theme: "Theme", clair: "Light", sombre: "Dark",
-    auto: "Auto (system)", langue: "Language", francais: "Français", anglais: "English",
+    auto: "Auto", langue: "Language", francais: "Français", anglais: "English",
     notifications: "Notifications", notifOn: "Notifications on", notifOff: "Notifications muted",
     affichage: "Display", confortable: "Comfortable", compact: "Compact", reinitialiser: "Reset",
     fermer: "Close", notificationsTitre: "Notifications", aucuneNotif: "No notifications yet.",
@@ -922,6 +907,8 @@ export default function FormateurDashboard() {
     router.replace("/connexion");
   };
 
+  const ICON = { size: 19, strokeWidth: 1.75 };
+
   return (
     <div className={`${styles.dashboard} ${densite === "compact" ? styles.compact : ""}`}>
 
@@ -936,29 +923,29 @@ export default function FormateurDashboard() {
 
         <nav className={styles.navigation}>
           <Link href="/dashboard/formateur" className={`${styles.navLink} ${estActifLien("/dashboard/formateur")}`}>
-            <LayoutDashboard size={20} />{t.dashboard}
+            <LayoutDashboard {...ICON} />{t.dashboard}
           </Link>
           <Link href="/dashboard/formateur/formations" className={`${styles.navLink} ${estActifLien("/dashboard/formateur/formations")}`}>
-            <BookOpen size={20} />{t.formations}
+            <BookOpen {...ICON} />{t.formations}
           </Link>
           <Link href="/dashboard/formateur/modules" className={`${styles.navLink} ${estActifLien("/dashboard/formateur/modules")}`}>
-            <Layers size={20} />{t.modules}
+            <Layers {...ICON} />{t.modules}
           </Link>
           <Link href="/dashboard/formateur/quiz" className={`${styles.navLink} ${estActifLien("/dashboard/formateur/quiz")}`}>
-            <FileText size={20} />{t.quiz}
+            <FileText {...ICON} />{t.quiz}
           </Link>
           <Link href="/dashboard/formateur/tentatives" className={`${styles.navLink} ${estActifLien("/dashboard/formateur/tentatives")}`}>
-            <Clock size={20} />{t.tentatives}
+            <Clock {...ICON} />{t.tentatives}
           </Link>
           <Link href="/dashboard/formateur/certificats" className={`${styles.navLink} ${estActifLien("/dashboard/formateur/certificats")}`}>
-            <Trophy size={20} />{t.certifs}
+            <Trophy {...ICON} />{t.certifs}
           </Link>
           <Link href="/dashboard/formateur/profil" className={`${styles.navLink} ${estActifLien("/dashboard/formateur/profil")}`}>
-            <User size={20} />{t.profil}
+            <User {...ICON} />{t.profil}
           </Link>
 
           <button type="button" className={`${styles.navLink} ${styles.navAssistant}`} onClick={() => setChatOuvert(true)}>
-            <IconeIA size={20} />{t.assistant}<span className={styles.navAssistantDot} />
+            <IconeIA size={19} />{t.assistant}<span className={styles.navAssistantDot} />
           </button>
         </nav>
 
@@ -976,7 +963,7 @@ export default function FormateurDashboard() {
           </button>
 
           <button type="button" className={styles.logoutButton} onClick={fermerSession}>
-            <LogOut size={18} />{t.deconnexion}
+            <LogOut size={17} strokeWidth={1.75} />{t.deconnexion}
           </button>
         </div>
       </aside>
@@ -991,7 +978,7 @@ export default function FormateurDashboard() {
             <h1>{t.dashboard}</h1>
           </div>
 
-          <div style={{ display: "flex", gap: "10px", alignItems: "center" }}>
+          <div className={styles.topbarActions}>
 
             {/* NOTIFICATIONS */}
             <div ref={notifRef} className={styles.notifWrap}>
@@ -999,9 +986,11 @@ export default function FormateurDashboard() {
                 type="button"
                 onClick={basculerNotifications}
                 aria-label="Notifications"
+                aria-expanded={showNotifications}
+                title={t.notificationsTitre}
                 className={`${styles.notifButton} ${showNotifications ? styles.notifButtonOpen : ""}`}
               >
-                <Bell size={20} strokeWidth={2.1} />
+                <Bell size={19} strokeWidth={1.75} />
                 {badgeNotifications && <span className={styles.notifBadge}>{badgeNotifications}</span>}
               </button>
 
@@ -1009,8 +998,8 @@ export default function FormateurDashboard() {
                 <div className={styles.notifPanel}>
                   <div className={styles.notifHead}>
                     <strong>{t.notificationsTitre}</strong>
-                    <button type="button" className={styles.notifClose} onClick={() => setShowNotifications(false)}>
-                      <X size={18} />
+                    <button type="button" className={styles.notifClose} onClick={() => setShowNotifications(false)} aria-label={t.fermer}>
+                      <X size={17} />
                     </button>
                   </div>
 
@@ -1026,7 +1015,7 @@ export default function FormateurDashboard() {
                           className={`${styles.notifItem} ${notificationsVues.includes(n.id) ? "" : styles.notifItemNew}`}
                         >
                           <span className={`${styles.notifIcon} ${n.type === "desactivee" ? styles.notifIconDesactivee : n.type === "inscription" ? styles.notifIconInscription : styles.notifIconCertificat}`}>
-                            {n.type === "desactivee" ? <ShieldAlert size={18} /> : n.type === "inscription" ? <Users size={18} /> : <Award size={18} />}
+                            {n.type === "desactivee" ? <ShieldAlert size={17} strokeWidth={1.75} /> : n.type === "inscription" ? <Users size={17} strokeWidth={1.75} /> : <Award size={17} strokeWidth={1.75} />}
                           </span>
                           <span>
                             <span className={styles.notifTitle}>{n.titre}</span>
@@ -1045,10 +1034,11 @@ export default function FormateurDashboard() {
                 type="button"
                 onClick={() => setShowParametres(v => !v)}
                 aria-label={t.parametres}
+                aria-expanded={showParametres}
                 title={t.parametres}
                 className={`${styles.notifButton} ${showParametres ? styles.notifButtonOpen : ""}`}
               >
-                <Settings size={20} />
+                <Settings size={19} strokeWidth={1.75} />
                 {!notifActive && <span className={styles.paramDot} />}
               </button>
 
@@ -1056,38 +1046,34 @@ export default function FormateurDashboard() {
                 <div className={styles.paramPanel}>
                   <div className={styles.notifHead}>
                     <strong>{t.parametres}</strong>
-                    <button type="button" className={styles.notifClose} onClick={() => setShowParametres(false)}>
-                      <X size={18} />
+                    <button type="button" className={styles.notifClose} onClick={() => setShowParametres(false)} aria-label={t.fermer}>
+                      <X size={17} />
                     </button>
                   </div>
 
                   <div className={styles.paramGroup}>
-                    <span className={styles.paramLabel}><Sun size={16} />{t.apparence} — {t.theme}</span>
-                    <div className={styles.paramOptions}>
-                      {["auto", "clair", "sombre"].map(v => (
+                    <span className={styles.paramLabel}><Sun size={16} strokeWidth={1.75} />{t.apparence} — {t.theme}</span>
+                    <div className={styles.paramSegment}>
+                      {[["auto", Monitor, t.auto], ["clair", Sun, t.clair], ["sombre", Moon, t.sombre]].map(([v, Icone, libelle]) => (
                         <button
                           key={v}
                           type="button"
                           onClick={() => setTheme(v)}
-                          className={`${styles.paramOption} ${theme === v ? styles.paramOptionActive : ""}`}
+                          className={`${styles.paramSegBtn} ${theme === v ? styles.paramSegBtnActive : ""}`}
                         >
-                          {v === "auto"
-                            ? <>{t.auto}</>
-                            : v === "clair"
-                              ? <><Sun size={15} />{t.clair}</>
-                              : <><Moon size={15} />{t.sombre}</>}
+                          <Icone size={15} strokeWidth={1.75} />{libelle}
                         </button>
                       ))}
                     </div>
                   </div>
 
                   <div className={styles.paramGroup}>
-                    <span className={styles.paramLabel}><Languages size={16} />{t.langue}</span>
-                    <div className={styles.paramOptions}>
-                      <button type="button" onClick={() => setLangue("fr")} className={`${styles.paramOption} ${langue === "fr" ? styles.paramOptionActive : ""}`}>
+                    <span className={styles.paramLabel}><Languages size={16} strokeWidth={1.75} />{t.langue}</span>
+                    <div className={styles.paramSegment}>
+                      <button type="button" onClick={() => setLangue("fr")} className={`${styles.paramSegBtn} ${langue === "fr" ? styles.paramSegBtnActive : ""}`}>
                         🇫🇷 {t.francais}
                       </button>
-                      <button type="button" onClick={() => setLangue("en")} className={`${styles.paramOption} ${langue === "en" ? styles.paramOptionActive : ""}`}>
+                      <button type="button" onClick={() => setLangue("en")} className={`${styles.paramSegBtn} ${langue === "en" ? styles.paramSegBtnActive : ""}`}>
                         🇬🇧 {t.anglais}
                       </button>
                     </div>
@@ -1095,33 +1081,41 @@ export default function FormateurDashboard() {
 
                   <div className={styles.paramGroup}>
                     <span className={styles.paramLabel}>
-                      {notifActive ? <Bell size={16} /> : <BellOff size={16} />}{t.notifications}
+                      {notifActive ? <Bell size={16} strokeWidth={1.75} /> : <BellOff size={16} strokeWidth={1.75} />}{t.notifications}
                     </span>
-                    <button type="button" onClick={() => setNotifActive(v => !v)} className={`${styles.paramToggle} ${notifActive ? styles.paramToggleOn : ""}`}>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={notifActive}
+                      onClick={() => setNotifActive(v => !v)}
+                      className={`${styles.paramToggle} ${notifActive ? styles.paramToggleOn : ""}`}
+                    >
                       <span className={styles.paramToggleKnob} />
                       <span>{notifActive ? t.notifOn : t.notifOff}</span>
                     </button>
                   </div>
 
                   <div className={styles.paramGroup}>
-                    <span className={styles.paramLabel}><LayoutGrid size={16} />{t.affichage}</span>
-                    <div className={styles.paramOptions}>
-                      <button type="button" onClick={() => setDensite("confortable")} className={`${styles.paramOption} ${densite === "confortable" ? styles.paramOptionActive : ""}`}>
-                        <Rows3 size={15} />{t.confortable}
+                    <span className={styles.paramLabel}><LayoutGrid size={16} strokeWidth={1.75} />{t.affichage}</span>
+                    <div className={styles.paramSegment}>
+                      <button type="button" onClick={() => setDensite("confortable")} className={`${styles.paramSegBtn} ${densite === "confortable" ? styles.paramSegBtnActive : ""}`}>
+                        <Rows3 size={15} strokeWidth={1.75} />{t.confortable}
                       </button>
-                      <button type="button" onClick={() => setDensite("compact")} className={`${styles.paramOption} ${densite === "compact" ? styles.paramOptionActive : ""}`}>
-                        <LayoutGrid size={15} />{t.compact}
+                      <button type="button" onClick={() => setDensite("compact")} className={`${styles.paramSegBtn} ${densite === "compact" ? styles.paramSegBtnActive : ""}`}>
+                        <LayoutGrid size={15} strokeWidth={1.75} />{t.compact}
                       </button>
                     </div>
                   </div>
 
-                  <button type="button" className={styles.paramReset} onClick={resetParametres}>{t.reinitialiser}</button>
+                  <button type="button" className={styles.paramReset} onClick={resetParametres}>
+                    <RotateCcw size={15} strokeWidth={1.75} />{t.reinitialiser}
+                  </button>
                 </div>
               )}
             </div>
 
-            <button type="button" className={styles.topAssistantButton} onClick={() => setChatOuvert(true)}>
-              <IconeIA size={18} />{t.assistant}<span className={styles.assistantDot} />
+            <button type="button" className={styles.topAssistantButton} onClick={() => setChatOuvert(true)} title={t.assistant}>
+              <IconeIA size={17} />{t.assistant}<span className={styles.assistantDot} />
             </button>
 
             <button type="button" className={styles.topProfileButton} onClick={() => setShowProfil(true)}>
@@ -1147,18 +1141,18 @@ export default function FormateurDashboard() {
               <h2>{t.bienvenue}</h2>
               <p>{t.bienvenueTxt}</p>
 
-              <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
+              <div className={styles.welcomeActions}>
                 <button type="button" className={styles.welcomeButton} onClick={ouvrirFormulaireFormation}>
-                  <Plus size={18} />{t.creer}
+                  <Plus size={17} strokeWidth={2} />{t.creer}
                 </button>
                 <button type="button" className={styles.welcomeAssistantButton} onClick={() => setChatOuvert(true)}>
-                  <IconeIA size={18} />{t.demanderIA}
+                  <IconeIA size={17} />{t.demanderIA}
                 </button>
               </div>
             </div>
 
             <div className={styles.welcomeDecoration}>
-              <div className={styles.decorationCircle}><GraduationCap size={48} /></div>
+              <div className={styles.decorationCircle}><GraduationCap size={44} strokeWidth={1.5} /></div>
               <div className={styles.decorationText}>
                 <strong>Enseignez.</strong>
                 <strong>Partagez.</strong>
@@ -1169,37 +1163,37 @@ export default function FormateurDashboard() {
 
           {erreur && (
             <div className={styles.errorMessage}>
-              <AlertTriangle size={18} />{erreur}
-              <button type="button" onClick={() => setErreur("")}><X size={16} /></button>
+              <AlertTriangle size={18} strokeWidth={1.75} />{erreur}
+              <button type="button" onClick={() => setErreur("")} aria-label={t.fermer}><X size={16} /></button>
             </div>
           )}
 
           {succes && (
             <div className={styles.successMessage}>
-              <CheckCircle2 size={18} />{succes}
-              <button type="button" onClick={() => setSucces("")}><X size={16} /></button>
+              <CheckCircle2 size={18} strokeWidth={1.75} />{succes}
+              <button type="button" onClick={() => setSucces("")} aria-label={t.fermer}><X size={16} /></button>
             </div>
           )}
 
           {/* STATS 1 */}
           <section className={styles.statsGrid}>
             <article className={styles.statCard}>
-              <div className={`${styles.statIcon} ${styles.blueIcon}`}><BookOpen size={22} /></div>
+              <div className={`${styles.statIcon} ${styles.blueIcon}`}><BookOpen size={21} strokeWidth={1.75} /></div>
               <div><span>{t.mesFormations}</span><strong>{chargement ? "—" : formations.length}</strong><small>{t.creees}</small></div>
             </article>
 
             <article className={styles.statCard}>
-              <div className={`${styles.statIcon} ${styles.blueIcon}`}><Layers size={22} /></div>
+              <div className={`${styles.statIcon} ${styles.blueIcon}`}><Layers size={21} strokeWidth={1.75} /></div>
               <div><span>{t.mesModules}</span><strong>{chargement ? "—" : nombreModules}</strong><small>{t.modulesCrees}</small></div>
             </article>
 
             <article className={styles.statCard}>
-              <div className={`${styles.statIcon} ${styles.orangeIcon}`}><CheckCircle2 size={22} /></div>
+              <div className={`${styles.statIcon} ${styles.orangeIcon}`}><CheckCircle2 size={21} strokeWidth={1.75} /></div>
               <div><span>{t.avecModules}</span><strong>{formationsAvecModules}</strong><small>{t.organisees}</small></div>
             </article>
 
             <article className={styles.statCard}>
-              <div className={`${styles.statIcon} ${styles.purpleIcon}`}><Plus size={22} /></div>
+              <div className={`${styles.statIcon} ${styles.purpleIcon}`}><Plus size={21} strokeWidth={1.75} /></div>
               <div><span>{t.aCompleter}</span><strong>{formationsSansModules}</strong><small>{t.sansModule}</small></div>
             </article>
           </section>
@@ -1207,22 +1201,22 @@ export default function FormateurDashboard() {
           {/* STATS 2 */}
           <section className={styles.statsGrid}>
             <article className={styles.statCard}>
-              <div className={`${styles.statIcon} ${styles.orangeIcon}`}><Clock size={22} /></div>
+              <div className={`${styles.statIcon} ${styles.orangeIcon}`}><Clock size={21} strokeWidth={1.75} /></div>
               <div><span>{t.enCours}</span><strong>{nombreEnLigne}</strong><small>{t.enLigne}</small></div>
             </article>
 
             <article className={styles.statCard}>
-              <div className={`${styles.statIcon} ${styles.blueIcon}`}><Eye size={22} /></div>
+              <div className={`${styles.statIcon} ${styles.blueIcon}`}><Eye size={21} strokeWidth={1.75} /></div>
               <div><span>{t.horsLigne}</span><strong>{nombreHorsLigne}</strong><small>{t.activite}</small></div>
             </article>
 
             <article className={styles.statCard}>
-              <div className={`${styles.statIcon} ${styles.blueIcon}`}><CheckCircle2 size={22} /></div>
+              <div className={`${styles.statIcon} ${styles.blueIcon}`}><CheckCircle2 size={21} strokeWidth={1.75} /></div>
               <div><span>{t.reussis}</span><strong>{tentativesReussies.length}</strong><small>{t.tentativesReussies}</small></div>
             </article>
 
             <article className={styles.statCard}>
-              <div className={`${styles.statIcon} ${styles.orangeIcon}`}><Award size={22} /></div>
+              <div className={`${styles.statIcon} ${styles.orangeIcon}`}><Award size={21} strokeWidth={1.75} /></div>
               <div><span>{t.aExaminer}</span><strong>{certificatsEnAttente.length}</strong><small>{t.demandes}</small></div>
             </article>
           </section>
@@ -1235,8 +1229,8 @@ export default function FormateurDashboard() {
                   <h3>Créer une formation</h3>
                   <p>Renseignez les informations de votre nouvelle formation.</p>
                 </div>
-                <button type="button" className={styles.closeButton} onClick={() => setAfficherFormFormation(false)}>
-                  <X size={18} />
+                <button type="button" className={styles.closeButton} onClick={() => setAfficherFormFormation(false)} aria-label={t.fermer}>
+                  <X size={17} />
                 </button>
               </div>
 
@@ -1303,39 +1297,39 @@ export default function FormateurDashboard() {
 
             <div className={styles.quickGrid}>
               <Link href="/dashboard/formateur/formations" className={styles.quickCard}>
-                <div className={styles.quickIcon}><BookOpen size={22} /></div>
+                <div className={styles.quickIcon}><BookOpen size={20} strokeWidth={1.75} /></div>
                 <div><strong>{t.formations}</strong><span>{formations.length} formation(s)</span></div>
-                <span className={styles.quickArrow}><ArrowRight size={18} /></span>
+                <span className={styles.quickArrow}><ArrowRight size={17} strokeWidth={1.75} /></span>
               </Link>
 
               <Link href="/dashboard/formateur/modules" className={styles.quickCard}>
-                <div className={styles.quickIcon}><Layers size={22} /></div>
+                <div className={styles.quickIcon}><Layers size={20} strokeWidth={1.75} /></div>
                 <div><strong>{t.modules}</strong><span>Organiser les contenus</span></div>
-                <span className={styles.quickArrow}><ArrowRight size={18} /></span>
+                <span className={styles.quickArrow}><ArrowRight size={17} strokeWidth={1.75} /></span>
               </Link>
 
               <Link href="/dashboard/formateur/quiz" className={styles.quickCard}>
-                <div className={styles.quickIcon}><FileText size={22} /></div>
+                <div className={styles.quickIcon}><FileText size={20} strokeWidth={1.75} /></div>
                 <div><strong>{t.quiz}</strong><span>Préparer des évaluations</span></div>
-                <span className={styles.quickArrow}><ArrowRight size={18} /></span>
+                <span className={styles.quickArrow}><ArrowRight size={17} strokeWidth={1.75} /></span>
               </Link>
 
               <Link href="/dashboard/formateur/tentatives" className={styles.quickCard}>
-                <div className={styles.quickIcon}><Clock size={22} /></div>
+                <div className={styles.quickIcon}><Clock size={20} strokeWidth={1.75} /></div>
                 <div><strong>{t.tentatives}</strong><span>Suivre les quiz</span></div>
-                <span className={styles.quickArrow}><ArrowRight size={18} /></span>
+                <span className={styles.quickArrow}><ArrowRight size={17} strokeWidth={1.75} /></span>
               </Link>
 
               <Link href="/dashboard/formateur/certificats" className={styles.quickCard}>
-                <div className={styles.quickIcon}><Trophy size={22} /></div>
+                <div className={styles.quickIcon}><Trophy size={20} strokeWidth={1.75} /></div>
                 <div><strong>{t.certifs}</strong><span>{certificatsEnAttente.length} en attente · {certificatsValides.length} validé(s)</span></div>
-                <span className={styles.quickArrow}><ArrowRight size={18} /></span>
+                <span className={styles.quickArrow}><ArrowRight size={17} strokeWidth={1.75} /></span>
               </Link>
 
               <button type="button" className={styles.quickCard} onClick={() => setChatOuvert(true)}>
-                <div className={styles.quickIcon}><IconeIA size={22} /></div>
+                <div className={styles.quickIcon}><IconeIA size={20} /></div>
                 <div><strong>{t.assistant}</strong><span>Générer une formation, un module ou un quiz</span></div>
-                <span className={styles.quickArrow}><ArrowRight size={18} /></span>
+                <span className={styles.quickArrow}><ArrowRight size={17} strokeWidth={1.75} /></span>
               </button>
             </div>
           </section>
@@ -1357,7 +1351,7 @@ export default function FormateurDashboard() {
                 <span>{formations.length} formation(s)</span>
               </div>
               <div className={styles.searchWrap}>
-                <Search size={16} />
+                <Search size={16} strokeWidth={1.75} />
                 <input
                   type="search"
                   className={styles.searchInput}
@@ -1375,7 +1369,7 @@ export default function FormateurDashboard() {
               </div>
             ) : formationsFiltrees.length === 0 ? (
               <div className={styles.emptyState}>
-                <div className={styles.emptyIcon}><BookOpen size={44} /></div>
+                <div className={styles.emptyIcon}><BookOpen size={36} strokeWidth={1.5} /></div>
                 <h3>{recherche ? "Aucune formation trouvée" : "Vous n'avez pas encore de formation"}</h3>
                 <p>{recherche ? "Essayez avec un autre mot-clé." : "Commencez par créer votre première formation."}</p>
                 {!recherche && (
@@ -1394,7 +1388,7 @@ export default function FormateurDashboard() {
                     <article className={styles.formationCard} key={formation.numFormation}>
                       <div className={styles.formationCardHeader}>
                         <div className={styles.formationTitleGroup}>
-                          <div className={styles.formationIcon}><BookOpen size={20} /></div>
+                          <div className={styles.formationIcon}><BookOpen size={19} strokeWidth={1.75} /></div>
                           <div>
                             <h3>{formation.titre}</h3>
                             <span>Formation #{formation.numFormation}</span>
@@ -1477,19 +1471,19 @@ export default function FormateurDashboard() {
       {/* BOTTOM NAV */}
       <nav className={styles.bottomNav}>
         <Link href="/dashboard/formateur" className={`${styles.bottomNavLink} ${estActifLien("/dashboard/formateur")}`}>
-          <LayoutDashboard size={20} /><span>Accueil</span>
+          <LayoutDashboard size={20} strokeWidth={1.75} /><span>Accueil</span>
         </Link>
         <Link href="/dashboard/formateur/formations" className={`${styles.bottomNavLink} ${estActifLien("/dashboard/formateur/formations")}`}>
-          <BookOpen size={20} /><span>Formations</span>
+          <BookOpen size={20} strokeWidth={1.75} /><span>Formations</span>
         </Link>
         <Link href="/dashboard/formateur/modules" className={`${styles.bottomNavLink} ${estActifLien("/dashboard/formateur/modules")}`}>
-          <Layers size={20} /><span>Modules</span>
+          <Layers size={20} strokeWidth={1.75} /><span>Modules</span>
         </Link>
         <Link href="/dashboard/formateur/quiz" className={`${styles.bottomNavLink} ${estActifLien("/dashboard/formateur/quiz")}`}>
-          <FileText size={20} /><span>Quiz</span>
+          <FileText size={20} strokeWidth={1.75} /><span>Quiz</span>
         </Link>
         <Link href="/dashboard/formateur/certificats" className={`${styles.bottomNavLink} ${estActifLien("/dashboard/formateur/certificats")}`}>
-          <Trophy size={20} /><span>Certificats</span>
+          <Trophy size={20} strokeWidth={1.75} /><span>Certificats</span>
         </Link>
         <button type="button" className={`${styles.bottomNavLink} ${chatOuvert ? styles.active : ""}`} onClick={() => setChatOuvert(true)}>
           <IconeIA size={20} /><span>Assistant</span>
@@ -1500,8 +1494,8 @@ export default function FormateurDashboard() {
       {showProfil && (
         <div className={styles.profilOverlay} onClick={() => setShowProfil(false)}>
           <div className={styles.profilModal} onClick={(e) => e.stopPropagation()}>
-            <button type="button" className={styles.profilClose} onClick={() => setShowProfil(false)}>
-              <X size={20} />
+            <button type="button" className={styles.profilClose} onClick={() => setShowProfil(false)} aria-label={t.fermer}>
+              <X size={18} />
             </button>
 
             <div className={styles.profilHeader}>
@@ -1509,8 +1503,8 @@ export default function FormateurDashboard() {
                 {photoAffichee
                   ? <img src={photoAffichee} alt="Profil" className={styles.profilPhoto} />
                   : <div className={styles.profilAvatar}>{initiale}</div>}
-                <button type="button" className={styles.profilCamera} onClick={() => fileRef.current?.click()}>
-                  <Camera size={16} />
+                <button type="button" className={styles.profilCamera} onClick={() => fileRef.current?.click()} aria-label="Changer la photo">
+                  <Camera size={15} strokeWidth={1.75} />
                 </button>
                 <input ref={fileRef} type="file" accept="image/*" hidden onChange={changerPhoto} />
               </div>
@@ -1520,30 +1514,30 @@ export default function FormateurDashboard() {
 
             <div className={styles.profilInfos}>
               <div className={styles.profilRow}>
-                <User size={18} />
+                <User size={18} strokeWidth={1.75} />
                 <div><small>Nom complet</small><strong>{nomComplet}</strong></div>
               </div>
               <div className={styles.profilRow}>
-                <Mail size={18} />
+                <Mail size={18} strokeWidth={1.75} />
                 <div><small>Adresse email</small><strong>{emailFormateur || "Non renseignée"}</strong></div>
               </div>
               <div className={styles.profilRow}>
-                <GraduationCap size={18} />
+                <GraduationCap size={18} strokeWidth={1.75} />
                 <div><small>Rôle</small><strong>Formateur</strong></div>
               </div>
               <div className={styles.profilRow}>
-                <BookOpen size={18} />
+                <BookOpen size={18} strokeWidth={1.75} />
                 <div><small>Formations créées</small><strong>{formations.length}</strong></div>
               </div>
               <div className={styles.profilRow}>
-                <Layers size={18} />
+                <Layers size={18} strokeWidth={1.75} />
                 <div><small>Modules créés</small><strong>{nombreModules}</strong></div>
               </div>
             </div>
 
             <Link href="/dashboard/formateur/profil" className={styles.profilFullButton}>Voir mon profil complet</Link>
             <button type="button" className={styles.profilLogout} onClick={fermerSession}>
-              <LogOut size={18} /> Se déconnecter
+              <LogOut size={17} strokeWidth={1.75} /> Se déconnecter
             </button>
           </div>
         </div>
@@ -1552,7 +1546,7 @@ export default function FormateurDashboard() {
       {/* CHAT FAB */}
       {!chatOuvert && (
         <button type="button" className={styles.chatFab} onClick={() => setChatOuvert(true)}>
-          <span className={styles.aiBadge}><IconeIA size={22} /></span>
+          <span className={styles.aiBadge}><IconeIA size={19} /></span>
           <span>{t.assistant}</span>
           <span className={styles.chatFabDot} />
         </button>
@@ -1563,24 +1557,28 @@ export default function FormateurDashboard() {
         <div className={styles.chatBox}>
           <div className={styles.chatHeader}>
             <div className={styles.chatHeaderTitle}>
-              <span className={styles.chatHeaderIcon}><IconeIA size={22} /></span>
+              <span className={styles.chatHeaderIcon}><IconeIA size={20} /></span>
               <div>
                 <strong>{t.assistant}</strong>
                 <small>Formation • Module • Quiz</small>
               </div>
             </div>
-            <div style={{ display: "flex", gap: 6 }}>
-              <button type="button" onClick={effacerHistoriqueIA} disabled={effacementHistorique} className={styles.chatClose} title="Effacer">Effacer</button>
-              <button type="button" onClick={() => setChatOuvert(false)} className={styles.chatClose}><X size={18} /></button>
+            <div className={styles.chatHeaderActions}>
+              <button type="button" onClick={effacerHistoriqueIA} disabled={effacementHistorique} className={styles.chatClose} title="Effacer">
+                <Trash2 size={15} strokeWidth={1.75} />Effacer
+              </button>
+              <button type="button" onClick={() => setChatOuvert(false)} className={styles.chatClose} aria-label={t.fermer}>
+                <X size={17} />
+              </button>
             </div>
           </div>
 
-          <div style={{ padding: "8px 12px", borderBottom: "1px solid var(--line)", display: "flex", flexDirection: "column", gap: 4 }}>
-            <label style={{ fontSize: 12, color: "var(--muted)" }}>Formation concernée</label>
+          <div className={styles.chatTarget}>
+            <label className={styles.chatTargetLabel}>Formation concernée</label>
             <select
               value={formationCibleIA}
               onChange={(e) => setFormationCibleIA(e.target.value)}
-              style={{ padding: "6px 8px", border: "1px solid var(--line)", borderRadius: 8, background: "var(--card)", color: "var(--ink)", fontSize: 13 }}
+              className={styles.chatSelect}
             >
               <option value="">Aucune (nouvelle formation)</option>
               {formations.filter(estActif).map(f => (
@@ -1591,7 +1589,7 @@ export default function FormateurDashboard() {
 
           <div className={styles.chatMessages}>
             {messages.map((m, i) => (
-              <div key={i} className={m.role === "moi" ? styles.msgMoi : styles.msgIA} style={{ whiteSpace: "pre-wrap" }}>
+              <div key={i} className={m.role === "moi" ? styles.msgMoi : styles.msgIA}>
                 {m.texte}
               </div>
             ))}
@@ -1604,26 +1602,26 @@ export default function FormateurDashboard() {
               <p>Formation prête : <strong>{derniereFormationIA.titre}</strong> — {normaliserModulesIA(derniereFormationIA).length} module(s)</p>
 
               {!creationIA && (
-                <div style={{ display: "flex", flexDirection: "column", gap: 6, margin: "6px 0 10px", fontSize: 13 }}>
-                  <label style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                <div className={styles.chatOptions}>
+                  <label className={styles.chatCheck}>
                     <input type="checkbox" checked={quizFinalAuto} onChange={(e) => setQuizFinalAuto(e.target.checked)} />
                     Générer aussi le quiz final
                   </label>
 
                   {quizFinalAuto && (
-                    <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+                    <div className={styles.chatOptionRow}>
                       <input
                         type="number"
                         min={3} max={30}
                         value={nbQuestionsFinal}
                         onChange={(e) => setNbQuestionsFinal(e.target.value)}
-                        style={{ width: 64, padding: "5px 8px", border: "1px solid var(--line)", borderRadius: 8 }}
+                        className={styles.chatNumber}
                       />
                       <span>questions</span>
                       <select
                         value={difficulteFinal}
                         onChange={(e) => setDifficulteFinal(e.target.value)}
-                        style={{ padding: "5px 8px", border: "1px solid var(--line)", borderRadius: 8, background: "var(--card)" }}
+                        className={styles.chatSelect}
                       >
                         <option value="mixte">Mixte</option>
                         <option value="facile">Facile</option>
@@ -1635,7 +1633,7 @@ export default function FormateurDashboard() {
                 </div>
               )}
 
-              {creationIA && <p style={{ color: "#4a6b8a" }}>{progressionIA}</p>}
+              {creationIA && <p className={styles.chatProgress}>{progressionIA}</p>}
 
               <button type="button" onClick={utiliserFormationIA} disabled={creationIA} className={styles.primaryButton}>
                 {creationIA ? "Création en cours..." : "Utiliser cette formation"}
@@ -1646,7 +1644,7 @@ export default function FormateurDashboard() {
           {dernierModuleIA && (
             <div className={styles.chatAction}>
               <p>Module prêt : <strong>{dernierModuleIA.titreModule || dernierModuleIA.titre}</strong></p>
-              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              <div className={styles.chatActionRow}>
                 <button type="button" onClick={ajouterModuleIAALaFormation} disabled={creationIA || !formationCibleIA} className={styles.primaryButton}>
                   Ajouter à la formation choisie
                 </button>
@@ -1682,7 +1680,7 @@ export default function FormateurDashboard() {
 
           <form onSubmit={envoyerMessageChat} className={styles.chatForm}>
             <input value={message} onChange={(e) => setMessage(e.target.value)} placeholder="Ex : Crée une formation sur Python..." />
-            <button type="submit" disabled={chatLoading}><Send size={18} /></button>
+            <button type="submit" disabled={chatLoading} aria-label="Envoyer"><Send size={17} strokeWidth={1.75} /></button>
           </form>
         </div>
       )}
