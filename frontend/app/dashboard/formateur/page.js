@@ -1,13 +1,6 @@
 "use client";
 
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useState,
-  useRef,
-  createElement,
-} from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, createElement } from "react";
 import Link from "next/link";
 import { useRouter, usePathname } from "next/navigation";
 import {
@@ -18,44 +11,30 @@ import {
   CheckCircle2,
   Trophy,
   GraduationCap,
-  ArrowRight,
   User,
-  Mail,
   LogOut,
   Camera,
   X,
   Plus,
   Clock,
-  Eye,
   Award,
   Search,
   Bell,
-  ShieldAlert,
   Users,
   Send,
-  AlertTriangle,
   Settings,
   Sun,
   Moon,
-  Languages,
-  BellOff,
   LayoutGrid,
   Rows3,
-  Monitor,
+  Trash2,
 } from "lucide-react";
 import styles from "./formateur.module.css";
 
-function IconeIA(props) {
-  const size = props?.size ?? 22;
+function IconeIA({ size = 20 }) {
   return createElement(
     "svg",
-    {
-      width: size,
-      height: size,
-      viewBox: "0 0 24 24",
-      fill: "none",
-      "aria-hidden": "true",
-    },
+    { width: size, height: size, viewBox: "0 0 24 24", fill: "none", "aria-hidden": "true" },
     createElement("path", {
       d: "M5 4.5h10A3.5 3.5 0 0 1 18.5 8v5a3.5 3.5 0 0 1-3.5 3.5h-4.1l-3.5 3a.6.6 0 0 1-1-.46V16.5H5A3.5 3.5 0 0 1 1.5 13V8A3.5 3.5 0 0 1 5 4.5Z",
       stroke: "currentColor",
@@ -104,32 +83,27 @@ const TEXTES = {
     enCours: "Tentatives en cours",
     enLigne: "Apprenants en ligne",
     horsLigne: "Hors ligne",
-    activite: "Activité récente ou interrompue",
     reussis: "Quiz réussis",
     tentativesReussies: "Tentatives réussies",
     aExaminer: "Certificats à examiner",
     demandes: "Demandes en attente",
-    accesRapide: "Accès rapide",
-    gererActivites: "Gérer mes activités",
     apercu: "Aperçu de mes formations",
     dernieres3: "Les 3 dernières. La liste complète est sur la page Formations.",
     toutVoir: "Tout voir →",
-    rechercheRapide: "Recherche rapide",
     rechercher: "Rechercher une formation...",
     dernieresTentatives: "Dernières tentatives",
     aucuneTentative: "Aucune tentative pour le moment.",
     parametres: "Paramètres",
-    apparence: "Apparence",
     theme: "Thème",
     clair: "Clair",
     sombre: "Sombre",
-    auto: "Auto (système)",
+    auto: "Auto",
     langue: "Langue",
     francais: "Français",
     anglais: "English",
     notifications: "Notifications",
-    notifOn: "Notifications activées",
-    notifOff: "Notifications coupées",
+    notifOn: "Activées",
+    notifOff: "Coupées",
     affichage: "Affichage",
     confortable: "Confortable",
     compact: "Compact",
@@ -137,11 +111,11 @@ const TEXTES = {
     fermer: "Fermer",
     notificationsTitre: "Notifications",
     aucuneNotif: "Aucune notification pour le moment.",
-    gererFormation: "Gérer cette formation →",
-    supprimer: "Supprimer la formation",
-    suppBloquee: "Suppression bloquée — désactivée",
-    contenuDispo: "Contenu disponible",
-    desactivee: "Désactivée par l'admin",
+    gererFormation: "Gérer →",
+    supprimer: "Supprimer",
+    suppBloquee: "Désactivée par l'admin",
+    contenuDispo: "Actif",
+    desactivee: "Désactivée",
   },
   en: {
     workspace: "Your workspace",
@@ -173,32 +147,27 @@ const TEXTES = {
     enCours: "Attempts in progress",
     enLigne: "Learners online",
     horsLigne: "Offline",
-    activite: "Recent or interrupted activity",
     reussis: "Passed quizzes",
     tentativesReussies: "Successful attempts",
     aExaminer: "Certificates to review",
     demandes: "Pending requests",
-    accesRapide: "Quick access",
-    gererActivites: "Manage my activities",
     apercu: "My courses overview",
     dernieres3: "The last 3. Full list on the Courses page.",
     toutVoir: "See all →",
-    rechercheRapide: "Quick search",
     rechercher: "Search a course...",
     dernieresTentatives: "Latest attempts",
     aucuneTentative: "No attempts yet.",
     parametres: "Settings",
-    apparence: "Appearance",
     theme: "Theme",
     clair: "Light",
     sombre: "Dark",
-    auto: "Auto (system)",
+    auto: "Auto",
     langue: "Language",
     francais: "Français",
     anglais: "English",
     notifications: "Notifications",
-    notifOn: "Notifications on",
-    notifOff: "Notifications muted",
+    notifOn: "On",
+    notifOff: "Muted",
     affichage: "Display",
     confortable: "Comfortable",
     compact: "Compact",
@@ -206,38 +175,34 @@ const TEXTES = {
     fermer: "Close",
     notificationsTitre: "Notifications",
     aucuneNotif: "No notifications yet.",
-    gererFormation: "Manage this course →",
-    supprimer: "Delete course",
-    suppBloquee: "Delete blocked — disabled",
-    contenuDispo: "Content available",
-    desactivee: "Disabled by admin",
+    gererFormation: "Manage →",
+    supprimer: "Delete",
+    suppBloquee: "Disabled by admin",
+    contenuDispo: "Active",
+    desactivee: "Disabled",
   },
 };
 
-function obtenirBaseApi() {
+function obtenirRacineApi() {
   const base = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api";
-  const n = String(base).replace(/\/$/, "");
-  if (n.endsWith("/api")) return `${n}/formateur`;
-  return `${n}/api/formateur`;
+  const propre = String(base).replace(/\/$/, "");
+  return propre.endsWith("/api") ? propre : `${propre}/api`;
 }
-const API = obtenirBaseApi();
 
-function obtenirBaseAi() {
-  const base = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api";
-  const n = String(base).replace(/\/$/, "");
-  if (n.endsWith("/api")) return n;
-  return `${n}/api`;
-}
-const API_AI = obtenirBaseAi();
-
+const API_ROOT = obtenirRacineApi();
+const API_FORMATEUR = `${API_ROOT}/formateur`;
 const INTERVALLE_TENTATIVES = 5000;
 const DELAI_HORS_LIGNE = 30000;
-const formationInitiale = { titre: "", description: "", dateDebut: "", dateFin: "" };
+const FORMATION_INITIALE = { titre: "", description: "", dateDebut: "", dateFin: "" };
+const MESSAGE_ACCUEIL_IA = {
+  role: "ia",
+  texte: "Bonjour, comment je peux vous aider ? Formation, module ou quiz ?",
+};
 
 class ApiError extends Error {
-  constructor(m, s = 0) {
-    super(m);
-    this.status = s;
+  constructor(message, status = 0) {
+    super(message);
+    this.status = status;
   }
 }
 
@@ -246,12 +211,13 @@ function obtenirToken() {
   return sessionStorage.getItem("token") || localStorage.getItem("token");
 }
 
-async function apiRequest(endpoint, options = {}) {
+async function requeteHttp(url, options = {}) {
   const token = obtenirToken();
   if (!token) throw new ApiError("Votre session a expiré.", 401);
-  let r;
+
+  let res;
   try {
-    r = await fetch(`${API}${endpoint}`, {
+    res = await fetch(url, {
       ...options,
       headers: {
         "Content-Type": "application/json",
@@ -260,89 +226,53 @@ async function apiRequest(endpoint, options = {}) {
       },
     });
   } catch {
-    throw new ApiError("Impossible de contacter le serveur. Vérifiez le backend.");
+    throw new ApiError("Impossible de contacter le serveur. Vérifiez la connexion.");
   }
-  const d = await r.json().catch(() => ({}));
-  if (r.status === 401 || r.status === 403)
-    throw new ApiError(d.message || "Accès refusé. Veuillez vous reconnecter.", r.status);
-  if (!r.ok) throw new ApiError(d.message || "Une erreur est survenue.", r.status);
-  return d;
+
+  const data = await res.json().catch(() => ({}));
+  if (res.status === 401 || res.status === 403) {
+    throw new ApiError(data.message || "Accès refusé. Veuillez vous reconnecter.", res.status);
+  }
+  if (!res.ok) {
+    throw new ApiError(data.message || "Une erreur est survenue.", res.status);
+  }
+  return data;
 }
 
-async function apiAi(endpoint, body) {
-  const token = obtenirToken();
-  if (!token) throw new ApiError("Votre session a expiré.", 401);
-  let res;
-  try {
-    res = await fetch(`${API_AI}${endpoint}`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify(body),
-    });
-  } catch {
-    throw new ApiError("Impossible de contacter le serveur.");
-  }
-  const d = await res.json().catch(() => ({}));
-  if (d?.reponse) return d;
-  if (!res.ok) throw new ApiError(d.message || "Erreur IA", res.status);
-  return d;
-}
+const apiFormateur = (endpoint, options = {}) => requeteHttp(`${API_FORMATEUR}${endpoint}`, options);
+const apiAi = (endpoint, options = {}) => requeteHttp(`${API_ROOT}${endpoint}`, options);
 
-async function apiAiGeneral(endpoint, method = "GET") {
-  const token = obtenirToken();
-  if (!token) throw new ApiError("Votre session a expiré.", 401);
-  let res;
-  try {
-    res = await fetch(`${API_AI}${endpoint}`, {
-      method,
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`,
-      },
-    });
-  } catch {
-    throw new ApiError("Impossible de contacter le serveur.");
-  }
-  const d = await res.json().catch(() => ({}));
-  if (!res.ok) throw new ApiError(d.message || "Erreur IA", res.status);
-  return d;
-}
-
-function extraireListe(data, p) {
+function extraireListe(data, cle) {
   if (Array.isArray(data)) return data;
-  if (Array.isArray(data?.[p])) return data[p];
+  if (Array.isArray(data?.[cle])) return data[cle];
   return [];
 }
 
 async function recupererDonnees(signal) {
-  const [a, b] = await Promise.all([
-    apiRequest("/formations", { signal }),
-    apiRequest("/modules", { signal }),
+  const [resFormations, resModules] = await Promise.all([
+    apiFormateur("/formations", { signal }),
+    apiFormateur("/modules", { signal }),
   ]);
   return {
-    formations: extraireListe(a, "formations"),
-    modules: extraireListe(b, "modules"),
+    formations: extraireListe(resFormations, "formations"),
+    modules: extraireListe(resModules, "modules"),
   };
 }
 
 function obtenirUtilisateurDepuisToken() {
   try {
-    const t = obtenirToken();
-    if (!t) return null;
-    const p = t.split(".")[1];
-    if (!p) return null;
-    const b = p.replace(/-/g, "+").replace(/_/g, "/");
-    return JSON.parse(
-      decodeURIComponent(
-        atob(b)
-          .split("")
-          .map((c) => `%${c.charCodeAt(0).toString(16).padStart(2, "0")}`)
-          .join("")
-      )
+    const token = obtenirToken();
+    if (!token) return null;
+    const payload = token.split(".")[1];
+    if (!payload) return null;
+    const base64 = payload.replace(/-/g, "+").replace(/_/g, "/");
+    const json = decodeURIComponent(
+      atob(base64)
+        .split("")
+        .map((c) => `%${c.charCodeAt(0).toString(16).padStart(2, "0")}`)
+        .join("")
     );
+    return JSON.parse(json);
   } catch {
     return null;
   }
@@ -355,17 +285,15 @@ function normaliserUtilisateur(brut) {
   const prenom = u.prenom || u.firstName || "";
   const nom = u.nom || u.lastName || u.name || "";
   const brutNom = u.nomComplet || u.nom_complet || u.fullName || u.displayName || "";
-  let nomComplet = "";
-  if (brutNom?.trim()) nomComplet = brutNom.trim();
-  else if (prenom || nom) nomComplet = `${prenom} ${nom}`.trim();
+  const nomComplet = brutNom?.trim() ? brutNom.trim() : `${prenom} ${nom}`.trim();
+  const photo = u.photo || u.photoProfil || u.picture || u.avatar || "";
   return {
     ...u,
     prenom,
     nom,
     nomComplet,
     email: u.email || u.mail || "",
-    photo: u.photo || u.photoProfil || u.picture || u.avatar || "",
-    picture: u.photo || u.photoProfil || u.picture || u.avatar || "",
+    photo,
     username: u.username || u.pseudo || "",
     role: u.role || "formateur",
   };
@@ -374,18 +302,17 @@ function normaliserUtilisateur(brut) {
 async function recupererProfilFormateur(signal) {
   for (const ep of ["/profil", "/me", "/profile"]) {
     try {
-      const d = await apiRequest(ep, { signal });
+      const d = await apiFormateur(ep, { signal });
       const n = normaliserUtilisateur(d);
       if (n && (n.nomComplet || n.email)) return n;
     } catch (e) {
       if (e?.status === 401 || e?.status === 403) throw e;
-      continue;
     }
   }
   try {
-    const s = localStorage.getItem("utilisateur") || localStorage.getItem("user");
-    if (s) {
-      const n = normaliserUtilisateur(JSON.parse(s));
+    const cached = localStorage.getItem("utilisateur") || localStorage.getItem("user");
+    if (cached) {
+      const n = normaliserUtilisateur(JSON.parse(cached));
       if (n && (n.nomComplet || n.email)) return n;
     }
   } catch {}
@@ -395,18 +322,14 @@ async function recupererProfilFormateur(signal) {
 function formaterDate(date, lang = "fr") {
   if (!date) return lang === "en" ? "Not set" : "Non définie";
   const v = String(date).slice(0, 10);
-  const r = new Date(`${v}T00:00:00`);
-  return Number.isNaN(r.getTime())
-    ? v
-    : r.toLocaleDateString(lang === "en" ? "en-GB" : "fr-FR");
+  const d = new Date(`${v}T00:00:00`);
+  return Number.isNaN(d.getTime()) ? v : d.toLocaleDateString(lang === "en" ? "en-GB" : "fr-FR");
 }
 
 function formaterHeure(date) {
   if (!date) return "—";
-  const r = new Date(date);
-  return Number.isNaN(r.getTime())
-    ? "—"
-    : r.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+  const d = new Date(date);
+  return Number.isNaN(d.getTime()) ? "—" : d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
 }
 
 function estActif(f) {
@@ -418,21 +341,14 @@ function estActif(f) {
 
 function obtenirEtatTentative(t) {
   if (t.statut === "terminee") return "terminee";
-  if (typeof t.enLigneReel === "boolean")
-    return t.enLigneReel ? "en_ligne" : "hors_ligne";
-  const d = t.derniereActivite ? new Date(t.derniereActivite).getTime() : 0;
-  return t.estEnLigne && Date.now() - d <= DELAI_HORS_LIGNE
-    ? "en_ligne"
-    : "hors_ligne";
+  if (typeof t.enLigneReel === "boolean") return t.enLigneReel ? "en_ligne" : "hors_ligne";
+  const ts = t.derniereActivite ? new Date(t.derniereActivite).getTime() : 0;
+  return t.estEnLigne && Date.now() - ts <= DELAI_HORS_LIGNE ? "en_ligne" : "hors_ligne";
 }
 
 function obtenirNomApprenant(t) {
   const a = t.apprenant || t.utilisateur || {};
-  return (
-    t.nomApprenant ||
-    [a.prenom, a.nom].filter(Boolean).join(" ") ||
-    `Apprenant #${t.idApprenant ?? "?"}`
-  );
+  return t.nomApprenant || [a.prenom, a.nom].filter(Boolean).join(" ") || `Apprenant #${t.idApprenant ?? "?"}`;
 }
 
 function obtenirNomApprenantInscription(ins) {
@@ -493,8 +409,7 @@ function tentativeReussie(t) {
 
 function formaterBadgeNotifications(n) {
   if (n <= 0) return "";
-  if (n > 15) return "15+";
-  return String(n);
+  return n > 15 ? "15+" : String(n);
 }
 
 function lireNotificationsVues() {
@@ -506,12 +421,7 @@ function lireNotificationsVues() {
 }
 
 function normaliserModulesIA(formationIA) {
-  const brut =
-    formationIA?.modules ||
-    formationIA?.Modules ||
-    formationIA?.chapitres ||
-    formationIA?.lessons ||
-    [];
+  const brut = formationIA?.modules || formationIA?.Modules || formationIA?.chapitres || formationIA?.lessons || [];
   if (!Array.isArray(brut)) return [];
   return brut.map((m, i) => {
     let c = m.contenu;
@@ -524,11 +434,13 @@ function normaliserModulesIA(formationIA) {
     }
     if (Array.isArray(c)) c = { type: "texte", texte: "", blocs: [], contenus: c };
     if (!c || typeof c !== "object") c = { type: "texte", texte: "", blocs: [] };
-    const rb =
+
+    const sourceLiens =
       Array.isArray(c.contenus) && c.contenus.length
         ? c.contenus
         : m.contenus || m.resources || m.ressources || m.liens || [];
-    const ressources = (Array.isArray(rb) ? rb : [])
+
+    const ressources = (Array.isArray(sourceLiens) ? sourceLiens : [])
       .map((x) => ({
         type: x.type || x.categorie || "url",
         titre: String(x.titre || x.nom || "").slice(0, 100),
@@ -536,13 +448,11 @@ function normaliserModulesIA(formationIA) {
         url: x.url || x.lienSuggere || x.lien || "",
       }))
       .filter((x) => x.url);
-    const titreModule = String(
-      m.titreModule || m.titre || m.nomModule || m.nom || `Module ${i + 1}`
-    ).slice(0, 150);
-    const descriptionModule = String(
-      m.descriptionModule || m.description || m.resume || ""
-    ).slice(0, 250);
+
+    const titreModule = String(m.titreModule || m.titre || m.nomModule || m.nom || `Module ${i + 1}`).slice(0, 150);
+    const descriptionModule = String(m.descriptionModule || m.description || m.resume || "").slice(0, 250);
     const ordre = Number(m.ordre ?? m.ordreModule ?? i + 1) || i + 1;
+
     return {
       titreModule,
       descriptionModule,
@@ -567,22 +477,16 @@ export default function FormateurDashboard() {
   const pathname = usePathname();
   const estActifLien = (href) => (pathname === href ? styles.active : "");
 
-  // ---------- PARAMÈTRES (global via localStorage) ----------
-  const [theme, setTheme] = useState(() =>
-    typeof window === "undefined" ? "auto" : localStorage.getItem("lp-theme") || "auto"
-  );
-  const [langue, setLangue] = useState(() =>
-    typeof window === "undefined" ? "fr" : localStorage.getItem("lp-lang") || "fr"
-  );
+  // Paramètres UI
+  const [theme, setTheme] = useState(() => (typeof window === "undefined" ? "auto" : localStorage.getItem("lp-theme") || "auto"));
+  const [langue, setLangue] = useState(() => (typeof window === "undefined" ? "fr" : localStorage.getItem("lp-lang") || "fr"));
   const [notifActive, setNotifActive] = useState(() => {
     if (typeof window === "undefined") return true;
     const v = localStorage.getItem("lp-notif");
     return v === null ? true : v === "1";
   });
   const [densite, setDensite] = useState(() =>
-    typeof window === "undefined"
-      ? "confortable"
-      : localStorage.getItem("lp-density") || "confortable"
+    typeof window === "undefined" ? "confortable" : localStorage.getItem("lp-density") || "confortable"
   );
   const [showParametres, setShowParametres] = useState(false);
   const paramRef = useRef(null);
@@ -598,10 +502,7 @@ export default function FormateurDashboard() {
   useEffect(() => {
     const mq = window.matchMedia("(prefers-color-scheme: dark)");
     const apply = () => {
-      const dark =
-        theme === "sombre" ||
-        theme === "dark" ||
-        (theme === "auto" && mq.matches);
+      const dark = theme === "sombre" || theme === "dark" || (theme === "auto" && mq.matches);
       document.documentElement.dataset.theme = dark ? "dark" : "light";
     };
     apply();
@@ -611,12 +512,11 @@ export default function FormateurDashboard() {
 
   useEffect(() => {
     if (!showParametres) return;
-    const f = (e) => {
-      if (paramRef.current && !paramRef.current.contains(e.target))
-        setShowParametres(false);
+    const handleClickOutside = (e) => {
+      if (paramRef.current && !paramRef.current.contains(e.target)) setShowParametres(false);
     };
-    document.addEventListener("mousedown", f);
-    return () => document.removeEventListener("mousedown", f);
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
   }, [showParametres]);
 
   const resetParametres = () => {
@@ -626,7 +526,7 @@ export default function FormateurDashboard() {
     setDensite("confortable");
   };
 
-  // ---------- ÉTATS ----------
+  // Données métier
   const [formations, setFormations] = useState([]);
   const [modules, setModules] = useState([]);
   const [utilisateur, setUtilisateur] = useState(null);
@@ -634,7 +534,7 @@ export default function FormateurDashboard() {
   const [erreur, setErreur] = useState("");
   const [succes, setSucces] = useState("");
   const [afficherFormFormation, setAfficherFormFormation] = useState(false);
-  const [formationEnCours, setFormationEnCours] = useState(formationInitiale);
+  const [formationEnCours, setFormationEnCours] = useState(FORMATION_INITIALE);
   const [creationFormation, setCreationFormation] = useState(false);
   const [recherche, setRecherche] = useState("");
   const [tentatives, setTentatives] = useState([]);
@@ -645,20 +545,14 @@ export default function FormateurDashboard() {
     typeof window === "undefined" ? [] : lireNotificationsVues()
   );
   const [photoProfil, setPhotoProfil] = useState(() =>
-    typeof window === "undefined"
-      ? ""
-      : localStorage.getItem("photoProfilFormateur") || ""
+    typeof window === "undefined" ? "" : localStorage.getItem("photoProfilFormateur") || ""
   );
   const fileRef = useRef(null);
   const notifRef = useRef(null);
 
+  // Assistant IA
   const [chatOuvert, setChatOuvert] = useState(false);
-  const [messages, setMessages] = useState([
-    {
-      role: "ia",
-      texte: "Bonjour, comment je peux vous aider ? Formation, module ou quiz ?",
-    },
-  ]);
+  const [messages, setMessages] = useState([MESSAGE_ACCUEIL_IA]);
   const [message, setMessage] = useState("");
   const [chatLoading, setChatLoading] = useState(false);
   const [derniereFormationIA, setDerniereFormationIA] = useState(null);
@@ -672,10 +566,46 @@ export default function FormateurDashboard() {
   const [quizFinalAuto, setQuizFinalAuto] = useState(true);
   const [nbQuestionsFinal, setNbQuestionsFinal] = useState(10);
   const [difficulteFinal, setDifficulteFinal] = useState("mixte");
-  const chatFinRef = useRef(null);
-  const [compteIA, setCompteIA] = useState(null);
   const [historiqueCharge, setHistoriqueCharge] = useState(false);
   const [effacementHistorique, setEffacementHistorique] = useState(false);
+  const chatFinRef = useRef(null);
+
+  const afficherMessage = useCallback((texte, type = "succes") => {
+    if (type === "erreur") {
+      setErreur(texte);
+      setSucces("");
+    } else {
+      setSucces(texte);
+      setErreur("");
+    }
+  }, []);
+
+  const chargerDashboard = useCallback(async () => {
+    try {
+      const donnees = await recupererDonnees();
+      setFormations(donnees.formations);
+      setModules(donnees.modules);
+      setErreur("");
+      return true;
+    } catch (error) {
+      setErreur(error.message || "Impossible de charger les données.");
+      if (error.status === 401 || error.status === 403) router.replace("/connexion");
+      return false;
+    }
+  }, [router]);
+
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if (e.key === "Escape") {
+        setAfficherFormFormation(false);
+        setShowProfil(false);
+        setShowNotifications(false);
+        setShowParametres(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
 
   useEffect(() => {
     chatFinRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -686,19 +616,14 @@ export default function FormateurDashboard() {
     let annule = false;
     (async () => {
       try {
-        const data = await apiAiGeneral("/ai/historique", "GET");
+        const data = await apiAi("/ai/historique", { method: "GET" });
         if (annule) return;
-        if (data?.compte) setCompteIA(data.compte);
         const hist = Array.isArray(data?.historique) ? data.historique : [];
-        if (hist.length > 0)
-          setMessages(
-            hist.map((h) => ({
-              role: h.role === "assistant" ? "ia" : "moi",
-              texte: h.content || h.texte || "",
-            }))
-          );
-      } catch {
-      } finally {
+        if (hist.length > 0) {
+          setMessages(hist.map((h) => ({ role: h.role === "assistant" ? "ia" : "moi", texte: h.content || h.texte || "" })));
+        }
+      } catch {}
+      finally {
         if (!annule) setHistoriqueCharge(true);
       }
     })();
@@ -707,27 +632,241 @@ export default function FormateurDashboard() {
     };
   }, [chatOuvert, historiqueCharge]);
 
+  useEffect(() => {
+    const c = new AbortController();
+    if (!obtenirToken()) {
+      router.replace("/connexion");
+      return () => c.abort();
+    }
+    Promise.all([recupererProfilFormateur(c.signal), recupererDonnees(c.signal)])
+      .then(([profil, donnees]) => {
+        if (c.signal.aborted) return;
+        setUtilisateur(profil);
+        setFormations(donnees.formations);
+        setModules(donnees.modules);
+      })
+      .catch((error) => {
+        if (error.name === "AbortError") return;
+        setErreur(error.message || "Impossible de charger.");
+        if (error.status === 401 || error.status === 403) router.replace("/connexion");
+      })
+      .finally(() => {
+        if (!c.signal.aborted) setChargement(false);
+      });
+    return () => c.abort();
+  }, [router]);
+
+  useEffect(() => {
+    if (!obtenirToken()) return;
+    const c = new AbortController();
+    const charger = () =>
+      apiFormateur("/tentatives", { signal: c.signal })
+        .then((d) => {
+          if (!c.signal.aborted) setTentatives(extraireListe(d, "tentatives"));
+        })
+        .catch(() => {});
+    charger();
+    const iv = setInterval(charger, INTERVALLE_TENTATIVES);
+    return () => {
+      clearInterval(iv);
+      c.abort();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!obtenirToken()) return;
+    const c = new AbortController();
+    const charger = () =>
+      apiFormateur("/inscriptions", { signal: c.signal })
+        .then((d) => {
+          if (!c.signal.aborted) setInscriptions(extraireListe(d, "inscriptions"));
+        })
+        .catch(() => {
+          if (!c.signal.aborted) setInscriptions([]);
+        });
+    charger();
+    const iv = setInterval(charger, INTERVALLE_TENTATIVES);
+    return () => {
+      clearInterval(iv);
+      c.abort();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!showNotifications) return;
+    const fermer = (e) => {
+      if (notifRef.current && !notifRef.current.contains(e.target)) setShowNotifications(false);
+    };
+    document.addEventListener("mousedown", fermer);
+    return () => document.removeEventListener("mousedown", fermer);
+  }, [showNotifications]);
+
+  const obtenirModules = useCallback(
+    (numFormation) =>
+      modules
+        .filter((m) => String(m.numFormation) === String(numFormation))
+        .sort((a, b) => Number(a.ordre || 0) - Number(b.ordre || 0)),
+    [modules]
+  );
+
+  const formationsFiltrees = useMemo(() => {
+    const terme = recherche.trim().toLowerCase();
+    if (!terme) return formations;
+    return formations.filter((f) => `${f.titre || ""} ${f.description || ""}`.toLowerCase().includes(terme));
+  }, [formations, recherche]);
+
+  const nombreModules = modules.length;
+  const formationsAvecModules = formations.filter((f) => obtenirModules(f.numFormation).length > 0).length;
+  const formationsSansModules = formations.length - formationsAvecModules;
+
+  const nomComplet =
+    utilisateur?.nomComplet ||
+    `${utilisateur?.prenom || ""} ${utilisateur?.nom || ""}`.trim() ||
+    utilisateur?.username ||
+    "Formateur";
+  const emailFormateur = utilisateur?.email || "";
+  const initiale = String(nomComplet || "F").charAt(0).toUpperCase();
+  const photoAffichee = photoProfil || utilisateur?.photo || "";
+
+  const nombreEnLigne = tentatives.filter((t) => obtenirEtatTentative(t) === "en_ligne").length;
+  const nombreHorsLigne = tentatives.filter((t) => obtenirEtatTentative(t) === "hors_ligne").length;
+  const tentativesTerminees = tentatives.filter((t) => normaliserTexte(t.statut) === "terminee");
+  const tentativesReussies = tentativesTerminees.filter(tentativeReussie);
+  const certificatsEnAttente = tentativesReussies.filter((t) =>
+    ["enattente", "pending", "nonvalide", "nonattribue", ""].includes(normaliserTexte(obtenirStatutCertificat(t)))
+  );
+
+  const notifications = useMemo(() => {
+    const liste = [];
+    formations
+      .filter((f) => !estActif(f))
+      .forEach((f) => {
+        liste.push({
+          id: `desactivee-${f.numFormation}`,
+          titre: `Formation "${f.titre}" désactivée`,
+          texte: "Désactivée par l'administrateur.",
+          lien: "/dashboard/formateur/formations",
+        });
+      });
+    inscriptions.forEach((ins) => {
+      const idStable =
+        ins.idInscription ??
+        ins.id ??
+        `${ins.numFormation ?? ins.formation?.numFormation}-${ins.idApprenant ?? ins.idUtilisateur ?? ins.apprenant?.idUtilisateur}`;
+      liste.push({
+        id: `inscription-${idStable}`,
+        titre: `${obtenirNomApprenantInscription(ins)} inscrit`,
+        texte: `Formation : "${obtenirTitreFormationInscription(ins, formations)}".`,
+        lien: "/dashboard/formateur/tentatives",
+      });
+    });
+    certificatsEnAttente.slice(0, 5).forEach((tp) => {
+      liste.push({
+        id: `certificat-${tp.idTentative}`,
+        titre: `Certificat en attente (${obtenirNomApprenant(tp)})`,
+        texte: "Quiz réussi, validation requise.",
+        lien: "/dashboard/formateur/certificats",
+      });
+    });
+    return liste;
+  }, [formations, inscriptions, certificatsEnAttente]);
+
+  const notificationsNonVues = notifActive ? notifications.filter((n) => !notificationsVues.includes(n.id)) : [];
+  const badgeNotifications = formaterBadgeNotifications(notificationsNonVues.length);
+
+  const marquerNotificationsVues = () => {
+    if (notifications.length === 0) return;
+    setNotificationsVues((prev) => {
+      const fusion = Array.from(new Set([...prev, ...notifications.map((n) => n.id)]));
+      try {
+        localStorage.setItem("notificationsVuesFormateur", JSON.stringify(fusion));
+      } catch {}
+      return fusion;
+    });
+  };
+
+  const basculerNotifications = () => {
+    if (!showNotifications) {
+      setShowNotifications(true);
+      marquerNotificationsVues();
+    } else {
+      setShowNotifications(false);
+    }
+  };
+
+  const changerPhoto = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      setPhotoProfil(reader.result);
+      localStorage.setItem("photoProfilFormateur", reader.result);
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const ouvrirFormulaireFormation = () => {
+    setFormationEnCours({ ...FORMATION_INITIALE });
+    setAfficherFormFormation(true);
+    setErreur("");
+    setSucces("");
+  };
+
+  const creerFormation = async (event) => {
+    event.preventDefault();
+    if (!formationEnCours.titre.trim()) return afficherMessage("Le titre de la formation est obligatoire.", "erreur");
+    if (!formationEnCours.dateDebut) return afficherMessage("La date de début est obligatoire.", "erreur");
+    if (formationEnCours.dateFin && formationEnCours.dateFin < formationEnCours.dateDebut) {
+      return afficherMessage("La date de fin doit être postérieure à la date de début.", "erreur");
+    }
+    setCreationFormation(true);
+    try {
+      await apiFormateur("/formations", {
+        method: "POST",
+        body: JSON.stringify({
+          titre: formationEnCours.titre.trim(),
+          description: formationEnCours.description.trim(),
+          dateDebut: formationEnCours.dateDebut,
+          dateFin: formationEnCours.dateFin || null,
+        }),
+      });
+      setFormationEnCours({ ...FORMATION_INITIALE });
+      setAfficherFormFormation(false);
+      if (await chargerDashboard()) afficherMessage("Formation créée avec succès.");
+    } catch (error) {
+      afficherMessage(error.message, "erreur");
+    } finally {
+      setCreationFormation(false);
+    }
+  };
+
+  const supprimerFormation = async (numFormation) => {
+    const formation = formations.find((f) => String(f.numFormation) === String(numFormation));
+    if (formation && !estActif(formation)) {
+      afficherMessage(`La formation "${formation.titre}" a été désactivée par l'administrateur.`, "erreur");
+      return;
+    }
+    if (!window.confirm("Voulez-vous vraiment supprimer cette formation ?")) return;
+    try {
+      await apiFormateur(`/formations/${numFormation}`, { method: "DELETE" });
+      if (await chargerDashboard()) afficherMessage("Formation supprimée avec succès.");
+    } catch (error) {
+      afficherMessage(error.message || "Impossible de supprimer la formation.", "erreur");
+    }
+  };
+
   async function effacerHistoriqueIA() {
-    if (effacementHistorique) return;
-    if (!window.confirm("Effacer tout l'historique de ce chat ?")) return;
+    if (effacementHistorique || !window.confirm("Effacer tout l'historique de ce chat ?")) return;
     setEffacementHistorique(true);
     try {
-      await apiAiGeneral("/ai/historique", "DELETE");
-      setMessages([
-        {
-          role: "ia",
-          texte: "Bonjour, comment je peux vous aider ? Formation, module ou quiz ?",
-        },
-      ]);
+      await apiAi("/ai/historique", { method: "DELETE" });
+      setMessages([MESSAGE_ACCUEIL_IA]);
       setDerniereFormationIA(null);
       setDernierModuleIA(null);
       setDernierQuizIA(null);
       setDernierQuizFinalIA(null);
     } catch {
-      setMessages((p) => [
-        ...p,
-        { role: "ia", texte: "Désolé, je n'ai pas pu effacer l'historique." },
-      ]);
+      setMessages((p) => [...p, { role: "ia", texte: "Désolé, impossible d'effacer l'historique." }]);
     } finally {
       setEffacementHistorique(false);
     }
@@ -741,46 +880,24 @@ export default function FormateurDashboard() {
     setMessages((p) => [...p, { role: "moi", texte }]);
     setChatLoading(true);
     try {
-      const token = obtenirToken();
-      if (!token) throw new Error("Session expirée.");
-      const res = await fetch(`${API_AI}/ai/chat`, {
+      const data = await apiAi("/ai/chat", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
         body: JSON.stringify({
           message: texte,
           numFormation: formationCibleIA ? Number(formationCibleIA) : undefined,
         }),
       });
-      const data = await res.json().catch(() => ({}));
-      if (data?.compte) setCompteIA(data.compte);
       const rep = data?.reponse || data?.conseil || data?.texte || "";
-      if (rep) setMessages((p) => [...p, { role: "ia", texte: rep }]);
-      else if (!res.ok)
-        setMessages((p) => [
-          ...p,
-          { role: "ia", texte: "Désolé, j'ai eu un petit souci 😅 Réessaie." },
-        ]);
-      else
-        setMessages((p) => [
-          ...p,
-          { role: "ia", texte: "Je n'ai pas compris, tu peux reformuler ?" },
-        ]);
-      if (data.action === "creer_formation" && data.formation)
-        setDerniereFormationIA(data.formation);
-      if (data.action === "creer_module" && data.module)
-        setDernierModuleIA(data.module);
-      if (data.action === "generer_quiz" && data.questions)
-        setDernierQuizIA(data.questions);
-      if (data.action === "quiz_final" && data.quizFinal)
-        setDernierQuizFinalIA(data.quizFinal);
-    } catch {
       setMessages((p) => [
         ...p,
-        { role: "ia", texte: "Désolé, je n'arrive pas à joindre le serveur IA 😅" },
+        { role: "ia", texte: rep || "Je n'ai pas compris, pouvez-vous reformuler ?" },
       ]);
+      if (data.action === "creer_formation" && data.formation) setDerniereFormationIA(data.formation);
+      if (data.action === "creer_module" && data.module) setDernierModuleIA(data.module);
+      if (data.action === "generer_quiz" && data.questions) setDernierQuizIA(data.questions);
+      if (data.action === "quiz_final" && data.quizFinal) setDernierQuizFinalIA(data.quizFinal);
+    } catch (err) {
+      setMessages((p) => [...p, { role: "ia", texte: err.message || "Erreur de connexion avec l'assistant IA." }]);
     } finally {
       setChatLoading(false);
     }
@@ -788,15 +905,14 @@ export default function FormateurDashboard() {
 
   async function creerUnModuleIA(moduleIA, numFormation) {
     const titreModule = String(moduleIA.titreModule || moduleIA.titre || "").slice(0, 150);
-    const descriptionModule = String(
-      moduleIA.descriptionModule || moduleIA.description || ""
-    ).slice(0, 250);
+    const descriptionModule = String(moduleIA.descriptionModule || moduleIA.description || "").slice(0, 250);
     const ordre = Number(moduleIA.ordre || moduleIA.ordreModule || 1) || 1;
     const moduleNormalise =
       moduleIA.contenu && typeof moduleIA.contenu === "object" && !Array.isArray(moduleIA.contenu)
         ? moduleIA
         : normaliserModulesIA({ modules: [moduleIA] })[0];
-    return await apiRequest("/modules", {
+
+    return apiFormateur("/modules", {
       method: "POST",
       body: JSON.stringify({
         titreModule,
@@ -813,9 +929,8 @@ export default function FormateurDashboard() {
     setCreationIA(true);
     setProgressionIA("Création de la formation...");
     try {
-      const dateDebut =
-        derniereFormationIA.dateDebut || new Date().toISOString().slice(0, 10);
-      const res = await apiRequest("/formations", {
+      const dateDebut = derniereFormationIA.dateDebut || new Date().toISOString().slice(0, 10);
+      const res = await apiFormateur("/formations", {
         method: "POST",
         body: JSON.stringify({
           titre: String(derniereFormationIA.titre || "").slice(0, 100),
@@ -825,73 +940,49 @@ export default function FormateurDashboard() {
         }),
       });
       const created = res.formation || res.data || res;
-      const numFormation =
-        created?.numFormation ??
-        created?.idFormation ??
-        created?.id ??
-        created?.num_formation;
-      if (!numFormation) throw new Error("numFormation introuvable.");
+      const numFormation = created?.numFormation ?? created?.idFormation ?? created?.id ?? created?.num_formation;
+      if (!numFormation) throw new Error("Identifiant de formation introuvable.");
+
       const modulesIA = normaliserModulesIA(derniereFormationIA);
-      if (modulesIA.length === 0) {
-        afficherMessage(
-          "Formation créée, mais l'IA n'a proposé aucun module.",
-          "erreur"
-        );
-        setCreationIA(false);
-        setProgressionIA("");
-        return;
-      }
       let crees = 0;
       const echecs = [];
       for (let i = 0; i < modulesIA.length; i++) {
-        setProgressionIA(
-          `Création du module ${i + 1}/${modulesIA.length} : ${modulesIA[i].titreModule}...`
-        );
+        setProgressionIA(`Création du module ${i + 1}/${modulesIA.length} : ${modulesIA[i].titreModule}...`);
         try {
           await creerUnModuleIA(modulesIA[i], numFormation);
           crees++;
         } catch (err) {
-          echecs.push(`${modulesIA[i].titreModule} → ${err.message}`);
+          echecs.push(`${modulesIA[i].titreModule} (${err.message})`);
         }
       }
-      let infoQuizFinal = "";
-      let erreurQuizFinal = "";
+
+      let infoQuiz = "";
       if (quizFinalAuto && crees > 0) {
         setProgressionIA("Génération du quiz final...");
         try {
           const dq = await apiAi("/ai/quiz-final", {
-            numFormation: Number(numFormation),
-            nombreQuestions: Number(nbQuestionsFinal) || 10,
-            difficulte: difficulteFinal,
+            method: "POST",
+            body: JSON.stringify({
+              numFormation: Number(numFormation),
+              nombreQuestions: Number(nbQuestionsFinal) || 10,
+              difficulte: difficulteFinal,
+            }),
           });
-          infoQuizFinal = ` Quiz final créé (${dq.questions?.length ?? nbQuestionsFinal} questions).`;
-        } catch (err) {
-          erreurQuizFinal = err.message;
-        }
+          infoQuiz = ` • Quiz final (${dq.questions?.length ?? nbQuestionsFinal} Q) généré.`;
+        } catch {}
       }
+
       await chargerDashboard();
       setDerniereFormationIA(null);
       setChatOuvert(false);
-      setProgressionIA("");
-      if (echecs.length > 0)
-        afficherMessage(
-          `Formation créée, mais ${echecs.length} module(s) non créé(s) : ${echecs.join(" | ")}${infoQuizFinal}${
-            erreurQuizFinal ? ` Quiz final non créé : ${erreurQuizFinal}` : ""
-          }`,
-          "erreur"
-        );
-      else if (erreurQuizFinal)
-        afficherMessage(
-          `Formation créée avec ${crees} module(s), mais le quiz final n'a pas pu être créé : ${erreurQuizFinal}`,
-          "erreur"
-        );
-      else
-        afficherMessage(`Formation créée avec ${crees} module(s).${infoQuizFinal}`);
-    } catch (err) {
       afficherMessage(
-        "Impossible de créer la formation de l'IA : " + err.message,
-        "erreur"
+        echecs.length > 0
+          ? `Formation créée avec ${crees} module(s), ${echecs.length} échec(s).${infoQuiz}`
+          : `Formation créée avec ${crees} module(s).${infoQuiz}`,
+        echecs.length > 0 ? "erreur" : "succes"
       );
+    } catch (err) {
+      afficherMessage(err.message || "Impossible de créer la formation IA.", "erreur");
     } finally {
       setCreationIA(false);
       setProgressionIA("");
@@ -914,28 +1005,18 @@ export default function FormateurDashboard() {
   async function ajouterModuleIAALaFormation() {
     if (!dernierModuleIA || creationIA) return;
     if (!formationCibleIA) {
-      afficherMessage(
-        "Choisis d'abord la formation concernée dans la liste du chat.",
-        "erreur"
-      );
+      afficherMessage("Choisissez d'abord une formation cible dans l'assistant IA.", "erreur");
       return;
     }
-    const formation = formations.find(
-      (f) => String(f.numFormation) === String(formationCibleIA)
-    );
+    const formation = formations.find((f) => String(f.numFormation) === String(formationCibleIA));
     if (formation && !estActif(formation)) {
-      afficherMessage(
-        `La formation "${formation.titre}" a été désactivée par l'administrateur.`,
-        "erreur"
-      );
+      afficherMessage(`La formation "${formation.titre}" est désactivée.`, "erreur");
       return;
     }
     setCreationIA(true);
     setProgressionIA("Ajout du module...");
     try {
-      const existants = obtenirModules(formationCibleIA);
-      const ordre =
-        existants.reduce((m, x) => Math.max(m, Number(x.ordre) || 0), 0) + 1;
+      const ordre = obtenirModules(formationCibleIA).reduce((m, x) => Math.max(m, Number(x.ordre) || 0), 0) + 1;
       const normalise = normaliserModulesIA({ modules: [dernierModuleIA] })[0];
       await creerUnModuleIA({ ...normalise, ordre }, formationCibleIA);
       await chargerDashboard();
@@ -943,7 +1024,7 @@ export default function FormateurDashboard() {
       setChatOuvert(false);
       afficherMessage(`Module « ${normalise.titreModule} » ajouté.`);
     } catch (err) {
-      afficherMessage("Impossible d'ajouter le module : " + err.message, "erreur");
+      afficherMessage(err.message || "Impossible d'ajouter le module.", "erreur");
     } finally {
       setCreationIA(false);
       setProgressionIA("");
@@ -954,1094 +1035,348 @@ export default function FormateurDashboard() {
     if (!dernierQuizFinalIA || enregistrementIA) return;
     setEnregistrementIA(true);
     try {
-      const d = dernierQuizFinalIA;
       await apiAi("/ai/quiz-final", {
-        numFormation: d.numFormation,
-        quiz: d.quiz,
-        questions: d.questions,
+        method: "POST",
+        body: JSON.stringify({
+          numFormation: dernierQuizFinalIA.numFormation,
+          quiz: dernierQuizFinalIA.quiz,
+          questions: dernierQuizFinalIA.questions,
+        }),
       });
       setDernierQuizFinalIA(null);
       setChatOuvert(false);
       afficherMessage("Quiz final enregistré.");
     } catch (err) {
-      afficherMessage(
-        "Impossible d'enregistrer le quiz final : " + err.message,
-        "erreur"
-      );
+      afficherMessage(err.message || "Impossible d'enregistrer le quiz final.", "erreur");
     } finally {
       setEnregistrementIA(false);
     }
   }
 
-  const changerPhoto = (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      setPhotoProfil(reader.result);
-      localStorage.setItem("photoProfilFormateur", reader.result);
-    };
-    reader.readAsDataURL(file);
-  };
-
-  const chargerDashboard = useCallback(async () => {
-    try {
-      const d = await recupererDonnees();
-      setFormations(d.formations);
-      setModules(d.modules);
-      setErreur("");
-      return true;
-    } catch (error) {
-      setErreur(error.message || "Impossible de charger.");
-      if (error.status === 401 || error.status === 403) router.replace("/connexion");
-      return false;
-    }
-  }, [router]);
-
-  useEffect(() => {
-    const c = new AbortController();
-    if (!obtenirToken()) {
-      router.replace("/connexion");
-      return () => c.abort();
-    }
-    Promise.all([
-      recupererProfilFormateur(c.signal),
-      recupererDonnees(c.signal),
-    ])
-      .then(([profil, donnees]) => {
-        if (c.signal.aborted) return;
-        setUtilisateur(profil);
-        setFormations(donnees.formations);
-        setModules(donnees.modules);
-      })
-      .catch((error) => {
-        if (error.name === "AbortError") return;
-        setErreur(error.message || "Impossible de charger.");
-        if (error.status === 401 || error.status === 403)
-          router.replace("/connexion");
-      })
-      .finally(() => {
-        if (!c.signal.aborted) setChargement(false);
-      });
-    return () => c.abort();
-  }, [router]);
-
-  useEffect(() => {
-    if (!obtenirToken()) return;
-    const c = new AbortController();
-    const charger = () =>
-      apiRequest("/tentatives", { signal: c.signal })
-        .then((d) => {
-          if (!c.signal.aborted) setTentatives(extraireListe(d, "tentatives"));
-        })
-        .catch(() => {});
-    charger();
-    const iv = setInterval(charger, INTERVALLE_TENTATIVES);
-    return () => {
-      clearInterval(iv);
-      c.abort();
-    };
-  }, []);
-
-  useEffect(() => {
-    if (!obtenirToken()) return;
-    const c = new AbortController();
-    const charger = () =>
-      apiRequest("/inscriptions", { signal: c.signal })
-        .then((d) => {
-          if (!c.signal.aborted) setInscriptions(extraireListe(d, "inscriptions"));
-        })
-        .catch(() => {
-          if (!c.signal.aborted) setInscriptions([]);
-        });
-    charger();
-    const iv = setInterval(charger, INTERVALLE_TENTATIVES);
-    return () => {
-      clearInterval(iv);
-      c.abort();
-    };
-  }, []);
-
-  useEffect(() => {
-    if (!showNotifications) return;
-    const fermer = (e) => {
-      if (notifRef.current && !notifRef.current.contains(e.target))
-        setShowNotifications(false);
-    };
-    document.addEventListener("mousedown", fermer);
-    return () => document.removeEventListener("mousedown", fermer);
-  }, [showNotifications]);
-
-  const formationsFiltrees = useMemo(() => {
-    const terme = recherche.trim().toLowerCase();
-    if (!terme) return formations;
-    return formations.filter((f) =>
-      `${f.titre || ""} ${f.description || ""}`.toLowerCase().includes(terme)
-    );
-  }, [formations, recherche]);
-
-  const obtenirModules = useCallback(
-    (numFormation) =>
-      modules
-        .filter((m) => String(m.numFormation) === String(numFormation))
-        .sort((a, b) => Number(a.ordre || 0) - Number(b.ordre || 0)),
-    [modules]
-  );
-
-  const nombreModules = modules.length;
-  const formationsAvecModules = formations.filter(
-    (f) => obtenirModules(f.numFormation).length > 0
-  ).length;
-  const formationsSansModules = formations.length - formationsAvecModules;
-
-  const nomComplet =
-    utilisateur?.nomComplet ||
-    `${utilisateur?.prenom || ""} ${utilisateur?.nom || ""}`.trim() ||
-    utilisateur?.username ||
-    "Formateur";
-  const emailFormateur = utilisateur?.email || "";
-  const initiale = String(nomComplet || "F").charAt(0).toUpperCase();
-  const photoAffichee = photoProfil || utilisateur?.photo || "";
-
-  const nombreEnLigne = tentatives.filter(
-    (t) => obtenirEtatTentative(t) === "en_ligne"
-  ).length;
-  const nombreHorsLigne = tentatives.filter(
-    (t) => obtenirEtatTentative(t) === "hors_ligne"
-  ).length;
-  const tentativesTerminees = tentatives.filter(
-    (t) => normaliserTexte(t.statut) === "terminee"
-  );
-  const tentativesReussies = tentativesTerminees.filter(tentativeReussie);
-  const certificatsEnAttente = tentativesReussies.filter((t) =>
-    ["enattente", "pending", "nonvalide", "nonattribue", ""].includes(
-      normaliserTexte(obtenirStatutCertificat(t))
-    )
-  );
-  const certificatsValides = tentativesReussies.filter((t) =>
-    ["validee", "valide", "approved", "approuve"].includes(
-      normaliserTexte(obtenirStatutCertificat(t))
-    )
-  );
-
-  const notifications = useMemo(() => {
-    const liste = [];
-    formations
-      .filter((f) => !estActif(f))
-      .forEach((f) => {
-        liste.push({
-          id: `desactivee-${f.numFormation}`,
-          type: "desactivee",
-          titre: `Votre formation "${f.titre}" a été désactivée`,
-          texte: "Désactivée par l'administrateur.",
-          lien: "/dashboard/formateur/formations",
-          lienTexte: "Voir mes formations →",
-        });
-      });
-    inscriptions.forEach((ins) => {
-      const idStable =
-        ins.idInscription ??
-        ins.id ??
-        `${ins.numFormation ?? ins.formation?.numFormation}-${
-          ins.idApprenant ?? ins.idUtilisateur ?? ins.apprenant?.idUtilisateur
-        }`;
-      liste.push({
-        id: `inscription-${idStable}`,
-        type: "inscription",
-        titre: `${obtenirNomApprenantInscription(ins)} a suivi votre formation`,
-        texte: `Nouvel apprenant inscrit à "${obtenirTitreFormationInscription(
-          ins,
-          formations
-        )}".`,
-        lien: "/dashboard/formateur/tentatives",
-        lienTexte: "Voir les apprenants →",
-      });
-    });
-    certificatsEnAttente.slice(0, 5).forEach((t) => {
-      liste.push({
-        id: `certificat-${t.idTentative}`,
-        type: "certificat",
-        titre: `${obtenirNomApprenant(t)} a réussi son quiz`,
-        texte: "En attente de votre validation.",
-        lien: "/dashboard/formateur/certificats",
-        lienTexte: "Valider le certificat →",
-      });
-    });
-    return liste;
-  }, [formations, inscriptions, certificatsEnAttente]);
-
-  const notificationsNonVues = notifActive
-    ? notifications.filter((n) => !notificationsVues.includes(n.id))
-    : [];
-  const badgeNotifications = formaterBadgeNotifications(notificationsNonVues.length);
-
-  const marquerNotificationsVues = () => {
-    if (notifications.length === 0) return;
-    setNotificationsVues((prev) => {
-      const fusion = Array.from(
-        new Set([...prev, ...notifications.map((n) => n.id)])
-      );
-      try {
-        localStorage.setItem(
-          "notificationsVuesFormateur",
-          JSON.stringify(fusion)
-        );
-      } catch {}
-      return fusion;
-    });
-  };
-
-  const basculerNotifications = () => {
-    if (!showNotifications) {
-      setShowNotifications(true);
-      marquerNotificationsVues();
-    } else setShowNotifications(false);
-  };
-
-  const afficherMessage = (m, type = "succes") => {
-    if (type === "erreur") {
-      setErreur(m);
-      setSucces("");
-    } else {
-      setSucces(m);
-      setErreur("");
-    }
-  };
-
-  const ouvrirFormulaireFormation = () => {
-    setFormationEnCours({ ...formationInitiale });
-    setAfficherFormFormation(true);
-    setErreur("");
-    setSucces("");
-  };
-
-  const creerFormation = async (event) => {
-    event.preventDefault();
-    if (!formationEnCours.titre.trim())
-      return afficherMessage("Le titre de la formation est obligatoire.", "erreur");
-    if (!formationEnCours.dateDebut)
-      return afficherMessage("La date de début est obligatoire.", "erreur");
-    if (
-      formationEnCours.dateFin &&
-      formationEnCours.dateFin < formationEnCours.dateDebut
-    )
-      return afficherMessage(
-        "La date de fin doit être postérieure à la date de début.",
-        "erreur"
-      );
-    setCreationFormation(true);
-    try {
-      await apiRequest("/formations", {
-        method: "POST",
-        body: JSON.stringify({
-          titre: formationEnCours.titre.trim(),
-          description: formationEnCours.description.trim(),
-          dateDebut: formationEnCours.dateDebut,
-          dateFin: formationEnCours.dateFin || null,
-        }),
-      });
-      setFormationEnCours({ ...formationInitiale });
-      setAfficherFormFormation(false);
-      if (await chargerDashboard())
-        afficherMessage("Formation créée avec succès.");
-    } catch (error) {
-      afficherMessage(error.message, "erreur");
-    } finally {
-      setCreationFormation(false);
-    }
-  };
-
-  const supprimerFormation = async (numFormation) => {
-    const formation = formations.find(
-      (f) => String(f.numFormation) === String(numFormation)
-    );
-    if (formation && !estActif(formation)) {
-      afficherMessage(
-        `La formation "${formation.titre}" a été désactivée.`,
-        "erreur"
-      );
-      return;
-    }
-    if (!window.confirm("Voulez-vous vraiment supprimer cette formation ?"))
-      return;
-    try {
-      await apiRequest(`/formations/${numFormation}`, { method: "DELETE" });
-      if (await chargerDashboard())
-        afficherMessage("Formation supprimée avec succès.");
-    } catch (error) {
-      afficherMessage(error.message, "erreur");
-    }
-  };
-
-  const fermerSession = () => {
+  const seDeconnecter = () => {
     sessionStorage.removeItem("token");
     localStorage.removeItem("token");
-    localStorage.removeItem("utilisateur");
-    localStorage.removeItem("user");
     router.replace("/connexion");
   };
 
+  const navItems = [
+    { href: "/dashboard/formateur", label: t.dashboard, icon: LayoutDashboard },
+    { href: "/dashboard/formateur/formations", label: t.formations, icon: BookOpen },
+    { href: "/dashboard/formateur/modules", label: t.modules, icon: Layers },
+    { href: "/dashboard/formateur/quiz", label: t.quiz, icon: FileText },
+    { href: "/dashboard/formateur/tentatives", label: t.tentatives, icon: Users },
+    { href: "/dashboard/formateur/certificats", label: t.certifs, icon: Award },
+  ];
+
+  const apercuFormations = formationsFiltrees.slice(0, 3);
+  const dernieresTentatives = tentatives.slice(0, 5);
+
   return (
-    <div
-      className={`${styles.dashboard} ${
-        densite === "compact" ? styles.compact : ""
-      }`}
-    >
-      {/* ========== SIDEBAR ========== */}
+    <div className={styles.layout} data-density={densite}>
       <aside className={styles.sidebar}>
-        <Link href="/dashboard/formateur" className={styles.logo}>
-          <span className={styles.logoIcon}>L</span>
-          <span>
-            LEARNING <strong>PRO</strong>
-          </span>
-        </Link>
+        <div className={styles.sidebarTop}>
+          <div className={styles.brandRow}>
+            <div className={styles.brandBadge}>
+              <GraduationCap size={20} />
+            </div>
+            <div>
+              <div className={styles.brandTitle}>{t.espace}</div>
+              <div className={styles.brandSub}>{t.workspace}</div>
+            </div>
+          </div>
 
-        <div className={styles.sidebarLabel}>{t.menu}</div>
+          <div>
+            <div className={styles.menuLabel}>{t.menu}</div>
+            <nav className={styles.navList} aria-label={t.menu}>
+              {navItems.map(({ href, label, icon: Icon }) => (
+                <Link key={href} href={href} className={`${styles.navItem} ${estActifLien(href)}`}>
+                  <Icon size={18} />
+                  <span>{label}</span>
+                </Link>
+              ))}
+            </nav>
+          </div>
+        </div>
 
-        <nav className={styles.navigation}>
-          <Link
-            href="/dashboard/formateur"
-            className={`${styles.navLink} ${estActifLien("/dashboard/formateur")}`}
-          >
-            <LayoutDashboard size={20} strokeWidth={2} />
-            {t.dashboard}
-          </Link>
-          <Link
-            href="/dashboard/formateur/formations"
-            className={`${styles.navLink} ${estActifLien(
-              "/dashboard/formateur/formations"
-            )}`}
-          >
-            <BookOpen size={20} strokeWidth={2} />
-            {t.formations}
-          </Link>
-          <Link
-            href="/dashboard/formateur/modules"
-            className={`${styles.navLink} ${estActifLien(
-              "/dashboard/formateur/modules"
-            )}`}
-          >
-            <Layers size={20} strokeWidth={2} />
-            {t.modules}
-          </Link>
-          <Link
-            href="/dashboard/formateur/quiz"
-            className={`${styles.navLink} ${estActifLien("/dashboard/formateur/quiz")}`}
-          >
-            <FileText size={20} strokeWidth={2} />
-            {t.quiz}
-          </Link>
-          <Link
-            href="/dashboard/formateur/tentatives"
-            className={`${styles.navLink} ${estActifLien(
-              "/dashboard/formateur/tentatives"
-            )}`}
-          >
-            <Clock size={20} strokeWidth={2} />
-            {t.tentatives}
-          </Link>
-          <Link
-            href="/dashboard/formateur/certificats"
-            className={`${styles.navLink} ${estActifLien(
-              "/dashboard/formateur/certificats"
-            )}`}
-          >
-            <Trophy size={20} strokeWidth={2} />
-            {t.certifs}
-          </Link>
-          <Link
-            href="/dashboard/formateur/profil"
-            className={`${styles.navLink} ${estActifLien(
-              "/dashboard/formateur/profil"
-            )}`}
-          >
-            <User size={20} strokeWidth={2} />
-            {t.profil}
-          </Link>
-
-          <button
-            type="button"
-            className={`${styles.navLink} ${styles.navAssistant}`}
-            onClick={() => setChatOuvert(true)}
-          >
-            <IconeIA size={20} />
-            {t.assistant}
-            <span className={styles.navAssistantDot} />
-          </button>
-        </nav>
-
-        <div className={styles.sidebarBottom}>
-          <button
-            type="button"
-            className={styles.profileMiniButton}
-            onClick={() => setShowProfil(true)}
-          >
-            <div className={styles.sidebarProfile}>
-              {photoAffichee ? (
-                <img
-                  src={photoAffichee}
-                  alt="Profil"
-                  className={styles.avatarImg}
-                />
-              ) : (
-                <div className={styles.avatar}>{initiale}</div>
-              )}
-              <div className={styles.profileInfo}>
-                <strong>{nomComplet}</strong>
-                <span>{t.voirProfil}</span>
-              </div>
+        <div className={styles.sidebarFooter}>
+          <button type="button" className={styles.profileBtn} onClick={() => setShowProfil(true)}>
+            {photoAffichee ? (
+              <img src={photoAffichee} alt={nomComplet} className={styles.avatar} />
+            ) : (
+              <div className={styles.avatar}>{initiale}</div>
+            )}
+            <div className={styles.profileMeta}>
+              <div className={styles.profileName}>{nomComplet}</div>
+              <div className={styles.profileRole}>{t.voirProfil}</div>
             </div>
           </button>
 
-          <button
-            type="button"
-            className={styles.logoutButton}
-            onClick={fermerSession}
-          >
-            <LogOut size={18} strokeWidth={2} />
-            {t.deconnexion}
+          <button type="button" className={styles.navItem} onClick={seDeconnecter}>
+            <LogOut size={17} />
+            <span>{t.deconnexion}</span>
           </button>
         </div>
       </aside>
 
-      {/* ========== MAIN ========== */}
-      <main className={styles.main}>
+      <div className={styles.mainShell}>
         <header className={styles.topbar}>
-          <div>
-            <span className={styles.topbarSubtitle}>{t.workspace}</span>
-            <h1>{t.dashboard}</h1>
+          <div className={styles.topbarLeft}>
+            <h1 className={styles.pageTitle}>{t.dashboard}</h1>
           </div>
 
-          <div className={styles.topbarActions}>
-            {/* Notifications */}
-            <div ref={notifRef} className={styles.notifWrap}>
+          <div className={styles.topbarRight}>
+            <button type="button" className={styles.btnPrimary} onClick={ouvrirFormulaireFormation}>
+              <Plus size={16} />
+              <span>{t.creer}</span>
+            </button>
+
+            <div ref={notifRef}>
               <button
                 type="button"
+                className={styles.iconBtn}
+                aria-label={t.notificationsTitre}
+                aria-expanded={showNotifications}
                 onClick={basculerNotifications}
-                aria-label="Notifications"
-                className={`${styles.notifButton} ${
-                  showNotifications ? styles.notifButtonOpen : ""
-                }`}
               >
-                <Bell size={20} strokeWidth={2.1} />
-                {badgeNotifications && (
-                  <span className={styles.notifBadge}>{badgeNotifications}</span>
-                )}
+                <Bell size={18} />
+                {badgeNotifications && <span className={styles.badge}>{badgeNotifications}</span>}
               </button>
 
               {showNotifications && (
-                <div className={styles.notifPanel}>
-                  <div className={styles.notifHead}>
+                <div className={styles.popover} role="dialog" aria-label={t.notificationsTitre}>
+                  <div className={styles.cardHeader}>
                     <strong>{t.notificationsTitre}</strong>
-                    <button
-                      type="button"
-                      className={styles.notifClose}
-                      onClick={() => setShowNotifications(false)}
-                    >
-                      <X size={18} />
+                    <button type="button" className={styles.iconBtn} onClick={() => setShowNotifications(false)}>
+                      <X size={15} />
                     </button>
                   </div>
-
-                  {!notifActive ? (
-                    <p className={styles.notifEmpty}>{t.notifOff}</p>
-                  ) : notifications.length === 0 ? (
-                    <p className={styles.notifEmpty}>{t.aucuneNotif}</p>
+                  {!notifActive || notifications.length === 0 ? (
+                    <div className={styles.emptyState}>{t.aucuneNotif}</div>
                   ) : (
-                    notifications.map((n) => (
-                      <Link
-                        key={n.id}
-                        href={n.lien}
-                        onClick={() => setShowNotifications(false)}
-                        className={`${styles.notifItem} ${
-                          notificationsVues.includes(n.id)
-                            ? ""
-                            : styles.notifItemNew
-                        }`}
-                      >
-                        <span
-                          className={`${styles.notifIcon} ${
-                            n.type === "desactivee"
-                              ? styles.notifIconDesactivee
-                              : n.type === "inscription"
-                              ? styles.notifIconInscription
-                              : styles.notifIconCertificat
-                          }`}
+                    <div className={styles.courseList}>
+                      {notifications.slice(0, 6).map((n) => (
+                        <Link
+                          key={n.id}
+                          href={n.lien}
+                          className={styles.attemptRow}
+                          style={{ textDecoration: "none", color: "inherit" }}
+                          onClick={() => setShowNotifications(false)}
                         >
-                          {n.type === "desactivee" ? (
-                            <ShieldAlert size={18} />
-                          ) : n.type === "inscription" ? (
-                            <Users size={18} />
-                          ) : (
-                            <Award size={18} />
-                          )}
-                        </span>
-                        <span>
-                          <span className={styles.notifTitle}>{n.titre}</span>
-                          <span className={styles.notifText}>{n.texte}</span>
-                          <span className={styles.notifLink}>{n.lienTexte}</span>
-                        </span>
-                      </Link>
-                    ))
+                          <div>
+                            <div style={{ fontWeight: 600 }}>{n.titre}</div>
+                            <div className={styles.cardSub}>{n.texte}</div>
+                          </div>
+                        </Link>
+                      ))}
+                    </div>
                   )}
                 </div>
               )}
             </div>
 
-            {/* ========== PARAMÈTRES ========== */}
-            <div ref={paramRef} className={styles.notifWrap}>
+            <div ref={paramRef}>
               <button
                 type="button"
-                onClick={() => setShowParametres((v) => !v)}
+                className={styles.iconBtn}
                 aria-label={t.parametres}
-                title={t.parametres}
-                className={`${styles.notifButton} ${
-                  showParametres ? styles.notifButtonOpen : ""
-                }`}
+                aria-expanded={showParametres}
+                onClick={() => setShowParametres((v) => !v)}
               >
-                <Settings size={20} strokeWidth={2.1} />
-                {!notifActive && <span className={styles.paramDot} />}
+                <Settings size={18} />
               </button>
 
               {showParametres && (
-                <div className={styles.paramPanel}>
-                  <div className={styles.paramHead}>
-                    <div className={styles.paramHeadTitle}>
-                      <Settings size={18} strokeWidth={2.2} />
-                      <strong>{t.parametres}</strong>
-                    </div>
-                    <button
-                      type="button"
-                      className={styles.notifClose}
-                      onClick={() => setShowParametres(false)}
-                      aria-label={t.fermer}
-                    >
-                      <X size={18} />
+                <div className={styles.popover} role="dialog" aria-label={t.parametres}>
+                  <div className={styles.cardHeader}>
+                    <strong>{t.parametres}</strong>
+                    <button type="button" className={styles.iconBtn} onClick={() => setShowParametres(false)}>
+                      <X size={15} />
                     </button>
                   </div>
 
-                  {/* Apparence */}
-                  <div className={styles.paramSection}>
-                    <div className={styles.paramSectionLabel}>
-                      <Sun size={15} strokeWidth={2.2} />
-                      <span>{t.apparence}</span>
-                    </div>
-                    <div className={styles.paramGroup}>
-                      <span className={styles.paramLabel}>{t.theme}</span>
-                      <div className={styles.paramOptions}>
-                        {[
-                          { value: "auto", label: t.auto, icon: <Monitor size={15} /> },
-                          { value: "clair", label: t.clair, icon: <Sun size={15} /> },
-                          { value: "sombre", label: t.sombre, icon: <Moon size={15} /> },
-                        ].map((opt) => (
-                          <button
-                            key={opt.value}
-                            type="button"
-                            onClick={() => setTheme(opt.value)}
-                            className={`${styles.paramOption} ${
-                              theme === opt.value ? styles.paramOptionActive : ""
-                            }`}
-                          >
-                            {opt.icon}
-                            {opt.label}
-                          </button>
-                        ))}
-                      </div>
+                  <div className={styles.settingGroup}>
+                    <span className={styles.settingLabel}>{t.theme}</span>
+                    <div className={styles.segmented}>
+                      <button
+                        type="button"
+                        className={`${styles.segBtn} ${theme === "clair" ? styles.segBtnActive : ""}`}
+                        onClick={() => setTheme("clair")}
+                      >
+                        <Sun size={14} /> {t.clair}
+                      </button>
+                      <button
+                        type="button"
+                        className={`${styles.segBtn} ${theme === "sombre" ? styles.segBtnActive : ""}`}
+                        onClick={() => setTheme("sombre")}
+                      >
+                        <Moon size={14} /> {t.sombre}
+                      </button>
+                      <button
+                        type="button"
+                        className={`${styles.segBtn} ${theme === "auto" ? styles.segBtnActive : ""}`}
+                        onClick={() => setTheme("auto")}
+                      >
+                        {t.auto}
+                      </button>
                     </div>
                   </div>
 
-                  {/* Langue */}
-                  <div className={styles.paramSection}>
-                    <div className={styles.paramSectionLabel}>
-                      <Languages size={15} strokeWidth={2.2} />
-                      <span>{t.langue}</span>
-                    </div>
-                    <div className={styles.paramOptions}>
+                  <div className={styles.settingGroup}>
+                    <span className={styles.settingLabel}>{t.langue}</span>
+                    <div className={styles.segmented}>
                       <button
                         type="button"
+                        className={`${styles.segBtn} ${langue === "fr" ? styles.segBtnActive : ""}`}
                         onClick={() => setLangue("fr")}
-                        className={`${styles.paramOption} ${
-                          langue === "fr" ? styles.paramOptionActive : ""
-                        }`}
                       >
-                        🇫🇷 {t.francais}
+                        {t.francais}
                       </button>
                       <button
                         type="button"
+                        className={`${styles.segBtn} ${langue === "en" ? styles.segBtnActive : ""}`}
                         onClick={() => setLangue("en")}
-                        className={`${styles.paramOption} ${
-                          langue === "en" ? styles.paramOptionActive : ""
-                        }`}
                       >
-                        🇬🇧 {t.anglais}
+                        {t.anglais}
                       </button>
                     </div>
                   </div>
 
-                  {/* Notifications */}
-                  <div className={styles.paramSection}>
-                    <div className={styles.paramSectionLabel}>
-                      {notifActive ? (
-                        <Bell size={15} strokeWidth={2.2} />
-                      ) : (
-                        <BellOff size={15} strokeWidth={2.2} />
-                      )}
-                      <span>{t.notifications}</span>
+                  <div className={styles.settingGroup}>
+                    <span className={styles.settingLabel}>{t.affichage}</span>
+                    <div className={styles.segmented}>
+                      <button
+                        type="button"
+                        className={`${styles.segBtn} ${densite === "confortable" ? styles.segBtnActive : ""}`}
+                        onClick={() => setDensite("confortable")}
+                      >
+                        <LayoutGrid size={14} /> {t.confortable}
+                      </button>
+                      <button
+                        type="button"
+                        className={`${styles.segBtn} ${densite === "compact" ? styles.segBtnActive : ""}`}
+                        onClick={() => setDensite("compact")}
+                      >
+                        <Rows3 size={14} /> {t.compact}
+                      </button>
                     </div>
+                  </div>
+
+                  <div className={styles.settingGroup}>
+                    <span className={styles.settingLabel}>{t.notifications}</span>
                     <button
                       type="button"
+                      className={`${styles.segBtn} ${notifActive ? styles.segBtnActive : ""}`}
                       onClick={() => setNotifActive((v) => !v)}
-                      className={`${styles.paramToggle} ${
-                        notifActive ? styles.paramToggleOn : ""
-                      }`}
                     >
-                      <span className={styles.paramToggleTrack}>
-                        <span className={styles.paramToggleKnob} />
-                      </span>
-                      <span className={styles.paramToggleText}>
-                        {notifActive ? t.notifOn : t.notifOff}
-                      </span>
+                      {notifActive ? t.notifOn : t.notifOff}
                     </button>
                   </div>
 
-                  {/* Affichage */}
-                  <div className={styles.paramSection}>
-                    <div className={styles.paramSectionLabel}>
-                      <LayoutGrid size={15} strokeWidth={2.2} />
-                      <span>{t.affichage}</span>
-                    </div>
-                    <div className={styles.paramOptions}>
-                      <button
-                        type="button"
-                        onClick={() => setDensite("confortable")}
-                        className={`${styles.paramOption} ${
-                          densite === "confortable" ? styles.paramOptionActive : ""
-                        }`}
-                      >
-                        <Rows3 size={15} />
-                        {t.confortable}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setDensite("compact")}
-                        className={`${styles.paramOption} ${
-                          densite === "compact" ? styles.paramOptionActive : ""
-                        }`}
-                      >
-                        <LayoutGrid size={15} />
-                        {t.compact}
-                      </button>
-                    </div>
-                  </div>
-
-                  <button
-                    type="button"
-                    className={styles.paramReset}
-                    onClick={resetParametres}
-                  >
+                  <button type="button" className={styles.btnSecondary} onClick={resetParametres}>
                     {t.reinitialiser}
                   </button>
                 </div>
               )}
             </div>
-
-            {/* Assistant */}
-            <button
-              type="button"
-              className={styles.topAssistantButton}
-              onClick={() => setChatOuvert(true)}
-            >
-              <IconeIA size={18} />
-              {t.assistant}
-              <span className={styles.assistantDot} />
-            </button>
-
-            {/* Profil topbar */}
-            <button
-              type="button"
-              className={styles.topProfileButton}
-              onClick={() => setShowProfil(true)}
-            >
-              <div className={styles.topbarUser}>
-                {photoAffichee ? (
-                  <img
-                    src={photoAffichee}
-                    alt="Profil"
-                    className={styles.avatarImg}
-                  />
-                ) : (
-                  <div className={styles.avatarSmall}>{initiale}</div>
-                )}
-                <div>
-                  <strong>{nomComplet}</strong>
-                  <span>Formateur</span>
-                </div>
-              </div>
-            </button>
           </div>
         </header>
 
-        <div className={styles.content}>
-          {/* Welcome */}
-          <section className={styles.welcome}>
-            <div className={styles.welcomeText}>
-              <span className={styles.welcomeTag}>{t.espace}</span>
-              <h2>{t.bienvenue}</h2>
-              <p>{t.bienvenueTxt}</p>
-              <div className={styles.welcomeActions}>
-                <button
-                  type="button"
-                  className={styles.welcomeButton}
-                  onClick={ouvrirFormulaireFormation}
-                >
-                  <Plus size={18} strokeWidth={2.2} />
-                  {t.creer}
-                </button>
-                <button
-                  type="button"
-                  className={styles.welcomeAssistantButton}
-                  onClick={() => setChatOuvert(true)}
-                >
-                  <IconeIA size={18} />
-                  {t.demanderIA}
-                </button>
-              </div>
-            </div>
-            <div className={styles.welcomeDecoration}>
-              <div className={styles.decorationCircle}>
-                <GraduationCap size={48} strokeWidth={1.6} />
-              </div>
-              <div className={styles.decorationText}>
-                <strong>Enseignez.</strong>
-                <strong>Partagez.</strong>
-                <strong>Faites progresser.</strong>
-              </div>
-            </div>
-          </section>
-
-          {erreur && (
-            <div className={styles.errorMessage}>
-              <AlertTriangle size={18} />
-              {erreur}
-              <button type="button" onClick={() => setErreur("")}>
-                <X size={16} />
-              </button>
-            </div>
-          )}
+        <main className={styles.content}>
           {succes && (
-            <div className={styles.successMessage}>
-              <CheckCircle2 size={18} />
-              {succes}
-              <button type="button" onClick={() => setSucces("")}>
-                <X size={16} />
+            <div className={styles.alertSuccess} role="status">
+              <span>{succes}</span>
+              <button type="button" className={styles.iconBtn} onClick={() => setSucces("")}>
+                <X size={14} />
+              </button>
+            </div>
+          )}
+          {erreur && (
+            <div className={styles.alertError} role="alert">
+              <span>{erreur}</span>
+              <button type="button" className={styles.iconBtn} onClick={() => setErreur("")}>
+                <X size={14} />
               </button>
             </div>
           )}
 
-          {/* Stats 1 */}
-          <section className={styles.statsGrid}>
-            <article className={styles.statCard}>
-              <div className={`${styles.statIcon} ${styles.blueIcon}`}>
-                <BookOpen size={22} strokeWidth={2} />
-              </div>
-              <div>
+          <section className={styles.heroBanner}>
+            <div>
+              <div className={styles.heroEyebrow}>{t.espace}</div>
+              <h2 className={styles.heroTitle}>{t.bienvenue}</h2>
+              <p className={styles.heroText}>{t.bienvenueTxt}</p>
+            </div>
+            <div className={styles.heroActions}>
+              <button type="button" className={styles.btnPrimary} onClick={ouvrirFormulaireFormation}>
+                <Plus size={16} />
+                <span>{t.creer}</span>
+              </button>
+              <button type="button" className={styles.btnSecondary} onClick={() => setChatOuvert(true)}>
+                <IconeIA size={17} />
+                <span>{t.demanderIA}</span>
+              </button>
+            </div>
+          </section>
+
+          <section className={styles.kpiGrid} aria-label="Indicateurs">
+            <div className={styles.kpiCard}>
+              <div className={styles.kpiTop}>
                 <span>{t.mesFormations}</span>
-                <strong>{chargement ? "—" : formations.length}</strong>
-                <small>{t.creees}</small>
+                <BookOpen size={17} />
               </div>
-            </article>
-            <article className={styles.statCard}>
-              <div className={`${styles.statIcon} ${styles.blueIcon}`}>
-                <Layers size={22} strokeWidth={2} />
+              <div className={styles.kpiValue}>{chargement ? "—" : formations.length}</div>
+              <div className={styles.kpiSub}>
+                {t.avecModules}: {formationsAvecModules} • {t.sansModule}: {formationsSansModules}
               </div>
-              <div>
+            </div>
+
+            <div className={styles.kpiCard}>
+              <div className={styles.kpiTop}>
                 <span>{t.mesModules}</span>
-                <strong>{chargement ? "—" : nombreModules}</strong>
-                <small>{t.modulesCrees}</small>
+                <Layers size={17} />
               </div>
-            </article>
-            <article className={styles.statCard}>
-              <div className={`${styles.statIcon} ${styles.orangeIcon}`}>
-                <CheckCircle2 size={22} strokeWidth={2} />
+              <div className={styles.kpiValue}>{chargement ? "—" : nombreModules}</div>
+              <div className={styles.kpiSub}>
+                {t.modulesCrees} • {t.organisees}: {formationsAvecModules}
               </div>
-              <div>
-                <span>{t.avecModules}</span>
-                <strong>{formationsAvecModules}</strong>
-                <small>{t.organisees}</small>
-              </div>
-            </article>
-            <article className={styles.statCard}>
-              <div className={`${styles.statIcon} ${styles.purpleIcon}`}>
-                <Plus size={22} strokeWidth={2} />
-              </div>
-              <div>
-                <span>{t.aCompleter}</span>
-                <strong>{formationsSansModules}</strong>
-                <small>{t.sansModule}</small>
-              </div>
-            </article>
-          </section>
+            </div>
 
-          {/* Stats 2 */}
-          <section className={styles.statsGrid}>
-            <article className={styles.statCard}>
-              <div className={`${styles.statIcon} ${styles.orangeIcon}`}>
-                <Clock size={22} strokeWidth={2} />
-              </div>
-              <div>
+            <div className={styles.kpiCard}>
+              <div className={styles.kpiTop}>
                 <span>{t.enCours}</span>
-                <strong>{nombreEnLigne}</strong>
-                <small>{t.enLigne}</small>
+                <Clock size={17} />
               </div>
-            </article>
-            <article className={styles.statCard}>
-              <div className={`${styles.statIcon} ${styles.blueIcon}`}>
-                <Eye size={22} strokeWidth={2} />
+              <div className={styles.kpiValue}>{nombreEnLigne}</div>
+              <div className={styles.kpiSub}>
+                {t.enLigne}: {nombreEnLigne} • {t.horsLigne}: {nombreHorsLigne}
               </div>
-              <div>
-                <span>{t.horsLigne}</span>
-                <strong>{nombreHorsLigne}</strong>
-                <small>{t.activite}</small>
-              </div>
-            </article>
-            <article className={styles.statCard}>
-              <div className={`${styles.statIcon} ${styles.blueIcon}`}>
-                <CheckCircle2 size={22} strokeWidth={2} />
-              </div>
-              <div>
+            </div>
+
+            <div className={styles.kpiCard}>
+              <div className={styles.kpiTop}>
                 <span>{t.reussis}</span>
-                <strong>{tentativesReussies.length}</strong>
-                <small>{t.tentativesReussies}</small>
+                <CheckCircle2 size={17} />
               </div>
-            </article>
-            <article className={styles.statCard}>
-              <div className={`${styles.statIcon} ${styles.orangeIcon}`}>
-                <Award size={22} strokeWidth={2} />
+              <div className={styles.kpiValue}>{tentativesReussies.length}</div>
+              <div className={styles.kpiSub}>
+                {t.aExaminer}: {certificatsEnAttente.length} {t.demandes.toLowerCase()}
               </div>
-              <div>
-                <span>{t.aExaminer}</span>
-                <strong>{certificatsEnAttente.length}</strong>
-                <small>{t.demandes}</small>
-              </div>
-            </article>
-          </section>
-
-          {/* Formulaire création */}
-          {afficherFormFormation && (
-            <form className={styles.creationForm} onSubmit={creerFormation}>
-              <div className={styles.formHeading}>
-                <div>
-                  <h3>Créer une formation</h3>
-                  <p>Renseignez les informations de votre nouvelle formation.</p>
-                </div>
-                <button
-                  type="button"
-                  className={styles.closeButton}
-                  onClick={() => setAfficherFormFormation(false)}
-                >
-                  <X size={18} />
-                </button>
-              </div>
-              <div className={styles.formGrid}>
-                <label className={styles.fullWidth}>
-                  Titre de la formation *
-                  <input
-                    type="text"
-                    value={formationEnCours.titre}
-                    onChange={(e) =>
-                      setFormationEnCours((p) => ({ ...p, titre: e.target.value }))
-                    }
-                    placeholder="Ex : Développement web avec React"
-                    required
-                  />
-                </label>
-                <label className={styles.fullWidth}>
-                  Description
-                  <textarea
-                    value={formationEnCours.description}
-                    onChange={(e) =>
-                      setFormationEnCours((p) => ({
-                        ...p,
-                        description: e.target.value,
-                      }))
-                    }
-                    placeholder="Décrivez brièvement cette formation..."
-                    rows={3}
-                  />
-                </label>
-                <label>
-                  Date de début *
-                  <input
-                    type="date"
-                    value={formationEnCours.dateDebut}
-                    onChange={(e) =>
-                      setFormationEnCours((p) => ({
-                        ...p,
-                        dateDebut: e.target.value,
-                      }))
-                    }
-                    required
-                  />
-                </label>
-                <label>
-                  Date de fin
-                  <input
-                    type="date"
-                    value={formationEnCours.dateFin}
-                    min={formationEnCours.dateDebut || undefined}
-                    onChange={(e) =>
-                      setFormationEnCours((p) => ({
-                        ...p,
-                        dateFin: e.target.value,
-                      }))
-                    }
-                  />
-                </label>
-              </div>
-              <div className={styles.formActions}>
-                <button
-                  type="button"
-                  className={styles.cancelButton}
-                  onClick={() => setAfficherFormFormation(false)}
-                >
-                  Annuler
-                </button>
-                <button
-                  type="submit"
-                  className={styles.primaryButton}
-                  disabled={creationFormation}
-                >
-                  {creationFormation ? "Création..." : "Créer la formation"}
-                </button>
-              </div>
-            </form>
-          )}
-
-          {/* Accès rapide */}
-          <section className={styles.quickSection}>
-            <div className={styles.sectionHeading}>
-              <div>
-                <span className={styles.sectionEyebrow}>{t.accesRapide}</span>
-                <h2>{t.gererActivites}</h2>
-              </div>
-            </div>
-            <div className={styles.quickGrid}>
-              <Link
-                href="/dashboard/formateur/formations"
-                className={styles.quickCard}
-              >
-                <div className={styles.quickIcon}>
-                  <BookOpen size={22} strokeWidth={2} />
-                </div>
-                <div>
-                  <strong>{t.formations}</strong>
-                  <span>{formations.length} formation(s)</span>
-                </div>
-                <span className={styles.quickArrow}>
-                  <ArrowRight size={18} />
-                </span>
-              </Link>
-              <Link
-                href="/dashboard/formateur/modules"
-                className={styles.quickCard}
-              >
-                <div className={styles.quickIcon}>
-                  <Layers size={22} strokeWidth={2} />
-                </div>
-                <div>
-                  <strong>{t.modules}</strong>
-                  <span>Organiser les contenus</span>
-                </div>
-                <span className={styles.quickArrow}>
-                  <ArrowRight size={18} />
-                </span>
-              </Link>
-              <Link href="/dashboard/formateur/quiz" className={styles.quickCard}>
-                <div className={styles.quickIcon}>
-                  <FileText size={22} strokeWidth={2} />
-                </div>
-                <div>
-                  <strong>{t.quiz}</strong>
-                  <span>Préparer des évaluations</span>
-                </div>
-                <span className={styles.quickArrow}>
-                  <ArrowRight size={18} />
-                </span>
-              </Link>
-              <Link
-                href="/dashboard/formateur/tentatives"
-                className={styles.quickCard}
-              >
-                <div className={styles.quickIcon}>
-                  <Clock size={22} strokeWidth={2} />
-                </div>
-                <div>
-                  <strong>{t.tentatives}</strong>
-                  <span>Suivre les quiz</span>
-                </div>
-                <span className={styles.quickArrow}>
-                  <ArrowRight size={18} />
-                </span>
-              </Link>
-              <Link
-                href="/dashboard/formateur/certificats"
-                className={styles.quickCard}
-              >
-                <div className={styles.quickIcon}>
-                  <Trophy size={22} strokeWidth={2} />
-                </div>
-                <div>
-                  <strong>{t.certifs}</strong>
-                  <span>
-                    {certificatsEnAttente.length} en attente ·{" "}
-                    {certificatsValides.length} validé(s)
-                  </span>
-                </div>
-                <span className={styles.quickArrow}>
-                  <ArrowRight size={18} />
-                </span>
-              </Link>
-              <button
-                type="button"
-                className={styles.quickCard}
-                onClick={() => setChatOuvert(true)}
-              >
-                <div className={styles.quickIcon}>
-                  <IconeIA size={22} />
-                </div>
-                <div>
-                  <strong>{t.assistant}</strong>
-                  <span>Générer une formation, un module ou un quiz</span>
-                </div>
-                <span className={styles.quickArrow}>
-                  <ArrowRight size={18} />
-                </span>
-              </button>
             </div>
           </section>
 
-          {/* Aperçu formations */}
-          <section className={styles.formationsSection}>
-            <div className={styles.sectionHeading}>
-              <div>
-                <span className={styles.sectionEyebrow}>Votre contenu</span>
-                <h2>{t.apercu}</h2>
-                <p>{t.dernieres3}</p>
+          <section className={styles.twoCol}>
+            <div className={styles.card}>
+              <div className={styles.cardHeader}>
+                <div>
+                  <h3 className={styles.cardTitle}>{t.apercu}</h3>
+                  <p className={styles.cardSub}>{t.dernieres3}</p>
+                </div>
+                <Link href="/dashboard/formateur/formations" className={styles.linkAction}>
+                  {t.toutVoir}
+                </Link>
               </div>
-              <Link
-                href="/dashboard/formateur/formations"
-                className={styles.primaryButton}
-              >
-                {t.toutVoir}
-              </Link>
-            </div>
 
-            <div className={styles.listToolbar}>
-              <div>
-                <strong>{t.rechercheRapide}</strong>
-                <span>{formations.length} formation(s)</span>
-              </div>
-              <div className={styles.searchWrap}>
-                <Search size={16} strokeWidth={2} />
+              <div className={styles.searchBox}>
+                <Search size={16} className={styles.searchIcon} />
                 <input
                   type="search"
                   className={styles.searchInput}
@@ -2050,395 +1385,279 @@ export default function FormateurDashboard() {
                   onChange={(e) => setRecherche(e.target.value)}
                 />
               </div>
+
+              {chargement ? (
+                <div className={styles.emptyState}>Chargement...</div>
+              ) : apercuFormations.length === 0 ? (
+                <div className={styles.emptyState}>Aucune formation trouvée.</div>
+              ) : (
+                <div className={styles.courseList}>
+                  {apercuFormations.map((f) => {
+                    const actif = estActif(f);
+                    const nbMods = obtenirModules(f.numFormation).length;
+                    return (
+                      <article key={f.numFormation} className={styles.courseItem}>
+                        <div className={styles.courseTop}>
+                          <div>
+                            <h4 className={styles.courseTitle}>{f.titre}</h4>
+                            {f.description && <p className={styles.courseDesc}>{f.description}</p>}
+                          </div>
+                          <span className={actif ? styles.pillOk : styles.pillWarn}>
+                            {actif ? t.contenuDispo : t.desactivee}
+                          </span>
+                        </div>
+
+                        <div className={styles.courseMetaRow}>
+                          <span>
+                            {nbMods} module(s) • {formaterDate(f.dateDebut, langue)} →{" "}
+                            {formaterDate(f.dateFin, langue)}
+                          </span>
+
+                          <div className={styles.courseActions}>
+                            <Link
+                              href={`/dashboard/formateur/formations/${f.numFormation}`}
+                              className={styles.linkAction}
+                            >
+                              {t.gererFormation}
+                            </Link>
+                            <button
+                              type="button"
+                              className={styles.btnDangerSoft}
+                              disabled={!actif}
+                              title={!actif ? t.suppBloquee : t.supprimer}
+                              onClick={() => supprimerFormation(f.numFormation)}
+                            >
+                              <Trash2 size={13} />
+                              <span>{t.supprimer}</span>
+                            </button>
+                          </div>
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+              )}
             </div>
 
-            {chargement ? (
-              <div className={styles.loadingState}>
-                <div className={styles.loader} />
-                <p>Chargement...</p>
-              </div>
-            ) : formationsFiltrees.length === 0 ? (
-              <div className={styles.emptyState}>
-                <div className={styles.emptyIcon}>
-                  <BookOpen size={44} strokeWidth={1.6} />
+            <div className={styles.card}>
+              <div className={styles.cardHeader}>
+                <div>
+                  <h3 className={styles.cardTitle}>{t.dernieresTentatives}</h3>
+                  <p className={styles.cardSub}>{t.tentatives}</p>
                 </div>
-                <h3>
-                  {recherche
-                    ? "Aucune formation trouvée"
-                    : "Vous n'avez pas encore de formation"}
-                </h3>
-                <p>
-                  {recherche
-                    ? "Essayez avec un autre mot-clé."
-                    : "Commencez par créer votre première formation."}
-                </p>
-                {!recherche && (
-                  <button
-                    type="button"
-                    className={styles.primaryButton}
-                    onClick={ouvrirFormulaireFormation}
-                  >
-                    + Créer ma première formation
-                  </button>
-                )}
+                <Link href="/dashboard/formateur/tentatives" className={styles.linkAction}>
+                  {t.toutVoir}
+                </Link>
               </div>
-            ) : (
-              <div className={styles.formationList}>
-                {formationsFiltrees.slice(0, 3).map((formation) => {
-                  const mods = obtenirModules(formation.numFormation);
-                  const actif = estActif(formation);
-                  return (
-                    <article
-                      className={styles.formationCard}
-                      key={formation.numFormation}
-                    >
-                      <div className={styles.formationCardHeader}>
-                        <div className={styles.formationTitleGroup}>
-                          <div className={styles.formationIcon}>
-                            <BookOpen size={20} strokeWidth={2} />
-                          </div>
-                          <div>
-                            <h3>{formation.titre}</h3>
-                            <span>Formation #{formation.numFormation}</span>
+
+              {dernieresTentatives.length === 0 ? (
+                <div className={styles.emptyState}>{t.aucuneTentative}</div>
+              ) : (
+                <div className={styles.attemptList}>
+                  {dernieresTentatives.map((tp, idx) => {
+                    const etat = obtenirEtatTentative(tp);
+                    const reussi = tentativeReussie(tp);
+                    return (
+                      <div key={tp.idTentative ?? idx} className={styles.attemptRow}>
+                        <div>
+                          <div style={{ fontWeight: 600 }}>{obtenirNomApprenant(tp)}</div>
+                          <div className={styles.cardSub}>
+                            {formaterHeure(tp.derniereActivite || tp.createdAt)}
                           </div>
                         </div>
                         <span
-                          className={`${styles.statusBadge} ${
-                            !actif
-                              ? styles.statusPending
-                              : mods.length > 0
-                              ? styles.statusReady
-                              : styles.statusPending
-                          }`}
-                        >
-                          {!actif
-                            ? t.desactivee
-                            : mods.length > 0
-                            ? t.contenuDispo
-                            : t.aCompleter}
-                        </span>
-                      </div>
-                      <p className={styles.formationDescription}>
-                        {formation.description || "Aucune description."}
-                      </p>
-                      <div className={styles.formationMeta}>
-                        <span>
-                          <strong>Début :</strong>{" "}
-                          {formaterDate(formation.dateDebut, langue)}
-                        </span>
-                        <span>
-                          <strong>Fin :</strong>{" "}
-                          {formaterDate(formation.dateFin, langue)}
-                        </span>
-                        <span>
-                          <strong>{mods.length}</strong> module(s)
-                        </span>
-                      </div>
-                      <div className={styles.formationFooter}>
-                        <Link
-                          href="/dashboard/formateur/formations"
-                          className={styles.manageLink}
-                        >
-                          {t.gererFormation}
-                        </Link>
-                        <button
-                          type="button"
-                          className={styles.deleteFormationButton}
-                          onClick={() =>
-                            supprimerFormation(formation.numFormation)
+                          className={
+                            etat === "en_ligne"
+                              ? styles.pillOk
+                              : reussi
+                              ? styles.pillOk
+                              : styles.pillMuted
                           }
-                          disabled={!actif}
                         >
-                          {!actif ? t.suppBloquee : t.supprimer}
-                        </button>
-                      </div>
-                    </article>
-                  );
-                })}
-              </div>
-            )}
-          </section>
-
-          {/* Dernières tentatives */}
-          <section className={styles.formationsSection}>
-            <div className={styles.sectionHeading}>
-              <div>
-                <span className={styles.sectionEyebrow}>Suivi des apprenants</span>
-                <h2>{t.dernieresTentatives}</h2>
-                <p>
-                  {nombreEnLigne} en ligne · {nombreHorsLigne} hors ligne
-                </p>
-              </div>
-              <Link
-                href="/dashboard/formateur/tentatives"
-                className={styles.primaryButton}
-              >
-                {t.toutVoir}
-              </Link>
-            </div>
-            <div className={styles.lessonList}>
-              {tentatives.length === 0 ? (
-                <div className={styles.noLessons}>{t.aucuneTentative}</div>
-              ) : (
-                tentatives.slice(0, 3).map((tt, i) => {
-                  const etat = obtenirEtatTentative(tt);
-                  return (
-                    <div
-                      className={styles.lessonItem}
-                      key={tt.idTentative ?? i}
-                    >
-                      <div className={styles.lessonInfo}>
-                        <strong>{obtenirNomApprenant(tt)}</strong>
-                        <span>
-                          Question {tt.questionActuelle ?? "—"} ·{" "}
-                          {tt.nbReponsesDonnees ?? 0} réponse(s) ·{" "}
-                          {formaterHeure(tt.derniereActivite)}
+                          {etat === "en_ligne"
+                            ? t.enLigne
+                            : tp.statut === "terminee"
+                            ? reussi
+                              ? "Réussi"
+                              : "Terminée"
+                            : t.horsLigne}
                         </span>
                       </div>
-                      <span
-                        className={`${styles.statusBadge} ${
-                          etat === "hors_ligne"
-                            ? styles.statusPending
-                            : styles.statusReady
-                        }`}
-                      >
-                        {etat === "en_ligne"
-                          ? "En ligne"
-                          : etat === "hors_ligne"
-                          ? "A quitté l'onglet"
-                          : `Terminée${
-                              tt.score != null ? ` (${tt.score}%)` : ""
-                            }`}
-                      </span>
-                    </div>
-                  );
-                })
+                    );
+                  })}
+                </div>
               )}
             </div>
           </section>
+        </main>
+      </div>
 
-          <footer className={styles.footer}>
-            <span>Learning Pro</span>
-            <span>Votre espace de formation et d&apos;apprentissage</span>
-          </footer>
-        </div>
-      </main>
-
-      {/* Bottom nav mobile */}
-      <nav className={styles.bottomNav}>
-        <Link
-          href="/dashboard/formateur"
-          className={`${styles.bottomNavLink} ${estActifLien(
-            "/dashboard/formateur"
-          )}`}
-        >
-          <LayoutDashboard size={20} />
-          <span>Accueil</span>
-        </Link>
-        <Link
-          href="/dashboard/formateur/formations"
-          className={`${styles.bottomNavLink} ${estActifLien(
-            "/dashboard/formateur/formations"
-          )}`}
-        >
-          <BookOpen size={20} />
-          <span>Formations</span>
-        </Link>
-        <Link
-          href="/dashboard/formateur/modules"
-          className={`${styles.bottomNavLink} ${estActifLien(
-            "/dashboard/formateur/modules"
-          )}`}
-        >
-          <Layers size={20} />
-          <span>Modules</span>
-        </Link>
-        <Link
-          href="/dashboard/formateur/quiz"
-          className={`${styles.bottomNavLink} ${estActifLien(
-            "/dashboard/formateur/quiz"
-          )}`}
-        >
-          <FileText size={20} />
-          <span>Quiz</span>
-        </Link>
-        <Link
-          href="/dashboard/formateur/certificats"
-          className={`${styles.bottomNavLink} ${estActifLien(
-            "/dashboard/formateur/certificats"
-          )}`}
-        >
-          <Trophy size={20} />
-          <span>Certificats</span>
-        </Link>
-        <button
-          type="button"
-          className={`${styles.bottomNavLink} ${
-            chatOuvert ? styles.active : ""
-          }`}
-          onClick={() => setChatOuvert(true)}
-        >
-          <IconeIA size={20} />
-          <span>Assistant</span>
-        </button>
-      </nav>
-
-      {/* Modale profil */}
-      {showProfil && (
+      {/* Modal Création Formation */}
+      {afficherFormFormation && (
         <div
-          className={styles.profilOverlay}
-          onClick={() => setShowProfil(false)}
+          className={styles.modalBackdrop}
+          role="dialog"
+          aria-modal="true"
+          aria-label={t.creer}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setAfficherFormFormation(false);
+          }}
         >
-          <div
-            className={styles.profilModal}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <button
-              type="button"
-              className={styles.profilClose}
-              onClick={() => setShowProfil(false)}
-            >
-              <X size={20} />
-            </button>
-            <div className={styles.profilHeader}>
-              <div className={styles.profilPhotoWrap}>
-                {photoAffichee ? (
-                  <img
-                    src={photoAffichee}
-                    alt="Profil"
-                    className={styles.profilPhoto}
-                  />
-                ) : (
-                  <div className={styles.profilAvatar}>{initiale}</div>
-                )}
-                <button
-                  type="button"
-                  className={styles.profilCamera}
-                  onClick={() => fileRef.current?.click()}
-                >
-                  <Camera size={16} />
-                </button>
+          <form className={styles.modalCard} onSubmit={creerFormation}>
+            <div className={styles.cardHeader}>
+              <h3 className={styles.cardTitle}>{t.creer}</h3>
+              <button type="button" className={styles.iconBtn} onClick={() => setAfficherFormFormation(false)}>
+                <X size={16} />
+              </button>
+            </div>
+
+            <div className={styles.formField}>
+              <label htmlFor="titre-formation">Titre *</label>
+              <input
+                id="titre-formation"
+                type="text"
+                className={styles.input}
+                value={formationEnCours.titre}
+                onChange={(e) => setFormationEnCours((p) => ({ ...p, titre: e.target.value }))}
+                required
+              />
+            </div>
+
+            <div className={styles.formField}>
+              <label htmlFor="desc-formation">Description</label>
+              <textarea
+                id="desc-formation"
+                className={styles.textarea}
+                value={formationEnCours.description}
+                onChange={(e) => setFormationEnCours((p) => ({ ...p, description: e.target.value }))}
+              />
+            </div>
+
+            <div className={styles.grid2}>
+              <div className={styles.formField}>
+                <label htmlFor="date-debut">Date de début *</label>
                 <input
-                  ref={fileRef}
-                  type="file"
-                  accept="image/*"
-                  hidden
-                  onChange={changerPhoto}
+                  id="date-debut"
+                  type="date"
+                  className={styles.input}
+                  value={formationEnCours.dateDebut}
+                  onChange={(e) => setFormationEnCours((p) => ({ ...p, dateDebut: e.target.value }))}
+                  required
                 />
               </div>
-              <h2>{nomComplet}</h2>
-              <span className={styles.profilRole}>Formateur</span>
-            </div>
-            <div className={styles.profilInfos}>
-              <div className={styles.profilRow}>
-                <User size={18} />
-                <div>
-                  <small>Nom complet</small>
-                  <strong>{nomComplet}</strong>
-                </div>
-              </div>
-              <div className={styles.profilRow}>
-                <Mail size={18} />
-                <div>
-                  <small>Adresse email</small>
-                  <strong>{emailFormateur || "Non renseignée"}</strong>
-                </div>
-              </div>
-              <div className={styles.profilRow}>
-                <GraduationCap size={18} />
-                <div>
-                  <small>Rôle</small>
-                  <strong>Formateur</strong>
-                </div>
-              </div>
-              <div className={styles.profilRow}>
-                <BookOpen size={18} />
-                <div>
-                  <small>Formations créées</small>
-                  <strong>{formations.length}</strong>
-                </div>
-              </div>
-              <div className={styles.profilRow}>
-                <Layers size={18} />
-                <div>
-                  <small>Modules créés</small>
-                  <strong>{nombreModules}</strong>
-                </div>
+              <div className={styles.formField}>
+                <label htmlFor="date-fin">Date de fin</label>
+                <input
+                  id="date-fin"
+                  type="date"
+                  className={styles.input}
+                  value={formationEnCours.dateFin}
+                  onChange={(e) => setFormationEnCours((p) => ({ ...p, dateFin: e.target.value }))}
+                />
               </div>
             </div>
-            <Link
-              href="/dashboard/formateur/profil"
-              className={styles.profilFullButton}
-            >
-              Voir mon profil complet
-            </Link>
-            <button
-              type="button"
-              className={styles.profilLogout}
-              onClick={fermerSession}
-            >
-              <LogOut size={18} /> Se déconnecter
-            </button>
+
+            <div className={styles.courseActions} style={{ justifyContent: "flex-end", marginTop: 6 }}>
+              <button type="button" className={styles.btnSecondary} onClick={() => setAfficherFormFormation(false)}>
+                {t.fermer}
+              </button>
+              <button type="submit" className={styles.btnPrimary} disabled={creationFormation}>
+                {creationFormation ? "Création..." : t.creer}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Modal Profil */}
+      {showProfil && (
+        <div
+          className={styles.modalBackdrop}
+          role="dialog"
+          aria-modal="true"
+          aria-label={t.profil}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowProfil(false);
+          }}
+        >
+          <div className={styles.modalCard}>
+            <div className={styles.cardHeader}>
+              <h3 className={styles.cardTitle}>{t.profil}</h3>
+              <button type="button" className={styles.iconBtn} onClick={() => setShowProfil(false)}>
+                <X size={16} />
+              </button>
+            </div>
+
+            <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
+              {photoAffichee ? (
+                <img
+                  src={photoAffichee}
+                  alt={nomComplet}
+                  className={styles.avatar}
+                  style={{ width: 56, height: 56 }}
+                />
+              ) : (
+                <div className={styles.avatar} style={{ width: 56, height: 56, fontSize: "1.2rem" }}>
+                  {initiale}
+                </div>
+              )}
+              <div>
+                <div style={{ fontWeight: 700, fontSize: "1rem" }}>{nomComplet}</div>
+                {emailFormateur && <div className={styles.cardSub}>{emailFormateur}</div>}
+                <button
+                  type="button"
+                  className={styles.btnSecondary}
+                  style={{ marginTop: 8 }}
+                  onClick={() => fileRef.current?.click()}
+                >
+                  <Camera size={15} />
+                  <span>Changer la photo</span>
+                </button>
+                <input ref={fileRef} type="file" accept="image/*" hidden onChange={changerPhoto} />
+              </div>
+            </div>
           </div>
         </div>
       )}
 
-      {/* FAB Assistant */}
-      {!chatOuvert && (
-        <button
-          type="button"
-          className={styles.chatFab}
-          onClick={() => setChatOuvert(true)}
-        >
-          <span className={styles.aiBadge}>
-            <IconeIA size={22} />
-          </span>
-          <span>{t.assistant}</span>
-          <span className={styles.chatFabDot} />
-        </button>
-      )}
+      {/* Assistant IA */}
+      <button type="button" className={styles.aiFab} onClick={() => setChatOuvert((v) => !v)}>
+        <IconeIA size={19} />
+        <span>{t.assistant}</span>
+      </button>
 
-      {/* Chat IA */}
       {chatOuvert && (
-        <div className={styles.chatBox}>
-          <div className={styles.chatHeader}>
-            <div className={styles.chatHeaderTitle}>
-              <span className={styles.chatHeaderIcon}>
-                <IconeIA size={22} />
-              </span>
-              <div>
-                <strong>{t.assistant}</strong>
-                <small>Formation • Module • Quiz</small>
-              </div>
+        <aside className={styles.aiDrawer} aria-label={t.assistant}>
+          <div className={styles.aiHeader}>
+            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <IconeIA size={18} />
+              <strong>{t.assistant}</strong>
             </div>
             <div style={{ display: "flex", gap: 6 }}>
               <button
                 type="button"
-                onClick={effacerHistoriqueIA}
+                className={styles.btnSecondary}
+                style={{ padding: "5px 8px", fontSize: "0.75rem" }}
                 disabled={effacementHistorique}
-                className={styles.chatClose}
-                title="Effacer"
+                onClick={effacerHistoriqueIA}
               >
                 Effacer
               </button>
-              <button
-                type="button"
-                onClick={() => setChatOuvert(false)}
-                className={styles.chatClose}
-              >
-                <X size={18} />
+              <button type="button" className={styles.iconBtn} onClick={() => setChatOuvert(false)}>
+                <X size={15} />
               </button>
             </div>
           </div>
 
-          <div className={styles.chatFormationSelect}>
-            <label>Formation concernée</label>
+          <div style={{ padding: "8px 12px", borderBottom: "1px solid var(--border)" }}>
             <select
+              aria-label="Formation cible"
+              className={styles.select}
               value={formationCibleIA}
               onChange={(e) => setFormationCibleIA(e.target.value)}
             >
-              <option value="">Aucune (nouvelle formation)</option>
-              {formations.filter(estActif).map((f) => (
+              <option value="">Formation cible (optionnel)</option>
+              {formations.map((f) => (
                 <option key={f.numFormation} value={f.numFormation}>
                   {f.titre}
                 </option>
@@ -2446,163 +1665,105 @@ export default function FormateurDashboard() {
             </select>
           </div>
 
-          <div className={styles.chatMessages}>
+          <div className={styles.aiMessages}>
             {messages.map((m, i) => (
-              <div
-                key={i}
-                className={m.role === "moi" ? styles.msgMoi : styles.msgIA}
-              >
+              <div key={i} className={m.role === "moi" ? styles.msgMoi : styles.msgIa}>
                 {m.texte}
               </div>
             ))}
-            {chatLoading && <div className={styles.msgIA}>L&apos;IA écrit...</div>}
+            {chatLoading && <div className={styles.msgIa}>Réflexion en cours...</div>}
+            {progressionIA && <div className={styles.msgIa}>{progressionIA}</div>}
             <div ref={chatFinRef} />
           </div>
 
           {derniereFormationIA && (
-            <div className={styles.chatAction}>
-              <p>
-                Formation prête : <strong>{derniereFormationIA.titre}</strong> —{" "}
-                {normaliserModulesIA(derniereFormationIA).length} module(s)
-              </p>
-              {!creationIA && (
-                <div className={styles.chatActionOptions}>
-                  <label>
-                    <input
-                      type="checkbox"
-                      checked={quizFinalAuto}
-                      onChange={(e) => setQuizFinalAuto(e.target.checked)}
-                    />
-                    Générer aussi le quiz final
-                  </label>
-                  {quizFinalAuto && (
-                    <div className={styles.chatQuizOptions}>
-                      <input
-                        type="number"
-                        min={3}
-                        max={30}
-                        value={nbQuestionsFinal}
-                        onChange={(e) => setNbQuestionsFinal(e.target.value)}
-                      />
-                      <span>questions</span>
-                      <select
-                        value={difficulteFinal}
-                        onChange={(e) => setDifficulteFinal(e.target.value)}
-                      >
-                        <option value="mixte">Mixte</option>
-                        <option value="facile">Facile</option>
-                        <option value="moyen">Moyen</option>
-                        <option value="difficile">Difficile</option>
-                      </select>
-                    </div>
-                  )}
-                </div>
-              )}
-              {creationIA && (
-                <p style={{ color: "#4a6b8a" }}>{progressionIA}</p>
-              )}
-              <button
-                type="button"
-                onClick={utiliserFormationIA}
-                disabled={creationIA}
-                className={styles.primaryButton}
-              >
-                {creationIA ? "Création en cours..." : "Utiliser cette formation"}
+            <div className={styles.aiActionBox}>
+              <div>
+                <strong>Formation proposée :</strong> {derniereFormationIA.titre}
+              </div>
+              <label style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                <input
+                  type="checkbox"
+                  checked={quizFinalAuto}
+                  onChange={(e) => setQuizFinalAuto(e.target.checked)}
+                />
+                <span>Générer quiz final</span>
+                <input
+                  type="number"
+                  min={3}
+                  max={30}
+                  value={nbQuestionsFinal}
+                  onChange={(e) => setNbQuestionsFinal(Number(e.target.value))}
+                  style={{ width: 52 }}
+                />
+                <select value={difficulteFinal} onChange={(e) => setDifficulteFinal(e.target.value)}>
+                  <option value="facile">Facile</option>
+                  <option value="mixte">Mixte</option>
+                  <option value="difficile">Difficile</option>
+                </select>
+              </label>
+              <button type="button" className={styles.btnPrimary} disabled={creationIA} onClick={utiliserFormationIA}>
+                Créer cette formation
               </button>
             </div>
           )}
 
           {dernierModuleIA && (
-            <div className={styles.chatAction}>
-              <p>
-                Module prêt :{" "}
-                <strong>
-                  {dernierModuleIA.titreModule || dernierModuleIA.titre}
-                </strong>
-              </p>
-              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                <button
-                  type="button"
-                  onClick={ajouterModuleIAALaFormation}
-                  disabled={creationIA || !formationCibleIA}
-                  className={styles.primaryButton}
-                >
-                  Ajouter à la formation choisie
+            <div className={styles.aiActionBox}>
+              <div>
+                <strong>Module proposé :</strong> {dernierModuleIA.titreModule || dernierModuleIA.titre}
+              </div>
+              <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                <button type="button" className={styles.btnPrimary} disabled={creationIA} onClick={ajouterModuleIAALaFormation}>
+                  Ajouter ici
                 </button>
-                <button
-                  type="button"
-                  onClick={utiliserModuleIA}
-                  className={styles.primaryButton}
-                >
-                  Utiliser ce module
+                <button type="button" className={styles.btnSecondary} onClick={utiliserModuleIA}>
+                  Ouvrir éditeur
                 </button>
               </div>
             </div>
           )}
 
           {dernierQuizIA && (
-            <div className={styles.chatAction}>
-              <p>
-                Quiz prêt : <strong>{dernierQuizIA.length} questions</strong>
-              </p>
-              <button
-                type="button"
-                onClick={utiliserQuizIA}
-                className={styles.primaryButton}
-              >
-                Utiliser dans un quiz
+            <div className={styles.aiActionBox}>
+              <div>
+                <strong>Quiz généré :</strong> {Array.isArray(dernierQuizIA) ? dernierQuizIA.length : 0} question(s)
+              </div>
+              <button type="button" className={styles.btnPrimary} onClick={utiliserQuizIA}>
+                Utiliser ce quiz
               </button>
             </div>
           )}
 
-          {dernierQuizFinalIA &&
-            (() => {
-              const qs = dernierQuizFinalIA.questions || [];
-              const nb = (d) => qs.filter((q) => q.difficulte === d).length;
-              const f = formations.find(
-                (x) =>
-                  String(x.numFormation) ===
-                  String(dernierQuizFinalIA.numFormation)
-              );
-              return (
-                <div className={styles.chatAction}>
-                  <p>
-                    Quiz final prêt
-                    {f ? (
-                      <span>
-                        {" "}
-                        pour <strong>{f.titre}</strong>
-                      </span>
-                    ) : null}{" "}
-                    : <strong>{qs.length} questions</strong> ({nb("facile")}{" "}
-                    facile(s), {nb("moyen")} moyenne(s), {nb("difficile")}{" "}
-                    difficile(s))
-                  </p>
-                  <button
-                    type="button"
-                    onClick={enregistrerQuizFinalIA}
-                    disabled={enregistrementIA}
-                    className={styles.primaryButton}
-                  >
-                    {enregistrementIA
-                      ? "Enregistrement..."
-                      : "Enregistrer comme quiz final"}
-                  </button>
-                </div>
-              );
-            })()}
+          {dernierQuizFinalIA && (
+            <div className={styles.aiActionBox}>
+              <div>
+                <strong>Quiz final prêt</strong>
+              </div>
+              <button
+                type="button"
+                className={styles.btnPrimary}
+                disabled={enregistrementIA}
+                onClick={enregistrerQuizFinalIA}
+              >
+                Enregistrer le quiz final
+              </button>
+            </div>
+          )}
 
-          <form onSubmit={envoyerMessageChat} className={styles.chatForm}>
+          <form className={styles.aiForm} onSubmit={envoyerMessageChat}>
             <input
+              type="text"
+              className={styles.input}
+              placeholder="Posez une question..."
               value={message}
               onChange={(e) => setMessage(e.target.value)}
-              placeholder="Ex : Crée une formation sur Python..."
             />
-            <button type="submit" disabled={chatLoading}>
-              <Send size={18} />
+            <button type="submit" className={styles.btnPrimary} disabled={chatLoading || !message.trim()}>
+              <Send size={15} />
             </button>
           </form>
-        </div>
+        </aside>
       )}
     </div>
   );
