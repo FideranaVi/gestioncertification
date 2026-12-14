@@ -17,6 +17,7 @@ import {
   AlertTriangle,
   X,
   FileText,
+  ListChecks,
 } from "lucide-react";
 import styles from "./quiz.module.css";
 
@@ -111,6 +112,35 @@ function estQuiz(quiz) {
   );
 }
 
+// Nombre de questions : supporte toutes les formes que le backend peut renvoyer
+function obtenirNombreQuestions(quiz) {
+  if (!quiz) return null;
+  const candidats = [
+    quiz.nombreQuestions,
+    quiz.nbQuestions,
+    quiz.nombreDeQuestions,
+    quiz.totalQuestions,
+    quiz.nbQuestion,
+    quiz.countQuestions,
+    quiz.nombre_questions,
+  ];
+  for (const v of candidats) {
+    const n = Number(v);
+    if (Number.isFinite(n) && n >= 0) return n;
+  }
+  const listes = [quiz.questions, quiz.Question, quiz.question, quiz.listeQuestions];
+  for (const liste of listes) {
+    if (Array.isArray(liste)) return liste.length;
+  }
+  return null;
+}
+
+function formaterNombreQuestions(quiz) {
+  const n = obtenirNombreQuestions(quiz);
+  if (n === null) return "— questions";
+  return `${n} question${n > 1 ? "s" : ""}`;
+}
+
 /* Icônes lucide-react (même style que le tableau de bord).
    L'API reste identique : <Icon name="..." size={...} /> */
 const ICONES = {
@@ -127,6 +157,7 @@ const ICONES = {
   alert: AlertTriangle,
   close: X,
   quiz: FileText,
+  questions: ListChecks,
 };
 
 function Icon({ name, size = 20 }) {
@@ -227,6 +258,17 @@ export default function GestionQuizPage() {
     return quiz.reduce((total, item) => total + Number(item.duree || 0), 0);
   }, [quiz]);
 
+  const totalQuestions = useMemo(() => {
+    return quiz.reduce((total, item) => {
+      const n = obtenirNombreQuestions(item);
+      return total + (n === null ? 0 : n);
+    }, 0);
+  }, [quiz]);
+
+  const aNombreQuestions = useMemo(() => {
+    return quiz.some((item) => obtenirNombreQuestions(item) !== null);
+  }, [quiz]);
+
   async function supprimerQuiz() {
     if (!quizASupprimer) return;
     const codeQuiz = quizASupprimer.codeQuiz;
@@ -325,6 +367,17 @@ export default function GestionQuizPage() {
                 {!chargement && <small> min</small>}
               </strong>
               <span className={styles.statDescription}>Temps total des quiz</span>
+            </div>
+          </article>
+
+          <article className={styles.statCard}>
+            <div className={`${styles.statIcon} ${styles.mintIcon}`}>
+              <Icon name="questions" size={23} />
+            </div>
+            <div className={styles.statInfo}>
+              <span className={styles.statLabel}>Total des questions</span>
+              <strong className={styles.statValue}>{chargement ? "—" : aNombreQuestions ? totalQuestions : "—"}</strong>
+              <span className={styles.statDescription}>Questions dans tous les quiz</span>
             </div>
           </article>
         </section>
@@ -435,6 +488,10 @@ export default function GestionQuizPage() {
                             {item.descriptionQuiz || "Aucune description disponible."}
                           </p>
                           <div className={styles.quizMetrics}>
+                            <div className={styles.metric}>
+                              <Icon name="questions" size={16} />
+                              <span>{formaterNombreQuestions(item)}</span>
+                            </div>
                             <div className={styles.metric}>
                               <Icon name="clock" size={16} />
                               <span>{item.duree || 0} min</span>
