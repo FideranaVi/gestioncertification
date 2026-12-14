@@ -262,24 +262,53 @@ exports.modifierStatutCertificat = async (req, res) => {
     if (!estFormateur(role)) return res.status(403).json({ message: "Seul un formateur peut traiter les demandes." });
     if (!idUtilisateur) return res.status(401).json({ message: "Utilisateur non authentifié." });
     if (!Number.isInteger(idCertificat) || idCertificat <= 0) return res.status(400).json({ message: "Identifiant de certificat invalide." });
-    if (!["validee", "annulee"].includes(statutCertificat)) return res.status(400).json({ message: "Le statut doit être validee ou annulee." });
+    if (!["validee", "annulee", "en_attente"].includes(statutCertificat)) return res.status(400).json({ message: "Le statut doit être validee, annulee ou en_attente." });
     const certificat = await Certificat.findOne({ where: { idCertificat, idFormateur: idUtilisateur } });
     if (!certificat) return res.status(404).json({ message: "Demande introuvable ou accès interdit." });
-    if (certificat.statutCertificat !== "en_attente") return res.status(409).json({ message: "Cette demande a déjà été traitée." });
+
+    const ancienStatut = certificat.statutCertificat;
+
+    // ✅ LOGIQUE JURY-PROOF — Annuler = retour en attente
+    // en_attente -> validee / annulee
+    // validee -> en_attente (Annuler la validation)
+    // annulee -> en_attente (Annuler le refus)
+    // validee -> annulee et annulee -> validee INTERDITS : il faut passer par En attente
+    const transitionAutorisee =
+      (ancienStatut === "en_attente" && (statutCertificat === "validee" || statutCertificat === "annulee")) ||
+      ((ancienStatut === "validee" || ancienStatut === "annulee") && statutCertificat === "en_attente") ||
+      (ancienStatut === statutCertificat);
+
+    if (!transitionAutorisee) {
+      return res.status(409).json({ message: "Transition impossible. Annulez d'abord la décision pour revenir en attente." });
+    }
+
     certificat.statutCertificat = statutCertificat;
     await certificat.save();
-    // ✅ JOURNAL — Validation / Refus certificat (formateur)
-    // On récupère le titre pour un message propre, sans casser la logique
+
+    // ✅ JOURNAL — Validation / Refus / Annulation décision (formateur)
     const formationLog = await Formation.findByPk(certificat.numFormation).catch(() => null);
+    let actionJournal = "Validation certificat";
+    let descriptionJournal = `Certificat validé : n° ${certificat.numeroCertificat}${formationLog?.titre ? ` — formation « ${formationLog.titre} »` : ""}`;
+    let messageRetour = "Certificat validé avec succès.";
+
+    if (statutCertificat === "annulee") {
+      actionJournal = "Refus certificat";
+      descriptionJournal = `Demande de certificat refusée : n° ${certificat.numeroCertificat}${formationLog?.titre ? ` — formation « ${formationLog.titre} »` : ""}`;
+      messageRetour = "Demande de certificat annulée.";
+    } else if (statutCertificat === "en_attente") {
+      actionJournal = "Annulation décision certificat";
+      descriptionJournal = `Décision annulée (${ancienStatut} → en_attente) : n° ${certificat.numeroCertificat}${formationLog?.titre ? ` — formation « ${formationLog.titre} »` : ""}`;
+      messageRetour = "Décision annulée. Certificat remis en attente.";
+    }
+
     await enregistrerActivite(req, {
-      action: statutCertificat === "validee" ? "Validation certificat" : "Refus certificat",
-      description: statutCertificat === "validee"
-        ? `Certificat validé : n° ${certificat.numeroCertificat}${formationLog?.titre ? ` — formation « ${formationLog.titre} »` : ""}`
-        : `Demande de certificat refusée : n° ${certificat.numeroCertificat}${formationLog?.titre ? ` — formation « ${formationLog.titre} »` : ""}`,
+      action: actionJournal,
+      description: descriptionJournal,
       typeAction: "certificat"
     });
+
     return res.status(200).json({
-      message: statutCertificat === "validee" ? "Certificat validé avec succès." : "Demande de certificat annulée.",
+      message: messageRetour,
       certificat
     });
   } catch (error) {
@@ -294,6 +323,7 @@ exports.traiterCertificat = async (req, res) => {
   if (!statutCertificat) {
     if (decision === "valider" || decision === "validee") statutCertificat = "validee";
     else if (decision === "refuser" || decision === "annulee") statutCertificat = "annulee";
+    else if (decision === "annuler" || decision === "en_attente") statutCertificat = "en_attente";
   }
   req.body = { ...req.body, statutCertificat };
   return exports.modifierStatutCertificat(req, res);
@@ -353,13 +383,13 @@ exports.telechargerCertificatPDF = async (req, res) => {
     } catch (e) { console.error("Erreur QR :", e); }
 
     // ===== PALETTE PRO (ardoise + or discret) =====
-    const ARDOISE = "#4a6b8a";        // couleur principale
-    const ARDOISE_FONCE = "#3d5a73";  // titres / signature
-    const ARDOISE_CLAIR = "#c9d4e0";  // filets fins
-    const FOND = "#fbfcfd";           // fond légèrement chaud
+    const ARDOISE = "#4a6b8a";
+    const ARDOISE_FONCE = "#3d5a73";
+    const ARDOISE_CLAIR = "#c9d4e0";
+    const FOND = "#fbfcfd";
     const GRIS = "#65676b";
     const GRIS_FONCE = "#1c1e21";
-    const OR = "#b8975a";             // accent doré discret
+    const OR = "#b8975a";
 
     const doc = new PDFDocument({
       size: "A4", layout: "landscape",
@@ -383,13 +413,9 @@ exports.telechargerCertificatPDF = async (req, res) => {
     const coin = 14;
     doc.save();
     doc.lineWidth(1.4).strokeColor(OR);
-    // haut gauche
     doc.moveTo(34, 34 + coin).lineTo(34, 34).lineTo(34 + coin, 34).stroke();
-    // haut droite
     doc.moveTo(W - 34 - coin, 34).lineTo(W - 34, 34).lineTo(W - 34, 34 + coin).stroke();
-    // bas gauche
     doc.moveTo(34, H - 34 - coin).lineTo(34, H - 34).lineTo(34 + coin, H - 34).stroke();
-    // bas droite
     doc.moveTo(W - 34 - coin, H - 34).lineTo(W - 34, H - 34).lineTo(W - 34, H - 34 - coin).stroke();
     doc.restore();
 
@@ -398,7 +424,6 @@ exports.telechargerCertificatPDF = async (req, res) => {
     doc.fillColor("#ffffff").font("Helvetica-Bold").fontSize(17).text("L", 52, 48, { width: 28, align: "center" });
     doc.fillColor(GRIS_FONCE).font("Helvetica-Bold").fontSize(15).text("LearningPro", 88, 48);
     doc.fillColor(GRIS).font("Helvetica").fontSize(9).text(`N° ${certificat.numeroCertificat}`, W - 220, 50, { width: 170, align: "right" });
-    // Filet sous l'en-tête
     doc.moveTo(52, 82).lineTo(W - 52, 82).lineWidth(0.6).strokeColor(ARDOISE_CLAIR).stroke();
 
     // Titre
@@ -429,7 +454,6 @@ exports.telechargerCertificatPDF = async (req, res) => {
     const qrX = W / 2 - 34;
     const qrY = basY - 4;
     if (qrBuffer) {
-      // Fin cadre autour du QR
       doc.rect(qrX - 4, qrY - 4, 76, 76).lineWidth(0.6).strokeColor(ARDOISE_CLAIR).stroke();
       doc.image(qrBuffer, qrX, qrY, { width: 68, height: 68 });
     }
