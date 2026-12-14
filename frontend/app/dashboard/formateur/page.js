@@ -266,8 +266,8 @@ function obtenirEtatTentative(t) {
 }
 
 function obtenirNomApprenant(t) {
-  const a = t.apprenant || t.utilisateur || {};
-  return t.nomApprenant || [a.prenom, a.nom].filter(Boolean).join(" ") || `Apprenant #${t.idApprenant ?? "?"}`;
+  const a = t.apprenant || t.utilisateur || t.Apprenant || t.Utilisateur || {};
+  return t.nomApprenant || t.nomComplet || [a.prenom, a.nom].filter(Boolean).join(" ") || `Apprenant #${t.idApprenant ?? t.idUtilisateur ?? "?"}`;
 }
 
 function obtenirNomApprenantInscription(ins) {
@@ -295,7 +295,7 @@ function obtenirScore(t) {
 }
 
 function obtenirStatutCertificat(t) {
-  return t.statutCertificat || t.certificat?.statutCertificat || t.Certificat?.statutCertificat || t.certificat?.statut || "";
+  return t.statutCertificat || t.certificat?.statutCertificat || t.Certificat?.statutCertificat || t.certificat?.statut || t.statut || "";
 }
 
 function tentativeReussie(t) {
@@ -306,6 +306,35 @@ function tentativeReussie(t) {
   const seuil = t.seuilReussite ?? t.quiz?.seuilReussite;
   if (s != null && seuil != null) return Number(s) >= Number(seuil);
   return false;
+}
+
+// ✅ FIX VRAI : source de vérité = table CERTIFICAT, jamais les tentatives.
+// Une tentative rejouée a statutCertificat = "" donc elle ne doit pas créer une demande.
+function obtenirStatutCertificatNormalise(c) {
+  const s = normaliserTexte(obtenirStatutCertificat(c));
+  if (["validee", "valide", "approved", "approuve"].includes(s)) return "validee";
+  if (["annulee", "annule", "refusee", "refuse", "rejected", "revoque"].includes(s)) return "annulee";
+  return "en_attente";
+}
+function obtenirIdApprenantCert(c) {
+  return c?.idApprenant ?? c?.id_apprenant ?? c?.idUtilisateur ?? c?.apprenant?.idUtilisateur ?? c?.utilisateur?.idUtilisateur ?? c?.Apprenant?.idUtilisateur ?? null;
+}
+function obtenirCleFormationCert(c) {
+  return c?.numFormation ?? c?.num_formation ?? c?.idFormation ?? c?.formation?.numFormation ?? c?.Formation?.numFormation ?? c?.quiz?.numFormation ?? null;
+}
+function dedupliquerCertificats(liste) {
+  const priorite = { validee: 3, en_attente: 2, annulee: 1 };
+  const map = new Map();
+  (liste || []).forEach((c) => {
+    const idApp = obtenirIdApprenantCert(c);
+    const cleF = obtenirCleFormationCert(c);
+    if (idApp == null || cleF == null) return;
+    const cle = `${idApp}__${cleF}`;
+    const existant = map.get(cle);
+    if (!existant) { map.set(cle, c); return; }
+    if ((priorite[obtenirStatutCertificatNormalise(c)] || 0) > (priorite[obtenirStatutCertificatNormalise(existant)] || 0)) map.set(cle, c);
+  });
+  return Array.from(map.values());
 }
 
 function formaterBadgeNotifications(n) {
@@ -432,6 +461,7 @@ export default function FormateurDashboard() {
   const [creationFormation, setCreationFormation] = useState(false);
   const [recherche, setRecherche] = useState("");
   const [tentatives, setTentatives] = useState([]);
+  const [certificatsBruts, setCertificatsBruts] = useState([]);
   const [inscriptions, setInscriptions] = useState([]);
   const [showProfil, setShowProfil] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
@@ -736,6 +766,18 @@ export default function FormateurDashboard() {
     return () => { clearInterval(iv); c.abort(); };
   }, []);
 
+  // ✅ NOUVEAU : on charge la VRAIE table certificat, pas les tentatives
+  useEffect(() => {
+    if (!obtenirToken()) return;
+    const c = new AbortController();
+    const charger = () => apiRequest("/certificats", { signal: c.signal })
+      .then(d => { if (!c.signal.aborted) setCertificatsBruts(extraireListe(d, "certificats")); })
+      .catch(() => {});
+    charger();
+    const iv = setInterval(charger, INTERVALLE_TENTATIVES);
+    return () => { clearInterval(iv); c.abort(); };
+  }, []);
+
   useEffect(() => {
     if (!obtenirToken()) return;
     const c = new AbortController();
@@ -782,8 +824,12 @@ export default function FormateurDashboard() {
   const nombreHorsLigne = tentatives.filter(t => obtenirEtatTentative(t) === "hors_ligne").length;
   const tentativesTerminees = tentatives.filter(t => normaliserTexte(t.statut) === "terminee");
   const tentativesReussies = tentativesTerminees.filter(tentativeReussie);
-  const certificatsEnAttente = tentativesReussies.filter(t => ["enattente", "pending", "nonvalide", "nonattribue", ""].includes(normaliserTexte(obtenirStatutCertificat(t))));
-  const certificatsValides = tentativesReussies.filter(t => ["validee", "valide", "approved", "approuve"].includes(normaliserTexte(obtenirStatutCertificat(t))));
+
+  // ✅ FIX FINAL : Certificats à examiner vient de la table certificat dédupliquée.
+  // Apprenant validé qui rejoue => son certificat reste validee, il n'apparaît jamais en en_attente.
+  const certificatsDedupliques = useMemo(() => dedupliquerCertificats(certificatsBruts), [certificatsBruts]);
+  const certificatsEnAttente = useMemo(() => certificatsDedupliques.filter(c => obtenirStatutCertificatNormalise(c) === "en_attente"), [certificatsDedupliques]);
+  const certificatsValides = useMemo(() => certificatsDedupliques.filter(c => obtenirStatutCertificatNormalise(c) === "validee"), [certificatsDedupliques]);
 
   const notifications = useMemo(() => {
     const liste = [];
@@ -811,11 +857,12 @@ export default function FormateurDashboard() {
       });
     });
 
-    certificatsEnAttente.slice(0, 5).forEach(t => {
+    certificatsEnAttente.slice(0, 5).forEach(c => {
+      const cleNotif = `${obtenirIdApprenantCert(c)}-${obtenirCleFormationCert(c)}`;
       liste.push({
-        id: `certificat-${t.idTentative}`,
+        id: `certificat-${cleNotif}`,
         type: "certificat",
-        titre: `${obtenirNomApprenant(t)} a réussi son quiz`,
+        titre: `${obtenirNomApprenant(c)} a réussi son quiz`,
         texte: "En attente de votre validation.",
         lien: "/dashboard/formateur/certificats",
         lienTexte: "Valider le certificat →"
