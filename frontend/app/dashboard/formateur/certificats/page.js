@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useEffect, useState } from "react";
@@ -390,13 +389,17 @@ export default function CertificatsFormateurPage() {
       return;
     }
 
-    if (
-      !window.confirm(
-        decision === "valider"
-          ? `Valider le certificat de ${ligne.nomApprenant} ?`
-          : `Refuser le certificat de ${ligne.nomApprenant} ?`
-      )
-    ) {
+    // Messages de confirmation selon la décision
+    let messageConfirm = "";
+    if (decision === "valider") messageConfirm = `Valider le certificat de ${ligne.nomApprenant} ?`;
+    else if (decision === "refuser") messageConfirm = `Refuser le certificat de ${ligne.nomApprenant} ?`;
+    else if (decision === "annuler") {
+      messageConfirm = ligne.statutCertificat === "validee"
+        ? `Annuler la validation de ${ligne.nomApprenant} ? Le certificat redeviendra En attente.`
+        : `Annuler le refus de ${ligne.nomApprenant} ? Le certificat redeviendra En attente.`;
+    }
+
+    if (!window.confirm(messageConfirm)) {
       return;
     }
 
@@ -408,6 +411,12 @@ export default function CertificatsFormateurPage() {
       let res;
 
       if (ligne.idCertificat) {
+        // Route certificats : on envoie directement le nouveau statut
+        let nouveauStatut = "en_attente";
+        if (decision === "valider") nouveauStatut = "validee";
+        if (decision === "refuser") nouveauStatut = "annulee";
+        if (decision === "annuler") nouveauStatut = "en_attente";
+
         res = await fetch(
           API +
             "/certificats/" +
@@ -421,8 +430,7 @@ export default function CertificatsFormateurPage() {
               Accept: "application/json",
             },
             body: JSON.stringify({
-              statutCertificat:
-                decision === "valider" ? "validee" : "annulee",
+              statutCertificat: nouveauStatut,
             }),
           }
         );
@@ -452,12 +460,13 @@ export default function CertificatsFormateurPage() {
         throw new Error(data.message || "Impossible de traiter.");
       }
 
-      setSucces(
-        data.message ||
-          (decision === "valider"
-            ? "Certificat validé."
-            : "Certificat refusé.")
-      );
+      let messageSucces = data.message || "";
+      if (!messageSucces) {
+        if (decision === "valider") messageSucces = "Certificat validé.";
+        else if (decision === "refuser") messageSucces = "Certificat refusé.";
+        else if (decision === "annuler") messageSucces = "Décision annulée. Certificat remis en attente.";
+      }
+      setSucces(messageSucces);
 
       const nouvelleListe = await charger();
       setLignes(nouvelleListe);
@@ -842,6 +851,16 @@ export default function CertificatsFormateurPage() {
                             onClick={() => traiter(ligne, "refuser")}
                           >
                             Refuser
+                          </button>
+
+                          <button
+                            type="button"
+                            className={styles.resetButton}
+                            disabled={enCours || ligne.statutCertificat === "en_attente"}
+                            onClick={() => traiter(ligne, "annuler")}
+                            title="Remettre le certificat en attente pour corriger la décision"
+                          >
+                            Annuler
                           </button>
                         </div>
                       </td>
