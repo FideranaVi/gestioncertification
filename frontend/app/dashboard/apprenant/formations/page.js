@@ -1,45 +1,30 @@
 // frontend/app/dashboard/apprenant/formations/page.js
 "use client";
 
-import { Suspense, createElement, useCallback, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import {
+  Search, CalendarDays, Clock, Check, Lock, Play, FileText, Video, Link2,
+  ArrowRight, ArrowLeft, ChevronRight, ChevronLeft, X, Award, Layers,
+  GraduationCap, CheckCircle2, AlertTriangle, Code2, PencilLine, BookOpen
+} from "lucide-react";
 import styles from "./formations.module.css";
 import { obtenirApiApprenant } from "@/lib/api";
 
 const API = obtenirApiApprenant();
 
+/* Icônes : même API qu'avant (name + size), rendu lucide homogène */
+const ICONES = {
+  search: Search, calendar: CalendarDays, clock: Clock, check: Check, lock: Lock, play: Play,
+  file: FileText, video: Video, link: Link2, arrow: ArrowRight, back: ArrowLeft,
+  chevron: ChevronRight, prev: ChevronLeft, close: X, award: Award, layers: Layers,
+  graduation: GraduationCap, checkCircle: CheckCircle2, alert: AlertTriangle,
+  code: Code2, edit: PencilLine, book: BookOpen
+};
+
 function Icon({ name, size = 18 }) {
-  const formes = {
-    search: [["circle", { cx: 11, cy: 11, r: 7 }], ["path", { d: "m20 20-3.5-3.5" }]],
-    calendar: [["rect", { x: 3, y: 5, width: 18, height: 16, rx: 2 }], ["path", { d: "M8 3v4M16 3v4M3 10h18" }]],
-    clock: [["circle", { cx: 12, cy: 12, r: 9 }], ["path", { d: "M12 7v5l3 2" }]],
-    check: [["path", { d: "m4 12.5 5 5L20 6.5" }]],
-    lock: [["rect", { x: 4, y: 11, width: 16, height: 9, rx: 2 }], ["path", { d: "M8 11V8a4 4 0 0 1 8 0v3" }]],
-    play: [["path", { d: "m7 4 13 8-13 8V4Z", fill: "currentColor", stroke: "none" }]],
-    file: [["path", { d: "M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z" }], ["path", { d: "M14 3v5h5M9 13h6M9 17h6" }]],
-    video: [["rect", { x: 3, y: 6, width: 13, height: 12, rx: 2 }], ["path", { d: "m16 10 5-3v10l-5-3" }]],
-    link: [["path", { d: "M10 14a5 5 0 0 0 7.5.5l2-2a5 5 0 0 0-7-7l-1.5 1.5" }], ["path", { d: "M14 10a5 5 0 0 0-7.5-.5l-2 2a5 5 0 0 0 7 7l1.5-1.5" }]],
-    arrow: [["path", { d: "M4 12h15M13 6l6 6-6 6" }]],
-    back: [["path", { d: "M20 12H5M11 18l-6-6 6-6" }]],
-    chevron: [["path", { d: "m9 6 6 6-6 6" }]],
-    close: [["path", { d: "M6 6l12 12M18 6 6 18" }]],
-    award: [["circle", { cx: 12, cy: 9, r: 6 }], ["path", { d: "M8.5 14 7 22l5-3 5 3-1.5-8" }]],
-    layers: [["path", { d: "m12 3 9 5-9 5-9-5 9-5Z" }], ["path", { d: "m3 13 9 5 9-5" }]],
-    graduation: [["path", { d: "m2 9 10-5 10 5-10 5L2 9Z" }], ["path", { d: "M6 11.5V16a6 3 0 0 0 12 0v-4.5" }], ["path", { d: "M22 9v5" }]],
-    checkCircle: [["circle", { cx: 12, cy: 12, r: 9 }], ["path", { d: "m8.5 12 2.5 2.5 5-5" }]],
-    alert: [["path", { d: "M12 3 2 20h20L12 3Z" }], ["path", { d: "M12 10v4M12 17.5v.5" }]],
-    code: [["path", { d: "m8 8-4 4 4 4M16 8l4 4-4 4" }]],
-    edit: [["path", { d: "M12 20h9" }], ["path", { d: "M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z" }]],
-    book: [["path", { d: "M4 19.5A2.5 2.5 0 0 1 6.5 17H20" }], ["path", { d: "M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z" }]]
-  };
-  const enfants = (formes[name] || formes.book).map(([tag, props], index) =>
-    createElement(tag, { key: index, ...props })
-  );
-  return createElement("svg", {
-    width: size, height: size, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor",
-    strokeWidth: 1.9, strokeLinecap: "round", strokeLinejoin: "round",
-    style: { display: "block", flexShrink: 0 }
-  }, enfants);
+  const Composant = ICONES[name] || BookOpen;
+  return <Composant size={size} strokeWidth={1.75} style={{ display: "block", flexShrink: 0 }} aria-hidden="true" />;
 }
 
 function obtenirToken() {
@@ -304,6 +289,7 @@ function obtenirDriveEmbed(url) {
   return match ? "https://drive.google.com/file/d/" + match[1] + "/preview" : "";
 }
 function obtenirNomFormation(formation) { return formation?.titre || formation?.nomFormation || "Formation"; }
+function obtenirIdModule(module) { return module?.codeModule ?? module?.idModule ?? module?.id; }
 function estTermine(module) { return module?.termine === true || module?.statut === "terminee" || module?.suiviModule?.statut === "terminee"; }
 function obtenirStatut(module) {
   if (estTermine(module)) return "terminee";
@@ -430,17 +416,17 @@ function ExerciceInteractif({ bloc }) {
   const reinitialiser = () => { setChoix(null); setVerifie(false); setResultatExercice(null); };
   const codeAvecTrou = codeComplet.replace(/_{3,}/g, texteChoisi || "__________").replace(/\{\{reponse\}\}/gi, texteChoisi || "__________").replace(/\[____+\]/g, texteChoisi || "__________");
   return (
-    <div className={styles.exerciseContainer} style={{ marginTop: 16 }}>
+    <div className={styles.exerciseContainer}>
       {bloc.consigne && <p className={styles.lessonConsigne}><strong>Consigne :</strong> {bloc.consigne}</p>}
-      {bloc.texte && <p className={styles.lessonText} style={{ marginTop: 12 }}>{bloc.texte}</p>}
+      {bloc.texte && <p className={styles.lessonText}>{bloc.texte}</p>}
       {(aCodeAvantApres || codeComplet) && (
-        <div className={styles.lessonCodeWrap} style={{ display: "block", width: "100%", marginTop: 16, marginBottom: 20, overflow: "hidden" }}>
-          <div className={styles.lessonCodeHead}><Icon name="code" size={15} /> {bloc.langage || "javascript"}<span style={{ marginLeft: "auto" }}>Complète le code</span></div>
-          <pre className={styles.lessonCode} style={{ display: "block", whiteSpace: "pre-wrap", overflowX: "auto", minHeight: 70, padding: 18, lineHeight: 1.8, fontSize: 14 }}>
+        <div className={`${styles.lessonCodeWrap} ${styles.exerciseCode}`}>
+          <div className={styles.lessonCodeHead}><Icon name="code" size={15} /> {bloc.langage || "javascript"}<span>Complète le code</span></div>
+          <pre className={styles.lessonCode}>
             {aCodeAvantApres ? (
               <>
                 {codeAvant}
-                <span style={{ display: "inline-block", minWidth: 100, padding: "3px 10px", margin: "2px 4px", borderRadius: 5, border: "1px dashed currentColor", background: choix !== null ? "rgba(34, 197, 94, 0.12)" : "rgba(148, 163, 184, 0.12)", fontWeight: 700 }}>
+                <span className={`${styles.exerciseBlank} ${choix !== null ? styles.exerciseBlankFilled : ""}`}>
                   {choix !== null ? texteChoisi : "__________"}
                 </span>
                 {codeApres}
@@ -451,18 +437,18 @@ function ExerciceInteractif({ bloc }) {
       )}
       {!aCodeAvantApres && !codeComplet && <div className={styles.contentEmpty}>Choisis une réponse pour compléter l&apos;exercice.</div>}
       {options.length > 0 ? (
-        <div className={styles.exerciseOptions} style={{ marginTop: 18 }}>
-          <h3 style={{ marginBottom: 12 }}>Choisis la bonne réponse :</h3>
-          <div className={styles.quizOptions} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 10 }}>
+        <div className={styles.exerciseOptions}>
+          <h3>Choisis la bonne réponse :</h3>
+          <div className={styles.exerciseGrid}>
             {options.map((option, index) => {
               const selectionne = choix === index;
               const estBonne = bonneReponseIndex === index;
-              let classe = styles.quizOption;
+              let classe = `${styles.quizOption} ${styles.exerciseOptionBtn}`;
               if (selectionne) classe += ` ${styles.quizOptionActive}`;
               if (verifie && estBonne) classe += ` ${styles.quizOptionCorrect}`;
               if (verifie && selectionne && !resultatExercice) classe += ` ${styles.quizOptionWrong}`;
               return (
-                <button key={index} type="button" className={classe} disabled={verifie} onClick={() => setChoix(index)} style={{ cursor: verifie ? "default" : "pointer", textAlign: "left", width: "100%", minHeight: 46, display: "flex", alignItems: "center", gap: 9 }}>
+                <button key={index} type="button" className={classe} disabled={verifie} onClick={() => setChoix(index)}>
                   <strong>{String.fromCharCode(65 + index)}.</strong>
                   <span>{obtenirTexteOption(option)}</span>
                 </button>
@@ -471,11 +457,11 @@ function ExerciceInteractif({ bloc }) {
           </div>
         </div>
       ) : <div className={styles.contentEmpty}>Aucune option n&apos;a été reçue pour cet exercice.</div>}
-      {verifie && <div className={resultatExercice ? styles.messageSuccess : styles.messageError} role="status" style={{ marginTop: 16 }}>{resultatExercice ? "Bravo ! C'est la bonne réponse." : "Ce n'est pas la bonne réponse. Tu peux réessayer."}</div>}
+      {verifie && <div className={`${resultatExercice ? styles.messageSuccess : styles.messageError} ${styles.exerciseFeedback}`} role="status">{resultatExercice ? "Bravo ! C'est la bonne réponse." : "Ce n'est pas la bonne réponse. Tu peux réessayer."}</div>}
       {options.length > 0 && (!verifie ? (
-        <button type="button" className={styles.primaryButton} onClick={verifierReponse} disabled={choix === null} style={{ marginTop: 18 }}>Vérifier ma réponse</button>
+        <button type="button" className={`${styles.primaryButton} ${styles.exerciseAction}`} onClick={verifierReponse} disabled={choix === null}>Vérifier ma réponse</button>
       ) : (
-        <button type="button" className={styles.secondaryButton} onClick={reinitialiser} style={{ marginTop: 18 }}>Réessayer</button>
+        <button type="button" className={`${styles.secondaryButton} ${styles.exerciseAction}`} onClick={reinitialiser}>Réessayer</button>
       ))}
     </div>
   );
@@ -498,9 +484,9 @@ function LecteurLecons({ blocs, quizFin, onQuizReussi }) {
   return (
     <div className={styles.lessonReader}>
       <div className={styles.lessonTopBar}>
-        <button type="button" className={styles.lessonNavBtn} onClick={() => allerEtape(etapeSecurisee - 1)} disabled={etapeSecurisee === 0} aria-label="Leçon précédente">‹</button>
+        <button type="button" className={styles.lessonNavBtn} onClick={() => allerEtape(etapeSecurisee - 1)} disabled={etapeSecurisee === 0} aria-label="Leçon précédente"><Icon name="prev" size={19} /></button>
         <div className={styles.lessonProgressTrack}><div className={styles.lessonProgressFill} style={{ width: `${progress}%` }} /></div>
-        <button type="button" className={styles.lessonNavBtn} onClick={() => allerEtape(etapeSecurisee + 1)} disabled={etapeSecurisee === total - 1} aria-label="Leçon suivante">›</button>
+        <button type="button" className={styles.lessonNavBtn} onClick={() => allerEtape(etapeSecurisee + 1)} disabled={etapeSecurisee === total - 1} aria-label="Leçon suivante"><Icon name="chevron" size={19} /></button>
       </div>
       <div className={styles.lessonBody}>
         {estQuiz ? <QuizModule quiz={quizFin} onReussi={onQuizReussi} /> : (
@@ -715,6 +701,12 @@ function ModuleDetail({ moduleId }) {
   const doitFaireQuiz = quizFin.length > 0 && !termine && !quizReussi;
   const labelType = { video: "Vidéo", pdf: "Document PDF", texte: "Texte", lien: "Lien externe" }[type] || "Lien externe";
   const nomIconeType = { video: "video", pdf: "file", texte: "book", lien: "link" }[type] || "link";
+  const modulePrecedent = indexModule > 0 ? modulesFormation[indexModule - 1] : null;
+  const moduleSuivant = indexModule >= 0 && indexModule < modulesFormation.length - 1 ? modulesFormation[indexModule + 1] : null;
+  const ouvrirModule = (cible) => {
+    const id = obtenirIdModule(cible);
+    if (id !== undefined && id !== null) router.push(`/dashboard/apprenant/formations?id=${encodeURIComponent(id)}`);
+  };
 
   return (
     <main className={styles.container}>
@@ -729,13 +721,18 @@ function ModuleDetail({ moduleId }) {
       ) : (
         <div>
           <header className={styles.moduleHeader}>
-            <span className={styles.eyebrow}>MODULE DE FORMATION</span>
+            <span className={styles.eyebrow}>Module de formation</span>
             <div className={styles.moduleTitleRow}>
               <div><h1>{module.titreModule || "Module sans titre"}</h1><p>{module.descriptionModule || "Aucune description disponible."}</p></div>
               <span className={`${styles.statusBadge} ${termine ? styles.statusDone : styles.statusProgress}`}><Icon name={termine ? "checkCircle" : "clock"} size={15} />{termine ? "Terminé" : "En cours"}</span>
             </div>
             {formation && <p className={styles.formationReference}><Icon name="book" size={16} /> Formation : <strong>{obtenirNomFormation(formation)}</strong></p>}
-            <span className={styles.contentType}><Icon name={nomIconeType} size={15} />{labelType}{obtenirRessources(module).length > 1 ? ` • ${obtenirRessources(module).length} ressources` : ""}</span>
+            <div className={styles.moduleTags}>
+              <span className={styles.contentType}><Icon name={nomIconeType} size={15} />{labelType}{obtenirRessources(module).length > 1 ? ` • ${obtenirRessources(module).length} ressources` : ""}</span>
+              {indexModule >= 0 && modulesFormation.length > 1 && (
+                <span className={styles.contentType}><Icon name="layers" size={15} />Module {indexModule + 1} sur {modulesFormation.length}</span>
+              )}
+            </div>
           </header>
           {erreur && <div className={styles.messageError} role="alert"><Icon name="alert" /> {erreur}</div>}
           {message && <div className={styles.messageSuccess} role="status"><Icon name="checkCircle" /> {message}</div>}
@@ -746,12 +743,28 @@ function ModuleDetail({ moduleId }) {
               <p>{termine ? "Votre progression a été enregistrée." : doitFaireQuiz ? "Réussis d'abord le quiz de fin de module ci-dessus pour débloquer le bouton." : "Cliquez sur le bouton lorsque vous avez consulté le contenu pédagogique."}</p>
             </div>
             <button type="button" className={termine ? styles.completedButton : styles.primaryButton} onClick={terminerModule} disabled={termine || terminaison || doitFaireQuiz}>
-              {termine ? (<span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}><Icon name="checkCircle" /> Module terminé</span>)
+              {termine ? (<span className={styles.buttonInner}><Icon name="checkCircle" /> Module terminé</span>)
                 : terminaison ? "Enregistrement..."
-                : doitFaireQuiz ? (<span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}><Icon name="lock" /> Quiz requis</span>)
-                : (<span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}><Icon name="check" /> Terminer le module</span>)}
+                : doitFaireQuiz ? (<span className={styles.buttonInner}><Icon name="lock" /> Quiz requis</span>)
+                : (<span className={styles.buttonInner}><Icon name="check" /> Terminer le module</span>)}
             </button>
           </section>
+          {(modulePrecedent || moduleSuivant) && (
+            <nav className={styles.moduleNav} aria-label="Navigation entre les modules">
+              {modulePrecedent && (
+                <button type="button" className={styles.moduleNavBtn} onClick={() => ouvrirModule(modulePrecedent)}>
+                  <Icon name="prev" size={20} />
+                  <span><small>Module précédent</small><strong>{modulePrecedent.titreModule || "Module sans titre"}</strong></span>
+                </button>
+              )}
+              {moduleSuivant && (
+                <button type="button" className={`${styles.moduleNavBtn} ${styles.moduleNavNext}`} disabled={!termine} title={termine ? "Ouvrir le module suivant" : "Termine ce module pour débloquer le suivant"} onClick={() => ouvrirModule(moduleSuivant)}>
+                  <Icon name={termine ? "chevron" : "lock"} size={20} />
+                  <span><small>Module suivant</small><strong>{moduleSuivant.titreModule || "Module sans titre"}</strong></span>
+                </button>
+              )}
+            </nav>
+          )}
         </div>
       )}
     </main>
@@ -850,8 +863,8 @@ function CatalogueFormations() {
         <button type="button" className={styles.backButton} onClick={() => router.push("/dashboard/apprenant")}><Icon name="back" size={17} /> Retour au tableau de bord</button>
       </div>
       <header className={styles.header}>
-        <div className={styles.headerIcon}><Icon name="graduation" size={25} /></div>
-        <div><span className={styles.eyebrow}>ESPACE APPRENANT</span><h1>Mes formations</h1><p>Découvrez les formations, suivez vos modules et mesurez votre progression jusqu&apos;à la certification.</p></div>
+        <div className={styles.headerIcon}><Icon name="graduation" size={26} /></div>
+        <div><span className={styles.eyebrow}>Espace apprenant</span><h1>Mes formations</h1><p>Découvrez les formations, suivez vos modules et mesurez votre progression jusqu&apos;à la certification.</p></div>
       </header>
       {erreur && (
         <div className={styles.messageError} role="alert"><Icon name="alert" /><span>{erreur}</span><button type="button" onClick={() => setErreur("")} aria-label="Fermer le message"><Icon name="close" size={17} /></button></div>
@@ -868,9 +881,9 @@ function CatalogueFormations() {
           {recherche && <button type="button" onClick={() => setRecherche("")} aria-label="Effacer la recherche"><Icon name="close" size={16} /></button>}
         </div>
         <div className={styles.filters}>
-          <button type="button" className={filtre === "toutes" ? styles.activeFilter : ""} onClick={() => setFiltre("toutes")}>Toutes</button>
-          <button type="button" className={filtre === "inscrites" ? styles.activeFilter : ""} onClick={() => setFiltre("inscrites")}>Mes formations</button>
-          <button type="button" className={filtre === "disponibles" ? styles.activeFilter : ""} onClick={() => setFiltre("disponibles")}>Disponibles</button>
+          <button type="button" className={filtre === "toutes" ? styles.activeFilter : ""} onClick={() => setFiltre("toutes")}>Toutes <span className={styles.filterCount}>{formations.length}</span></button>
+          <button type="button" className={filtre === "inscrites" ? styles.activeFilter : ""} onClick={() => setFiltre("inscrites")}>Mes formations <span className={styles.filterCount}>{nombreInscrites}</span></button>
+          <button type="button" className={filtre === "disponibles" ? styles.activeFilter : ""} onClick={() => setFiltre("disponibles")}>Disponibles <span className={styles.filterCount}>{formations.length - nombreInscrites}</span></button>
         </div>
       </section>
       {formationsFiltrees.length === 0 ? (
@@ -917,7 +930,7 @@ function CatalogueFormations() {
                 )}
                 {formation.inscrit && ouverte && (
                   <div className={styles.modulesPanel}>
-                    <div className={styles.panelHeading}><div><span className={styles.eyebrow}>PROGRAMME</span><h3>Modules de la formation</h3></div><span className={styles.moduleTotal}>{listeModules.length} module(s)</span></div>
+                    <div className={styles.panelHeading}><div><span className={styles.eyebrow}>Programme</span><h3>Modules de la formation</h3></div><span className={styles.moduleTotal}>{listeModules.length} module(s)</span></div>
                     {listeModules.length === 0 ? <div className={styles.emptyModules}>Aucun module n&apos;a encore été ajouté à cette formation.</div> : (
                       <div className={styles.moduleList}>
                         {listeModules.map((module, moduleIndex) => {
@@ -951,7 +964,7 @@ function CatalogueFormations() {
                     <section className={styles.finalQuizPanel}>
                       <div className={styles.finalQuizIcon}><Icon name="award" size={23} /></div>
                       <div className={styles.finalQuizInfo}>
-                        <span className={styles.eyebrow}>ÉVALUATION FINALE</span>
+                        <span className={styles.eyebrow}>Évaluation finale</span>
                         <h3>{quizFinal?.nomQuiz || "Quiz final de la formation"}</h3>
                         {quizFinalAccessible ? <p>Tous les modules sont terminés. Vous pouvez maintenant passer le quiz final.</p>
                           : !tousModulesTermines ? <p>Terminez tous les modules pour déverrouiller cette évaluation.</p>
@@ -977,7 +990,8 @@ function CatalogueFormations() {
 function PageFormations() {
   const searchParams = useSearchParams();
   const moduleId = searchParams.get("id") || searchParams.get("codeModule") || searchParams.get("module");
-  return moduleId ? <ModuleDetail moduleId={moduleId} /> : <CatalogueFormations />;
+  // key : réinitialise l'état (quiz réussi, messages…) quand on change de module
+  return moduleId ? <ModuleDetail key={moduleId} moduleId={moduleId} /> : <CatalogueFormations />;
 }
 
 export default function FormationsPage() {
