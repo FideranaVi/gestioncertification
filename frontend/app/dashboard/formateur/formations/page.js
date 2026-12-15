@@ -66,7 +66,12 @@ function getNombreApprenants(formation) {
   return formation._nbApprenants ?? 0;
 }
 function getQuizFinal(formation) {
+  // ✅ FIX : accepte aussi le quiz injecté par enrichirAvecQuizFinal
+  // (_quizFinal) + les flags boolean venant du backend
+  if (formation._quizFinal && typeof formation._quizFinal === "object") return formation._quizFinal;
   if (formation.quizFinal && typeof formation.quizFinal === "object") return formation.quizFinal;
+  if (formation.quizFinal === true || formation.hasQuizFinal === true || formation.aQuizFinal === true) return { codeQuiz: formation.codeQuizFinal || null, _existe: true };
+  if (formation.quizFinalCount > 0 || formation.nbQuizFinal > 0) return { codeQuiz: formation.codeQuizFinal || null, _existe: true };
   if (Array.isArray(formation.quizzesFinaux) && formation.quizzesFinaux.length > 0) return formation.quizzesFinaux[0];
   if (Array.isArray(formation.quizzes) && formation.quizzes.length > 0) return formation.quizzes.find((q) => q.typeQuiz === "final") || null;
   return null;
@@ -99,6 +104,88 @@ async function enrichirAvecInscriptions(formations) {
   return formations.map((f) => ({ ...f, _nbApprenants: 0 }));
 }
 
+/* ============================================================
+   ✅ FIX QUIZ FINAL : le GET /formations ne renvoie pas les quiz,
+   donc on va les chercher nous-mêmes et on les rattache
+   à chaque formation par numFormation.
+   On essaie plusieurs endpoints car selon ton backend
+   ça peut être /quiz, /quizzes, /quiz/final...
+   ============================================================ */
+function extraireListeQuiz(data) {
+  if (Array.isArray(data)) return data;
+  if (Array.isArray(data?.quiz)) return data.quiz;
+  if (Array.isArray(data?.quizzes)) return data.quizzes;
+  if (Array.isArray(data?.quizFinal)) return data.quizFinal;
+  if (data?.quiz && typeof data.quiz === "object") return [data.quiz];
+  return [];
+}
+
+async function enrichirAvecQuizFinal(formations) {
+  const token = getToken();
+  if (!token || !formations.length) return formations;
+  // Si le backend a déjà fourni le quiz final, on ne refait rien
+  const dejaFourni = formations.every((f) => getQuizFinal(f));
+  if (dejaFourni) return formations;
+
+  const headers = { Authorization: `Bearer ${token}`, "Content-Type": "application/json" };
+  let tousQuiz = [];
+
+  // 1) On essaie la liste globale des quiz (1 seul appel)
+  const endpointsListe = ["/quiz", "/quizzes", "/quiz/final", "/quiz/finaux"];
+  for (const url of endpointsListe) {
+    try {
+      const res = await fetch(`${API}${url}`, { headers, cache: "no-store" });
+      if (!res.ok) continue;
+      const data = await res.json().catch(() => ({}));
+      const liste = extraireListeQuiz(data);
+      if (liste.length > 0) { tousQuiz = liste; break; }
+    } catch {}
+  }
+
+  // 2) Si la liste globale ne marche pas, on demande quiz par quiz, par formation
+  if (tousQuiz.length === 0) {
+    const parFormation = {};
+    await Promise.all(formations.map(async (f) => {
+      const urls = [
+        `/formations/${f.numFormation}/quiz-final`,
+        `/formations/${f.numFormation}/quiz`,
+        `/quiz/final?numFormation=${f.numFormation}`,
+        `/quiz?numFormation=${f.numFormation}&typeQuiz=final`,
+      ];
+      for (const url of urls) {
+        try {
+          const res = await fetch(`${API}${url}`, { headers, cache: "no-store" });
+          if (!res.ok) continue;
+          const data = await res.json().catch(() => ({}));
+          const liste = extraireListeQuiz(data);
+          if (liste.length > 0) { parFormation[Number(f.numFormation)] = liste[0]; break; }
+          // Certains endpoints renvoient { existe: true } / { hasQuizFinal: true }
+          if (data?.existe === true || data?.hasQuizFinal === true || data?.aQuizFinal === true) {
+            parFormation[Number(f.numFormation)] = { codeQuiz: data.codeQuiz || data.codeQuizFinal || null, _existe: true };
+            break;
+          }
+        } catch {}
+      }
+    }));
+    if (Object.keys(parFormation).length > 0) {
+      return formations.map((f) => ({ ...f, _quizFinal: parFormation[Number(f.numFormation)] || null }));
+    }
+    return formations;
+  }
+
+  // 3) On rattache chaque quiz final à sa formation
+  const quizFinalParFormation = {};
+  tousQuiz.forEach((q) => {
+    const num = q.numFormation ?? q.formation?.numFormation ?? q.numformation;
+    const type = String(q.typeQuiz || q.type || "").toLowerCase();
+    const estFinal = type === "final" || q.estFinal === true || /final|certificat|evaluation finale/i.test(q.nomQuiz || "");
+    if (num != null && estFinal && !quizFinalParFormation[Number(num)]) {
+      quizFinalParFormation[Number(num)] = q;
+    }
+  });
+  return formations.map((f) => ({ ...f, _quizFinal: quizFinalParFormation[Number(f.numFormation)] || null }));
+}
+
 export default function FormationsPage() {
   const [formations, setFormations] = useState([]);
   const [recherche, setRecherche] = useState("");
@@ -126,7 +213,8 @@ export default function FormationsPage() {
     setChargement(true);
     try {
       const resultat = await fetchFormations();
-      const enrichies = await enrichirAvecInscriptions(resultat);
+      const avecInscriptions = await enrichirAvecInscriptions(resultat);
+      const enrichies = await enrichirAvecQuizFinal(avecInscriptions);
       setFormations(enrichies); setErreur("");
     } catch (e) { setErreur(e.message); } finally { setChargement(false); }
   }, []);
@@ -136,7 +224,8 @@ export default function FormationsPage() {
     (async () => {
       try {
         const resultat = await fetchFormations();
-        const enrichies = await enrichirAvecInscriptions(resultat);
+        const avecInscriptions = await enrichirAvecInscriptions(resultat);
+        const enrichies = await enrichirAvecQuizFinal(avecInscriptions);
         if (actif) { setFormations(enrichies); setErreur(""); }
       } catch (e) { if (actif) setErreur(e.message); } finally { if (actif) setChargement(false); }
     })();
@@ -186,7 +275,12 @@ export default function FormationsPage() {
     if (!formulaire.dateDebut) { setErreur("La date de début est obligatoire."); return; }
     if (formulaire.dateFin && formulaire.dateFin < formulaire.dateDebut) { setErreur("La date de fin doit être postérieure à la date de début."); return; }
     setEnregistrement(true); setErreur("");
-    const donnees = { titre: formulaire.titre.trim(), description: formulaire.description.trim() || null, dateDebut: formulaire.dateDebut, dateFin: formulaire.dateFin || null };
+    // ✅ BROUILLON FORCÉ : à la création, on envoie toujours publie: false.
+    // L'IA fait déjà pareil dans aiController, donc aucune formation
+    // (manuelle ou IA) ne naît PUBLIÉE. C'est le formateur qui publie après vérif.
+    const donnees = formationModifiee
+      ? { titre: formulaire.titre.trim(), description: formulaire.description.trim() || null, dateDebut: formulaire.dateDebut, dateFin: formulaire.dateFin || null }
+      : { titre: formulaire.titre.trim(), description: formulaire.description.trim() || null, dateDebut: formulaire.dateDebut, dateFin: formulaire.dateFin || null, publie: false, actif: true };
     try {
       const data = formationModifiee ? await requete(`/formations/${formationModifiee.numFormation}`, { method: "PUT", body: JSON.stringify(donnees) }) : await requete("/formations", { method: "POST", body: JSON.stringify(donnees) });
       setMessage(data.message || "Formation enregistrée avec succès."); setModal(false); await chargerFormations();
