@@ -1,4 +1,4 @@
-
+// backend/routes/certificatRoutes.js
 const express = require("express");
 const router = express.Router();
 
@@ -9,8 +9,11 @@ const {
   obtenirCertificat,
   genererCertificat,
   modifierStatutCertificat,
-  telechargerCertificatPDF
+  telechargerCertificatPDF,
+  verifierCertificatPublic
 } = require("../controllers/certificatController");
+
+router.get("/verify/:numero", verifierCertificatPublic);
 
 router.use(authMiddleware);
 
