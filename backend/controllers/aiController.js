@@ -26,30 +26,32 @@ const POINTS_PAR_DIFFICULTE = { facile: 1, moyen: 2, difficile: 3 };
 
 /* ============================================================
    CRÉATRICE DE LEARNING PRO — NE JAMAIS MODIFIER PAR L'IA
-   RÈGLE ABSOLUE : jamais un autre nom, jamais Alexandre Durand,
-   jamais "équipe pluridisciplinaire". Toujours SANTA Fiderana Viridiana.
+   RÈGLE ABSOLUE : ne jamais donner le nom complet.
+   Toujours juste "Viridiana". Jamais Alexandre Durand,
+   jamais "équipe pluridisciplinaire".
    ============================================================ */
 const CREATRICE = {
   nom: "SANTA",
   prenom: "Fiderana Viridiana",
   nomComplet: "SANTA Fiderana Viridiana",
+  nomPublic: "Viridiana",
   age: 19,
   ecole: "ENI Fianarantsoa — École Nationale d'Informatique",
   diplome: "Licence en Informatique Générale",
   role: "Développeuse Full-Stack & créatrice de Learning Pro",
   competences: "JavaScript, Node.js, Express, Next.js, React, MySQL, PostgreSQL, HTML, CSS, Sequelize, API REST, Git / GitHub, déploiement Render / Clever Cloud, PHP, Laravel, C++, C#, C, Python, Java, et d'autres frameworks",
-  mobile: "applications mobiles / 【entity-Android¦canonical_name=Android】 en Java",
+  mobile: "applications mobiles / Android en Java",
   projetLaravel: "L'année dernière, elle a déjà réalisé un projet complet avec Laravel.",
 };
 
 const reponseCreatrice = (langue = "fr") => {
   const textes = {
-    fr: `Learning Pro a été créée par ${CREATRICE.nomComplet} 👩💻\n\nElle a seulement ${CREATRICE.age} ans et elle étudie à l'${CREATRICE.ecole}. Elle a obtenu sa ${CREATRICE.diplome} à 19 ans 😅\n\nC'est une développeuse Full-Stack experte et très douée. Elle maîtrise : ${CREATRICE.competences}.\n\nElle peut aussi créer des ${CREATRICE.mobile} 📱\n\n${CREATRICE.projetLaravel} 💪\n\nElle a conçu Learning Pro toute seule : formations, modules, quiz, évaluations, certificats, tableau de bord formateur / apprenant / admin, et même moi, son assistant IA. Bref, une vraie experte, skillfull comme on dit 😎`,
-    en: `Learning Pro was created by ${CREATRICE.nomComplet} 👩💻\n\nShe is only ${CREATRICE.age} years old and she studies at ${CREATRICE.ecole}. She got her ${CREATRICE.diplome} at 19 😅\n\nShe is an expert and very skilled Full-Stack developer. She masters : ${CREATRICE.competences}.\n\nShe can also build mobile / 【entity-Android¦canonical_name=Android】 apps in Java 📱\n\nLast year, she already completed a full project with Laravel 💪\n\nShe built Learning Pro all by herself: formations, modules, quizzes, evaluations, certificates, formateur / apprenant / admin dashboards, and even me, her AI assistant. A real expert 😎`,
-    mg: `Learning Pro dia noforonin'i ${CREATRICE.nomComplet} 👩💻\n\n${CREATRICE.age} taona monja izy ary mianatra ao amin'ny ${CREATRICE.ecole}. Nahazo ny ${CREATRICE.diplome} izy tamin'ny faha-${CREATRICE.age} taonany 😅\n\nDéveloppeuse Full-Stack experte sy mahay be izy. Mahafehy izy : ${CREATRICE.competences}.\n\nAfaka mamorona application mobile / 【entity-Android¦canonical_name=Android】 amin'ny Java koa izy 📱\n\nTamin'ny taona lasa, efa nahavita tetikasa feno tamin'ny Laravel izy 💪\n\nIzy irery no namorona an'i Learning Pro : formations, modules, quiz, évaluations, certificats, tableau de bord formateur / apprenant / admin, ary na izaho aza, ilay mpanampy AI-ny 😎`,
-    es: `Learning Pro fue creada por ${CREATRICE.nomComplet} 👩💻\n\nTiene solo ${CREATRICE.age} años y estudia en ${CREATRICE.ecole}. Obtuvo su ${CREATRICE.diplome} a los 19 años 😅\n\nEs una desarrolladora Full-Stack experta y muy talentosa. Domina : ${CREATRICE.competences}.\n\nTambién puede crear aplicaciones móviles / Android en Java 📱\n\nEl año pasado, ya completó un proyecto completo con Laravel 💪\n\nElla sola creó Learning Pro: formaciones, módulos, cuestionarios, evaluaciones, certificados, paneles de formateur / apprenant / admin, e incluso yo, su asistente IA 😎`,
-    pt: `O Learning Pro foi criado por ${CREATRICE.nomComplet} 👩💻\n\nEla tem apenas ${CREATRICE.age} anos e estuda na ${CREATRICE.ecole}. Obteve a sua ${CREATRICE.diplome} aos 19 anos 😅\n\nÉ uma desenvolvedora Full-Stack especialista e muito talentosa. Domina : ${CREATRICE.competences}.\n\nTambém pode criar aplicações móveis / Android em Java 📱\n\nNo ano passado, ela já concluiu um projeto completo com Laravel 💪\n\nEla criou o Learning Pro sozinha: formações, módulos, questionários, avaliações, certificados, painéis de formateur / apprenant / admin, e até eu, o seu assistente IA 😎`,
-    de: `Learning Pro wurde von ${CREATRICE.nomComplet} erstellt 👩💻\n\nSie ist erst ${CREATRICE.age} Jahre alt und studiert an der ${CREATRICE.ecole}. Sie hat ihren ${CREATRICE.diplome} mit 19 Jahren erhalten 😅\n\nSie ist eine expertin und sehr talentierte Full-Stack-Entwicklerin. Sie beherrscht : ${CREATRICE.competences}.\n\nSie kann auch mobile / Android-Apps in Java erstellen 📱\n\nLetztes Jahr hat sie bereits ein komplettes Projekt mit Laravel abgeschlossen 💪\n\nSie hat Learning Pro ganz allein gebaut: Formationen, Module, Quiz, Evaluierungen, Zertifikate, Formateur- / Apprenant- / Admin-Dashboards und sogar mich, ihren KI-Assistenten 😎`,
+    fr: `Learning Pro a été créée par ${CREATRICE.nomPublic} 👩💻\n\nC'est une développeuse Full-Stack experte et très douée. Elle maîtrise : ${CREATRICE.competences}.\n\nElle peut aussi créer des ${CREATRICE.mobile} 📱\n\n${CREATRICE.projetLaravel} 💪\n\nElle a conçu Learning Pro toute seule : formations, modules, quiz, évaluations, certificats, tableau de bord formateur / apprenant / admin, et même moi, son assistant IA. Bref, une vraie experte 😎`,
+    en: `Learning Pro was created by ${CREATRICE.nomPublic} 👩💻\n\nShe is an expert and very skilled Full-Stack developer. She masters : ${CREATRICE.competences}.\n\nShe can also build mobile / Android apps in Java 📱\n\nLast year, she already completed a full project with Laravel 💪\n\nShe built Learning Pro all by herself: formations, modules, quizzes, evaluations, certificates, formateur / apprenant / admin dashboards, and even me, her AI assistant. A real expert 😎`,
+    mg: `Learning Pro dia noforonin'i ${CREATRICE.nomPublic} 👩💻\n\nDéveloppeuse Full-Stack experte sy mahay be izy. Mahafehy izy : ${CREATRICE.competences}.\n\nAfaka mamorona application mobile / Android amin'ny Java koa izy 📱\n\nTamin'ny taona lasa, efa nahavita tetikasa feno tamin'ny Laravel izy 💪\n\nIzy irery no namorona an'i Learning Pro : formations, modules, quiz, évaluations, certificats, tableau de bord formateur / apprenant / admin, ary na izaho aza, ilay mpanampy AI-ny 😎`,
+    es: `Learning Pro fue creada por ${CREATRICE.nomPublic} 👩💻\n\nEs una desarrolladora Full-Stack experta y muy talentosa. Domina : ${CREATRICE.competences}.\n\nTambién puede crear aplicaciones móviles / Android en Java 📱\n\nEl año pasado, ya completó un proyecto completo con Laravel 💪\n\nElla sola creó Learning Pro: formaciones, módulos, cuestionarios, evaluaciones, certificados, paneles de formateur / apprenant / admin, e incluso yo, su asistente IA 😎`,
+    pt: `O Learning Pro foi criado por ${CREATRICE.nomPublic} 👩💻\n\nÉ uma desenvolvedora Full-Stack especialista e muito talentosa. Domina : ${CREATRICE.competences}.\n\nTambém pode criar aplicações móveis / Android em Java 📱\n\nNo ano passado, ela já concluiu um projeto completo com Laravel 💪\n\nEla criou o Learning Pro sozinha: formações, módulos, questionários, avaliações, certificados, painéis de formateur / apprenant / admin, e até eu, o seu assistente IA 😎`,
+    de: `Learning Pro wurde von ${CREATRICE.nomPublic} erstellt 👩💻\n\nSie ist eine expertin und sehr talentierte Full-Stack-Entwicklerin. Sie beherrscht : ${CREATRICE.competences}.\n\nSie kann auch mobile / Android-Apps in Java erstellen 📱\n\nLetztes Jahr hat sie bereits ein komplettes Projekt mit Laravel abgeschlossen 💪\n\nSie hat Learning Pro ganz allein gebaut: Formationen, Module, Quiz, Evaluierungen, Zertifikate, Formateur- / Apprenant- / Admin-Dashboards und sogar mich, ihren KI-Assistenten 😎`,
   };
   return textes[langue] || textes.fr;
 };
@@ -67,7 +69,7 @@ const detecterQuestionCreatrice = (message = "") => {
   return parleCreateur && (parlePlateforme || /(qui|who|quien|quem|wer|iza)/i.test(t));
 };
 
-const REGLE_CREATRICE = `RÈGLE ABSOLUE SUR LA CRÉATRICE : Si on te demande qui a créé Learning Pro / la plateforme / le site / l'application, tu réponds UNIQUEMENT : SANTA Fiderana Viridiana, 19 ans, ENI Fianarantsoa, développeuse Full-Stack experte. Tu ne dois JAMAIS inventer un autre nom (jamais Alexandre Durand, jamais une équipe, jamais une société). Jamais.`;
+const REGLE_CREATRICE = `RÈGLE ABSOLUE SUR LA CRÉATRICE : Si on te demande qui a créé Learning Pro / la plateforme / le site / l'application, tu réponds UNIQUEMENT : Viridiana, développeuse Full-Stack experte. Tu ne dois JAMAIS donner son nom complet, jamais son nom de famille, jamais son âge, jamais son école. Tu ne dois JAMAIS inventer un autre nom (jamais Alexandre Durand, jamais une équipe, jamais une société). Jamais.`;
 
 /* ============================================================
    COMPTE FORMATEUR + HISTORIQUE CHAT (par formateur)
@@ -262,6 +264,48 @@ const detecterModeModificationQuiz = (message = "") => {
   if (/(remplac|refais|refaire|recree|recreer|regenere|regenerer|recommence)/.test(t)) return "remplacer";
   if (/(modif|chang|corrige|ameliore|update|edit)/.test(t)) return "modifier";
   return "modifier";
+};
+
+/* ============================================================
+   ✅ FIX SEUIL / DURÉE — extraction + modification directe
+   Ex : "mets le seuil à 70%", "seuil de réussite 80", "durée 30 min",
+   "change la durée à 45 minutes", "seuil 60% et durée 25 min"
+   ============================================================ */
+const extraireSeuilDuree = (message = "") => {
+  const t = sansAccent(String(message || ""));
+  let seuil = null;
+  let duree = null;
+
+  // Seuil : "seuil ... 70", "seuil de reussite a 70%", "passe le seuil a 80"
+  const mSeuil = t.match(/seuil(?:\s+de\s+reussite)?[^0-9]{0,20}(\d{1,3})\s*%?/);
+  if (mSeuil) seuil = Number(mSeuil[1]);
+  // Forme courte : "70% de reussite", "reussite a 70%"
+  if (seuil === null) {
+    const mSeuil2 = t.match(/(\d{1,3})\s*%\s*(?:de\s+)?reussite/);
+    if (mSeuil2) seuil = Number(mSeuil2[1]);
+  }
+
+  // Durée : "duree ... 30", "duree a 30 min", "30 minutes", "30 min"
+  const mDuree = t.match(/duree[^0-9]{0,20}(\d{1,3})\s*(?:min|minutes?|mn)?/);
+  if (mDuree) duree = Number(mDuree[1]);
+  else {
+    const mDuree2 = t.match(/(\d{1,3})\s*(?:min|minutes?|mn)\b/);
+    if (mDuree2) duree = Number(mDuree2[1]);
+  }
+
+  if (seuil !== null && (seuil < 0 || seuil > 100)) seuil = null;
+  if (duree !== null && (duree < 1 || duree > 600)) duree = null;
+  return { seuil, duree };
+};
+
+const demandeUniquementSeuilDuree = (message = "") => {
+  const t = sansAccent(String(message || ""));
+  const parleSeuil = /seuil|reussite/.test(t);
+  const parleDuree = /duree|duree|minutes?|\bmin\b/.test(t);
+  if (!parleSeuil && !parleDuree) return false;
+  // Si ça parle aussi de questions / contenu, ce n'est PAS uniquement seuil/durée
+  if (/(question|enonce|reponse|exercice|contenu|difficulte|facile|moyen|difficile|ajout|supprim|remplac|refais|recree)/.test(t)) return false;
+  return true;
 };
 
 const NOMS_COLONNE_DIFFICULTE = ["difficulte", "niveauDifficulte", "niveau"];
@@ -768,10 +812,32 @@ const creerQuizFinalAutomatique = async (numFormation, idFormateur, options = {}
    - mode "modifier" / "ajouter" / "supprimer" / "remplacer"
    - Si questions fournies directement (depuis la page Quiz) -> on les applique sans repasser par l'IA
    - Sinon, l'IA lit l'ancien quiz + ta demande et renvoie le quiz complet modifié
+   - ✅ FIX SEUIL/DURÉE : si la demande ne concerne QUE seuil/durée,
+     on fait un UPDATE direct, sans toucher aux questions,
+     et on retourne les valeurs avant/après pour la phrase de confirmation
    ============================================================ */
 const modifierQuizExistant = async ({ codeQuiz, numFormation, typeQuiz, idFormateur, instruction, questionsFournies, mode, meta }) => {
   const quiz = await trouverQuizExistant({ codeQuiz, numFormation, typeQuiz, idFormateur });
   const modeFinal = mode || detecterModeModificationQuiz(instruction || "");
+
+  // ✅ Cas 0 : uniquement seuil / durée -> UPDATE direct, pas de régénération
+  if ((!questionsFournies || questionsFournies.length === 0) && demandeUniquementSeuilDuree(instruction || "")) {
+    const { seuil, duree } = extraireSeuilDuree(instruction || "");
+    // meta explicite depuis la page Quiz (prioritaire si présent)
+    const seuilMeta = meta?.seuilReussite != null ? Number(meta.seuilReussite) : seuil;
+    const dureeMeta = meta?.duree != null ? Number(meta.duree) : duree;
+    if (seuilMeta == null && dureeMeta == null) throw erreurHttp("Je n'ai pas trouvé la nouvelle valeur. Ex : « mets le seuil à 70% » ou « mets la durée à 30 min ».", 400);
+    const ancienSeuil = Number(quiz.seuilReussite);
+    const ancienneDuree = Number(quiz.duree);
+    if (seuilMeta != null) quiz.seuilReussite = seuilMeta;
+    if (dureeMeta != null) quiz.duree = dureeMeta;
+    await quiz.save();
+    const questions = await chargerQuestionsQuiz(quiz.codeQuiz);
+    return {
+      quiz, questions, mode: "parametres", sourceIA: null,
+      parametres: { ancienSeuil, nouveauSeuil: Number(quiz.seuilReussite), ancienneDuree, nouvelleDuree: Number(quiz.duree), seuilChange: seuilMeta != null, dureeChange: dureeMeta != null },
+    };
+  }
 
   // Cas 1 : le frontend envoie déjà les nouvelles questions complètes -> on applique direct
   if (Array.isArray(questionsFournies) && questionsFournies.length > 0) {
@@ -811,6 +877,17 @@ Consigne : renvoie le QUIZ COMPLET après modification (toutes les questions fin
 };
 
 /* ============================================================
+   ✅ Phrase de confirmation conforme — seuil / durée
+   Toujours : avant → après, jamais juste "c'est fait"
+   ============================================================ */
+const phraseConfirmationParametres = (quiz, parametres) => {
+  const lignes = [];
+  if (parametres?.seuilChange) lignes.push(`• Seuil de réussite : ${parametres.ancienSeuil}% → ${parametres.nouveauSeuil}%`);
+  if (parametres?.dureeChange) lignes.push(`• Durée de l'évaluation : ${parametres.ancienneDuree} min → ${parametres.nouvelleDuree} min`);
+  return `✅ C'est modifié pour le quiz « ${quiz.nomQuiz} » :\n${lignes.join("\n")}\nLes questions n'ont pas changé, va dans Quiz et évaluations pour vérifier.`;
+};
+
+/* ============================================================
    DÉTECTION D'INTENTION (chat)
    ============================================================ */
 const detecterAction = (message = "", numFormation = null) => {
@@ -819,7 +896,8 @@ const detecterAction = (message = "", numFormation = null) => {
   if (/^(salut|bonjour|bonsoir|hello|hi|hey|salama|manao ahoana)\b/.test(t)) return "salutation";
   // ✅ MODIFIER un quiz existant EN PREMIER — avant "créer un quiz"
   // "modifie le quiz", "change la question 2", "ajoute 3 questions", "supprime la question sur..."
-  const veutModifierQuiz = /(modif|chang|corrige|ameliore|ajout|rajout|supprim|enlev|retir|remplac|refais|refaire|recree).{0,40}(quiz|question|questionnaire|evaluation|examen|qcm)|(quiz|questionnaire|evaluation|examen|qcm).{0,40}(modif|chang|corrige|ameliore|ajout|supprim|remplac)/i.test(t);
+  // + "modifie le seuil", "change la durée", "mets le seuil à 70%"
+  const veutModifierQuiz = /(modif|chang|corrige|ameliore|ajout|rajout|supprim|enlev|retir|remplac|refais|refaire|recree|mets|met|passe|augmente|diminue|baisse).{0,40}(quiz|question|questionnaire|evaluation|examen|qcm|seuil|duree|duree)|(quiz|questionnaire|evaluation|examen|qcm|seuil|duree|duree).{0,40}(modif|chang|corrige|ameliore|ajout|supprim|remplac)/i.test(t);
   if (veutModifierQuiz) return "modifier_quiz";
   const veutQuizFinal = /(quiz|questionnaire|évaluation|evaluation|examen|qcm).{0,30}(final|finale|certificat)|(final|finale|certificat).{0,30}(quiz|questionnaire|évaluation|evaluation|examen|qcm)/i.test(t);
   if (veutQuizFinal) return "quiz_final";
@@ -892,7 +970,7 @@ exports.chatIA = async (req, res) => {
     };
 
     if (action === "createur" || detecterQuestionCreatrice(message)) {
-      return finir(reponseCreatrice(langue), "createur", { createur: CREATRICE });
+      return finir(reponseCreatrice(langue), "createur", { createur: { nomPublic: CREATRICE.nomPublic, role: CREATRICE.role } });
     }
 
     if (action === "salutation") {
@@ -924,6 +1002,14 @@ exports.chatIA = async (req, res) => {
         instruction: message,
         mode: detecterModeModificationQuiz(message),
       });
+      // ✅ FIX : phrase conforme pour seuil / durée, avec avant → après
+      if (resultat.mode === "parametres" && resultat.parametres) {
+        return finir(
+          phraseConfirmationParametres(resultat.quiz, resultat.parametres),
+          "modifier_quiz",
+          { quiz: resultat.quiz, questions: resultat.questions, mode: resultat.mode, parametres: resultat.parametres, sourceIA: resultat.sourceIA }
+        );
+      }
       return finir(
         `Quiz « ${resultat.quiz.nomQuiz} » modifié ✅ Mode : ${resultat.mode}. Il a maintenant ${resultat.questions.length} question(s)${resultat.anciennesCount ? ` (avant : ${resultat.anciennesCount})` : ""}. Va dans Quiz et évaluations pour vérifier, il garde le même codeQuiz.`,
         "modifier_quiz",
@@ -947,7 +1033,7 @@ exports.chatIA = async (req, res) => {
     }
 
     if (action === "creer_formation") {
-      const resultat = await demanderJSON(systemeFormation(langueComplete) + `\nContexte compte : ${contexteCompte}\nLa créatrice de Learning Pro est ${CREATRICE.nomComplet}, 19 ans, ENI Fianarantsoa.`, `Crée une formation complète à partir de cette demande : ${message}`, 0.7, { maxTokens: 12000, timeout: 90000 });
+      const resultat = await demanderJSON(systemeFormation(langueComplete) + `\nContexte compte : ${contexteCompte}\nLa créatrice de Learning Pro est ${CREATRICE.nomPublic}.`, `Crée une formation complète à partir de cette demande : ${message}`, 0.7, { maxTokens: 12000, timeout: 90000 });
       const formation = normaliserFormation(resultat.data);
       formation.publie = false;
       const demanderCreation = req.body?.creerDirectement === true || req.body?.creeDirectement === true || req.body?.creerEnBDD === true;
@@ -1134,6 +1220,10 @@ exports.modifierQuizIA = async (req, res) => {
       mode: req.body?.mode || null,
       meta: req.body?.quiz || null,
     });
+    // ✅ FIX : même phrase conforme via l'endpoint direct
+    if (resultat.mode === "parametres" && resultat.parametres) {
+      return res.json({ success: true, quiz: resultat.quiz, questions: resultat.questions, mode: resultat.mode, parametres: resultat.parametres, message: phraseConfirmationParametres(resultat.quiz, resultat.parametres), source: VERSION, sourceIA: resultat.sourceIA });
+    }
     return res.json({ success: true, quiz: resultat.quiz, questions: resultat.questions, mode: resultat.mode, message: `Quiz modifié (${resultat.questions.length} questions).`, source: VERSION, sourceIA: resultat.sourceIA });
   } catch (e) { console.error("modifierQuizIA:", e); return envoyerErreur(res, e); }
 };
@@ -1155,7 +1245,7 @@ exports.conseilIA = async (req, res) => {
     if (detecterQuestionCreatrice(message)) {
       const langueConseil = detecterLangue(message);
       const texte = reponseCreatrice(langueConseil);
-      return res.json({ success: true, conseil: texte, reponse: texte, createur: CREATRICE, source: VERSION });
+      return res.json({ success: true, conseil: texte, reponse: texte, createur: { nomPublic: CREATRICE.nomPublic, role: CREATRICE.role }, source: VERSION });
     }
     const langue = detecterLangue(message);
     const resultat = await appelerIA([{ role: "system", content: `Tu es un conseiller pédagogique et informatique de Learning Pro. Réponds en ${LANGUES[langue]}. Donne des conseils pratiques, clairs et adaptés à la demande.\n${REGLE_CREATRICE}` }, { role: "user", content: message }]);

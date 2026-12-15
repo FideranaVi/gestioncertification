@@ -1640,7 +1640,7 @@ export default function FormateurDashboard() {
                 {m.texte}
               </div>
             ))}
-            {chatLoading && <div className={styles.msgIA}>L&apos;IA écrit...</div>}
+            {chatLoading && <div className={styles.msgIA}>L&apos;assistant écrit...</div>}
             <div ref={chatFinRef} />
           </div>
 
