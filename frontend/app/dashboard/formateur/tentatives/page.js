@@ -22,6 +22,7 @@ import { obtenirApiFormateur } from "@/lib/api";
 
 const API_BASE = obtenirApiFormateur().replace(/\/formateur\/?$/, "");
 const API = API_BASE + "/tentatives/formateur";
+const API_TENTATIVES = API_BASE + "/tentatives";
 
 const ACTUALISATION_MS = 5000;
 const DELAI_HORS_LIGNE_MS = 30000;
@@ -79,12 +80,65 @@ function derniereActiviteJournal(t) {
   const acts = activitesTriees(t);
   return acts.length ? acts[acts.length - 1] : null;
 }
+
+// ✅ FIX PROGRESSION : le backend peut envoyer la progression sous 4 formes différentes
+// - nbReponses / nombreReponses = nombre de questions répondues (ex: 2)
+// - progression = soit un % (ex: 40), soit un nombre de réponses (ex: 2)
+// - reponsesSauvegardees = tableau des réponses
+// On normalise tout en : nbReponses (nombre) + nbQuestions (nombre) + %
+// Sinon ça restait à 0 / 0 ou 2 %
+function obtenirNbQuestions(t) {
+  const candidats = [
+    t.nbQuestions,
+    t.nombreQuestions,
+    t.totalQuestions,
+    t.nbQuestionsTotal,
+    t.quiz?.nbQuestions,
+    t.quiz?.nombreQuestions,
+    t.quiz?.totalQuestions,
+    Array.isArray(t.quiz?.questions) ? t.quiz.questions.length : null,
+    Array.isArray(t.questions) ? t.questions.length : null,
+  ];
+  for (const v of candidats) {
+    const n = Number(v);
+    if (Number.isFinite(n) && n > 0) return n;
+  }
+  return 0;
+}
+function obtenirNbReponses(t) {
+  // 1. Champs directs
+  const directs = [t.nbReponses, t.nombreReponses, t.nbReponsesDonnees, t.reponsesCount];
+  for (const v of directs) {
+    const n = Number(v);
+    if (Number.isFinite(n) && n > 0) return n;
+  }
+  // 2. Tableau des réponses sauvegardées
+  const tab = t.reponsesSauvegardees || t.reponses || t.reponsesDonnees;
+  if (Array.isArray(tab)) {
+    const remplies = tab.filter((r) => {
+      if (!r) return false;
+      if (Array.isArray(r.numReponses)) return r.numReponses.length > 0;
+      if (Array.isArray(r.numReponse)) return r.numReponse.length > 0;
+      return r.numReponse !== undefined && r.numReponse !== null && r.numReponse !== "";
+    }).length;
+    if (remplies > 0) return remplies;
+    // Si le tableau existe mais sans numReponses, on compte quand même les entrées
+    if (tab.length > 0) return tab.length;
+  }
+  // 3. progression = nombre de réponses (si <= nbQuestions)
+  // Ex: progression = 2 et nbQuestions = 10 => 2 réponses, pas 2 %
+  const nbQ = obtenirNbQuestions(t);
+  const p = Number(t.progression);
+  if (Number.isFinite(p) && p > 0 && nbQ > 0 && p <= nbQ) return Math.floor(p);
+  return 0;
+}
 function obtenirProgression(t) {
-  const p = Number(t.progression || 0);
-  if (p > 0) return Math.max(0, Math.min(100, p));
-  const nbQ = Number(t.nbQuestions || 0);
-  const nbR = Number(t.nbReponses || 0);
-  if (nbQ > 0 && nbR >= 0) return Math.max(0, Math.min(100, Math.round((nbR / nbQ) * 100)));
+  const nbQ = obtenirNbQuestions(t);
+  const nbR = obtenirNbReponses(t);
+  if (nbQ > 0) return Math.max(0, Math.min(100, Math.round((nbR / nbQ) * 100)));
+  // Si on n'a pas nbQuestions mais que le backend envoie déjà un %
+  const p = Number(t.progression);
+  if (Number.isFinite(p) && p > 0 && p <= 100) return Math.max(0, Math.min(100, Math.round(p)));
   return 0;
 }
 
@@ -262,10 +316,8 @@ export default function TentativesFormateurPage() {
     setValidationsEnCours((p) => ({ ...p, [id]: true }));
     setMessagesValidation((p) => ({ ...p, [id]: "" }));
     try {
-      // ✅ FIX : l'API base c'est /tentatives/formateur, donc certificat = /tentatives/:id/certificat
-      // On reconstruit l'URL sans /formateur
-      const baseCertificat = API.replace("/formateur", "");
-      const res = await fetch(`${baseCertificat}/${id}/certificat`, { method: "PATCH", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify({ decision }) });
+      // ✅ FIX : certificat = /api/tentatives/:id/certificat, pas /api/formateur/...
+      const res = await fetch(`${API_TENTATIVES}/${id}/certificat`, { method: "PATCH", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify({ decision }) });
       const data = await res.json().catch(() => ({}));
       if (res.status === 401 || res.status === 403) { router.push("/connexion"); return; }
       if (!res.ok) throw new Error(data.message || "Impossible de traiter le certificat.");
@@ -393,8 +445,8 @@ export default function TentativesFormateurPage() {
           const certRefuse = ["refuse", "refusé", "refusee", "refusée", "annulee", "annulée", "annule", "rejete", "rejeté"].includes(certStatut);
           const ouvert = Boolean(detailsOuverts[id]);
           const activites = activitesTriees(t);
-          const nbQuestions = Number(t.nbQuestions || 0);
-          const nbReponses = Number(t.nbReponses || 0);
+          const nbQuestions = obtenirNbQuestions(t);
+          const nbReponses = obtenirNbReponses(t);
           const progression = obtenirProgression(t);
           const sorties = Number(t.nbSorties || t.nbSortiesEcran || 0);
           const tempsHorsEcran = Number(t.tempsHorsEcran || 0);

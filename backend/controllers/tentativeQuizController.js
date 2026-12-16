@@ -10,7 +10,7 @@ const { Quiz, Module, Formation, Question, Reponse, TentativeQuiz, ReponseAppren
 // statut, derniereActivite, estEnLigne, nbSortiesEcran, derniereSortie,
 // questionActuelle, nbReponsesDonnees, statutSurveillance,
 // tempsHorsEcran, dateDebut, dateFin, statutLive
-// ⚠️ horsEcran n'existe PAS en base, c'est juste un bool calculé pour le frontend
+// ⚠ horsEcran n'existe PAS en base, c'est juste un bool calculé pour le frontend
 
 const TYPES_SORTIE = ["sortie_onglet", "sortie_fenetre", "page_quittee", "sortie", "hors_ecran", "hidden", "blur"];
 const SEUIL_VERIFICATION = 4;
@@ -88,6 +88,27 @@ function normaliserReponses(reponses) {
     else if (item && item.numReponse !== undefined && item.numReponse !== null) valeurs = [item.numReponse];
     return { numQuestion: numQuestion, numReponses: Array.from(new Set(valeurs.map(Number).filter(function (id) { return Number.isInteger(id) && id > 0; }))) };
   });
+}
+
+// ✅ FIX PROGRESSION : compte les questions DISTINCTES répondues, pas les lignes
+// Ex : Q1 avec 2 cases cochées = 1 question répondue, pas 2
+async function compterQuestionsRepondues(idTentative, transaction) {
+  const lignes = await ReponseApprenant.findAll({
+    where: { idTentative: idTentative },
+    attributes: ["numQuestion"],
+    transaction: transaction || null,
+    raw: true,
+  });
+  return new Set(lignes.map((r) => Number(r.numQuestion))).size;
+}
+async function compterQuestionsQuiz(codeQuiz, transaction) {
+  const n = await Question.count({ where: { codeQuiz: codeQuiz }, transaction: transaction || null });
+  return Number(n || 0);
+}
+function calculerProgression(nbReponses, nbQuestions, termine) {
+  if (termine) return 100;
+  if (!nbQuestions || nbQuestions <= 0) return 0;
+  return Math.max(0, Math.min(100, Math.round((nbReponses / nbQuestions) * 100)));
 }
 
 async function chargerQuiz(codeQuiz, transaction) {
@@ -268,7 +289,19 @@ exports.obtenirTentatives = async (req, res) => {
     const idApprenant = obtenirIdApprenant(req);
     if (!idApprenant) return res.status(401).json({ message: "Utilisateur non identifie." });
     const tentatives = await TentativeQuiz.findAll({ where: { idApprenant: idApprenant }, include: [{ model: Quiz, as: "quiz" }, { model: Evaluation, as: "evaluation" }], order: [["idTentative", "DESC"]] });
-    const avecLive = tentatives.map(function (t) { return calculerStatutLive(t); });
+    const avecLive = [];
+    for (const t of tentatives) {
+      const live = calculerStatutLive(t);
+      const nbQuestions = await compterQuestionsQuiz(t.codeQuiz);
+      const nbReponses = await compterQuestionsRepondues(t.idTentative);
+      avecLive.push(Object.assign({}, live, {
+        nbQuestions: nbQuestions,
+        nombreQuestions: nbQuestions,
+        nbReponses: nbReponses,
+        nombreReponses: nbReponses,
+        progression: calculerProgression(nbReponses, nbQuestions, t.statut === "terminee"),
+      }));
+    }
     return res.json({ tentatives: avecLive });
   } catch (error) { console.error("Erreur obtenirTentatives :", error); return res.status(500).json({ message: "Impossible de recuperer vos tentatives." }); }
 };
@@ -281,6 +314,13 @@ exports.obtenirTentative = async (req, res) => {
     const tentative = await TentativeQuiz.findOne({ where: { idTentative: idTentative, idApprenant: idApprenant }, include: [{ model: Quiz, as: "quiz", include: [obtenirQuestionsOptions()] }, { model: ReponseApprenant, as: "reponsesApprenant" }, { model: Evaluation, as: "evaluation" }] });
     if (!tentative) return res.status(404).json({ message: "Tentative introuvable." });
     const donnees = calculerStatutLive(tentative); donnees.quiz = quizPourApprenant(donnees.quiz);
+    const nbQuestions = Array.isArray(tentative.quiz?.questions) ? tentative.quiz.questions.length : await compterQuestionsQuiz(tentative.codeQuiz);
+    const nbReponses = await compterQuestionsRepondues(idTentative);
+    donnees.nbQuestions = nbQuestions;
+    donnees.nombreQuestions = nbQuestions;
+    donnees.nbReponses = nbReponses;
+    donnees.nombreReponses = nbReponses;
+    donnees.progression = calculerProgression(nbReponses, nbQuestions, tentative.statut === "terminee");
     const expiration = obtenirDateExpiration(tentative, tentative.quiz);
     return res.json({ tentative: donnees, expiration: expiration, dureeRestante: expiration ? Math.max(0, Math.ceil((expiration.getTime() - Date.now()) / 1000)) : null });
   } catch (error) { console.error("Erreur obtenirTentative :", error); return res.status(500).json({ message: "Impossible de recuperer cette tentative." }); }
@@ -324,7 +364,15 @@ exports.commencerTentative = async (req, res) => {
     const expiration = obtenirDateExpiration(tentative, quiz);
     const reponsesSauvegardees = await ReponseApprenant.findAll({ where: { idTentative: tentative.idTentative } });
     const limite = await verifierLimiteTentatives(idApprenant, quiz);
-    return res.status(reprise ? 200 : 201).json({ message: reprise ? "Votre ancienne tentative a ete recuperee." : "Tentative commencee.", reprise: reprise, tentative: calculerStatutLive(tentative), quiz: quizPourApprenant(quiz), reponsesSauvegardees: reponsesSauvegardees, expiration: expiration, dureeRestante: expiration ? Math.max(0, Math.ceil((expiration.getTime() - Date.now()) / 1000)) : null, nombreTentativesMax: obtenirNombreTentativesMax(quiz), tentativesIllimitees: tentativesIllimitees(quiz), tentativesEffectuees: limite.tentativesEffectuees, tentativesRestantes: limite.tentativesRestantes });
+    const nbQuestions = quiz.questions ? quiz.questions.length : 0;
+    const nbReponses = new Set(reponsesSauvegardees.map((r) => Number(r.numQuestion))).size;
+    const tentativeLive = calculerStatutLive(tentative);
+    tentativeLive.nbQuestions = nbQuestions;
+    tentativeLive.nombreQuestions = nbQuestions;
+    tentativeLive.nbReponses = nbReponses;
+    tentativeLive.nombreReponses = nbReponses;
+    tentativeLive.progression = calculerProgression(nbReponses, nbQuestions, false);
+    return res.status(reprise ? 200 : 201).json({ message: reprise ? "Votre ancienne tentative a ete recuperee." : "Tentative commencee.", reprise: reprise, tentative: tentativeLive, quiz: quizPourApprenant(quiz), reponsesSauvegardees: reponsesSauvegardees, expiration: expiration, dureeRestante: expiration ? Math.max(0, Math.ceil((expiration.getTime() - Date.now()) / 1000)) : null, nombreTentativesMax: obtenirNombreTentativesMax(quiz), tentativesIllimitees: tentativesIllimitees(quiz), tentativesEffectuees: limite.tentativesEffectuees, tentativesRestantes: limite.tentativesRestantes });
   } catch (error) { console.error("Erreur commencerTentative :", error); return res.status(500).json({ message: error.message || "Impossible de commencer le quiz." }); }
 };
 
@@ -357,9 +405,12 @@ exports.enregistrerReponses = async (req, res) => {
       return res.status(409).json(Object.assign({}, base, { tentativeTerminee: true }));
     }
     for (const item of reponsesNormalisees) await enregistrerUneQuestion({ idTentative: idTentative, numQuestion: item.numQuestion, numReponses: item.numReponses, quiz: quiz, transaction: transaction });
-    await tentative.update({ statut: "en_cours", statutLive: "en_cours", derniereActivite: new Date(), estEnLigne: true, questionActuelle: reponsesNormalisees[reponsesNormalisees.length - 1].numQuestion, nbReponsesDonnees: await ReponseApprenant.count({ where: { idTentative: idTentative }, transaction: transaction }) }, { transaction: transaction });
+    // ✅ FIX : nbReponses = questions distinctes, pas lignes
+    const nbReponses = await compterQuestionsRepondues(idTentative, transaction);
+    const nbQuestions = quiz.questions ? quiz.questions.length : await compterQuestionsQuiz(tentative.codeQuiz, transaction);
+    await tentative.update({ statut: "en_cours", statutLive: "en_cours", derniereActivite: new Date(), estEnLigne: true, questionActuelle: reponsesNormalisees[reponsesNormalisees.length - 1].numQuestion, nbReponsesDonnees: nbReponses }, { transaction: transaction });
     await transaction.commit(); transaction = null;
-    return res.json({ message: "Reponses sauvegardees avec succes.", idTentative: idTentative, reponses: reponsesNormalisees });
+    return res.json({ message: "Reponses sauvegardees avec succes.", idTentative: idTentative, reponses: reponsesNormalisees, nbQuestions: nbQuestions, nombreQuestions: nbQuestions, nbReponses: nbReponses, nombreReponses: nbReponses, progression: calculerProgression(nbReponses, nbQuestions, false) });
   } catch (error) {
     if (transaction && !transaction.finished) await transaction.rollback();
     console.error("Erreur enregistrerReponses :", error);
@@ -424,17 +475,26 @@ exports.obtenirTentativesFormateur = async (req, res) => {
       Utilisateur.findAll({ where: { idUtilisateur: { [Op.in]: idsApprenants } }, attributes: ["idUtilisateur", "nom", "prenom", "email"] }),
       Evaluation.findAll({ where: { idTentative: { [Op.in]: idsTentatives } } }),
       ReponseApprenant.findAll({ where: { idTentative: { [Op.in]: idsTentatives } }, attributes: ["idTentative", "numQuestion"] }),
-      Module.findAll()
+      Module.findAll(),
+      // ✅ FIX : vrai nombre de questions par quiz, depuis la table Question
+      Question.findAll({ where: { codeQuiz: { [Op.in]: codesQuizTentatives } }, attributes: ["codeQuiz", "numQuestion"], raw: true }),
     ]);
     const quizzes = resultats[0];
     const apprenants = resultats[1];
     const evaluations = resultats[2];
     const reponses = resultats[3];
     const modules = resultats[4];
+    const lignesQuestions = resultats[5];
     const mapQuiz = new Map(quizzes.map(function (q) { return [Number(q.codeQuiz), q]; }));
     const mapApprenants = new Map(apprenants.map(function (a) { return [Number(a.idUtilisateur), a]; }));
     const mapEvaluations = new Map(evaluations.map(function (e) { return [Number(e.idTentative), e]; }));
     const mapModules = new Map(modules.map(function (m) { return [Number(m.codeModule), m]; }));
+    // ✅ nbQuestions par quiz
+    const mapNbQuestions = new Map();
+    for (const lq of lignesQuestions) {
+      const cq = Number(lq.codeQuiz);
+      mapNbQuestions.set(cq, (mapNbQuestions.get(cq) || 0) + 1);
+    }
     const numFormations = Array.from(new Set(quizzes.map(function (q) {
       const module = q.codeModule ? mapModules.get(Number(q.codeModule)) : null;
       return Number(q.numFormation || (module && module.numFormation));
@@ -464,11 +524,12 @@ exports.obtenirTentativesFormateur = async (req, res) => {
       const module = quiz && quiz.codeModule ? mapModules.get(Number(quiz.codeModule)) : null;
       const numFormation = Number((quiz && quiz.numFormation) || (module && module.numFormation)) || null;
       const formation = numFormation ? mapFormations.get(numFormation) : null;
-      const nbQuestions = quiz && quiz.nbQuestions ? Number(quiz.nbQuestions) : 0;
+      // ✅ FIX : ne plus lire quiz.nbQuestions (colonne inexistante), mais le vrai comptage
+      const nbQuestions = mapNbQuestions.get(Number(tentative.codeQuiz)) || 0;
       const reponsesTentative = repondues.get(Number(tentative.idTentative)) || new Set();
       const nbReponses = reponsesTentative.size;
       const termine = tentative.statut === "terminee";
-      const progression = termine ? 100 : nbQuestions ? Math.min(100, Math.round(nbReponses / nbQuestions * 100)) : 0;
+      const progression = calculerProgression(nbReponses, nbQuestions, termine);
       const evenements = activitesParTentative.get(Number(tentative.idTentative)) || [];
       const sorties = evenements.filter(function (e) { return TYPES_SORTIE.includes(e.type); });
       const derniere = evenements[evenements.length - 1] || null;
@@ -489,7 +550,9 @@ exports.obtenirTentativesFormateur = async (req, res) => {
         idCertificat: certificat ? certificat.idCertificat : null,
         statutCertificat: certificat ? certificat.statutCertificat : "en_attente",
         nbQuestions: nbQuestions,
+        nombreQuestions: nbQuestions,
         nbReponses: nbReponses,
+        nombreReponses: nbReponses,
         progression: progression,
         tempsHorsEcran: tempsHorsEcran,
         horsEcran: live.statutLive === "hors_ecran",
