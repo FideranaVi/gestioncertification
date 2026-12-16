@@ -20,9 +20,11 @@ import {
 import styles from "./tentatives.module.css";
 import { obtenirApiFormateur } from "@/lib/api";
 
-// ✅ FIX : le formateur doit appeler /formateur, pas /
-// GET / c'est réservé à l'apprenant dans tes routes
-const API = obtenirApiFormateur() + "/tentatives/formateur";
+import { obtenirApiFormateur } from "@/lib/api";
+
+const API_BASE = obtenirApiFormateur().replace(/\/formateur\/?$/, "");
+const API = API_BASE + "/tentatives/formateur";
+const API_TENTATIVES = API_BASE + "/tentatives";
 const ACTUALISATION_MS = 5000;
 const DELAI_HORS_LIGNE_MS = 30000;
 
