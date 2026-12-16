@@ -1,4 +1,3 @@
-
 const { Op } = require("sequelize");
 
 const {
@@ -19,6 +18,21 @@ const obtenirIdApprenant = (req) =>
 const estDesactivee = (formation) => {
   if (!formation) return false;
   return formation.actif === false || formation.actif === 0 || formation.actif === "0" || formation.actif === "false";
+};
+
+// ✅ FIX PUBLIER / DEPUBLIER : une formation est publiée seulement si publie = true / 1
+const estPubliee = (formation) => {
+  if (!formation) return false;
+  return formation.publie === true || formation.publie === 1 || formation.publie === "1" || formation.publie === "true";
+};
+
+const estNonPubliee = (formation) => {
+  return !estPubliee(formation);
+};
+
+const estVisibleApprenant = (formation) => {
+  if (!formation) return false;
+  return estPubliee(formation) && !estDesactivee(formation);
 };
 
 const normaliserContenuModule = (module) => {
@@ -286,7 +300,8 @@ const obtenirCatalogueFormations = async (req, res) => {
 
     const [formations, suivis] = await Promise.all([
       Formation.findAll({
-        where: { actif: true },
+        // ✅ FIX PUBLIER / DEPUBLIER : catalogue = seulement publiees + actives
+        where: { actif: true, publie: true },
         include: [{
           model: Module,
           as: "modules",
@@ -387,7 +402,10 @@ const obtenirFormations = async (req, res) => {
       where: {
         numFormation: {
           [Op.in]: numFormations
-        }
+        },
+        // ✅ FIX PUBLIER / DEPUBLIER : meme les inscrits ne voient plus une formation depubliee
+        actif: true,
+        publie: true
       },
       include: [{
         model: Module,
@@ -478,6 +496,14 @@ const suivreFormation = async (req, res) => {
       });
     }
 
+    // ✅ FIX PUBLIER / DEPUBLIER : impossible de s'inscrire a une formation en brouillon
+    if (estNonPubliee(formation)) {
+      return res.status(403).json({
+        message: "Cette formation n'est pas encore publiée.",
+        formationNonPubliee: true
+      });
+    }
+
     if (estDesactivee(formation)) {
       return res.status(403).json({
         message: "Cette formation a été désactivée par l'administrateur.",
@@ -561,7 +587,8 @@ const obtenirModules = async (req, res) => {
       })
     ]);
 
-    const modulesActifs = modules.filter(m => !estDesactivee(m.formation));
+    // ✅ FIX PUBLIER / DEPUBLIER : on cache les modules des formations depubliees ou desactivees
+    const modulesActifs = modules.filter(m => estVisibleApprenant(m.formation));
     const codesActifs = new Set(modulesActifs.map(m => Number(m.codeModule)));
 
     const suivisMap = new Map(
@@ -631,6 +658,13 @@ const commencerModule = async (req, res) => {
     const numFormation = Number(module.numFormation);
 
     const formationModule = await Formation.findByPk(numFormation);
+    // ✅ FIX PUBLIER / DEPUBLIER : module bloque si formation depubliee
+    if (estNonPubliee(formationModule)) {
+      return res.status(403).json({
+        message: "Cette formation n'est pas encore publiée.",
+        formationNonPubliee: true
+      });
+    }
     if (estDesactivee(formationModule)) {
       return res.status(403).json({
         message: "Cette formation a été désactivée par l'administrateur.",
@@ -725,6 +759,13 @@ const terminerModule = async (req, res) => {
     const numFormation = Number(module.numFormation);
 
     const formationModule = await Formation.findByPk(numFormation);
+    // ✅ FIX PUBLIER / DEPUBLIER
+    if (estNonPubliee(formationModule)) {
+      return res.status(403).json({
+        message: "Cette formation n'est pas encore publiée.",
+        formationNonPubliee: true
+      });
+    }
     if (estDesactivee(formationModule)) {
       return res.status(403).json({
         message: "Cette formation a été désactivée par l'administrateur.",
@@ -888,7 +929,8 @@ const obtenirQuiz = async (req, res) => {
       order: [["codeQuiz", "ASC"]]
     });
 
-    const quizzesActifs = quizzes.filter(q => !estDesactivee(formationsMap.get(Number(q.numFormation))));
+    // ✅ FIX PUBLIER / DEPUBLIER : pas de quiz si formation depubliee ou desactivee
+    const quizzesActifs = quizzes.filter(q => estVisibleApprenant(formationsMap.get(Number(q.numFormation))));
 
     const quizAvecAcces = await Promise.all(
       quizzesActifs.map(async quiz => {
@@ -1073,6 +1115,13 @@ const marquerFormationTerminee = async (req, res) => {
     }
 
     const formation = await Formation.findByPk(numFormation);
+    // ✅ FIX PUBLIER / DEPUBLIER
+    if (estNonPubliee(formation)) {
+      return res.status(403).json({
+        message: "Cette formation n'est pas encore publiée.",
+        formationNonPubliee: true
+      });
+    }
     if (estDesactivee(formation)) {
       return res.status(403).json({
         message: "Cette formation a été désactivée par l'administrateur.",
@@ -1255,7 +1304,10 @@ const obtenirDashboard = async (req, res) => {
         where: {
           numFormation: {
             [Op.in]: numFormations
-          }
+          },
+          // ✅ FIX PUBLIER / DEPUBLIER : dashboard apprenant ne montre pas les depubliees
+          actif: true,
+          publie: true
         },
         include: [{
           model: Module,
@@ -1284,8 +1336,9 @@ const obtenirDashboard = async (req, res) => {
         idApprenant
       );
 
+    // ✅ FIX PUBLIER / DEPUBLIER : on considere aussi les non-publiees comme cachees
     const numDesactivees = new Set(
-      formationsAvecProgression.filter(f => estDesactivee(f)).map(f => Number(f.numFormation))
+      formationsAvecProgression.filter(f => !estVisibleApprenant(f)).map(f => Number(f.numFormation))
     );
 
     const modules = formationsAvecProgression.flatMap(

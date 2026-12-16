@@ -985,7 +985,6 @@ function CatalogueFormations() {
   );
 }
 
-/* PAGE PRINCIPALE */
 
 function PageFormations() {
   const searchParams = useSearchParams();
