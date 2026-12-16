@@ -1,6 +1,5 @@
 "use client";
-
-import { useCallback, useEffect, useMemo, useState, useRef } from "react";
+import { useCallback, useEffect, useMemo, useState, useRef, use, Suspense } from "react";
 import Link from "next/link";
 import { useRouter, usePathname } from "next/navigation";
 import {
@@ -43,7 +42,12 @@ const TEXTES = {
     fermer: "Fermer", notificationsTitre: "Notifications", aucuneNotif: "Aucune notification pour le moment.",
     gererFormation: "Gérer cette formation →", supprimer: "Supprimer la formation",
     suppBloquee: "Suppression bloquée — désactivée", contenuDispo: "Contenu disponible",
-    desactivee: "Désactivée par l'admin"
+    desactivee: "Désactivée par l'admin",
+    statistiques: "Statistiques", statsSousTitre: "Taux de réussite, certification, abandon et échec — par période",
+    tauxReussite: "Taux de réussite", tauxCertif: "Taux de certification", tauxAbandon: "Taux d'abandon", tauxEchec: "Taux d'échec",
+    repartition: "Répartition des tentatives", evolution: "Évolution", parFormation: "Par formation",
+    aucuneStat: "Aucune tentative sur cette période.", chargementStats: "Chargement des statistiques...",
+    semaine: "7 jours", mois30: "30 jours", ceMois: "Ce mois", tout: "Tout", perso: "Personnalisé"
   },
   en: {
     workspace: "Your workspace", dashboard: "Dashboard", menu: "Main menu",
@@ -69,7 +73,12 @@ const TEXTES = {
     fermer: "Close", notificationsTitre: "Notifications", aucuneNotif: "No notifications yet.",
     gererFormation: "Manage this course →", supprimer: "Delete course",
     suppBloquee: "Delete blocked — disabled", contenuDispo: "Content available",
-    desactivee: "Disabled by admin"
+    desactivee: "Disabled by admin",
+    statistiques: "Statistics", statsSousTitre: "Success, certification, abandonment and failure rates — by period",
+    tauxReussite: "Success rate", tauxCertif: "Certification rate", tauxAbandon: "Abandonment rate", tauxEchec: "Failure rate",
+    repartition: "Attempts breakdown", evolution: "Evolution", parFormation: "By course",
+    aucuneStat: "No attempts in this period.", chargementStats: "Loading statistics...",
+    semaine: "7 days", mois30: "30 days", ceMois: "This month", tout: "All", perso: "Custom"
   }
 };
 
@@ -108,7 +117,6 @@ function obtenirToken() {
 async function apiRequest(endpoint, options = {}) {
   const token = obtenirToken();
   if (!token) throw new ApiError("Votre session a expiré.", 401);
-
   let r;
   try {
     r = await fetch(`${API}${endpoint}`, {
@@ -118,7 +126,6 @@ async function apiRequest(endpoint, options = {}) {
   } catch {
     throw new ApiError("Impossible de contacter le serveur. Vérifiez le backend.");
   }
-
   const d = await r.json().catch(() => ({}));
   if (r.status === 401 || r.status === 403) throw new ApiError(d.message || "Accès refusé. Veuillez vous reconnecter.", r.status);
   if (!r.ok) throw new ApiError(d.message || "Une erreur est survenue.", r.status);
@@ -128,7 +135,6 @@ async function apiRequest(endpoint, options = {}) {
 async function apiAi(endpoint, body) {
   const token = obtenirToken();
   if (!token) throw new ApiError("Votre session a expiré.", 401);
-
   let res;
   try {
     res = await fetch(`${API_AI}${endpoint}`, {
@@ -139,7 +145,6 @@ async function apiAi(endpoint, body) {
   } catch {
     throw new ApiError("Impossible de contacter le serveur.");
   }
-
   const d = await res.json().catch(() => ({}));
   if (d?.reponse) return d;
   if (!res.ok) throw new ApiError(d.message || "Erreur IA", res.status);
@@ -149,7 +154,6 @@ async function apiAi(endpoint, body) {
 async function apiAiGeneral(endpoint, method = "GET") {
   const token = obtenirToken();
   if (!token) throw new ApiError("Votre session a expiré.", 401);
-
   let res;
   try {
     res = await fetch(`${API_AI}${endpoint}`, {
@@ -159,7 +163,6 @@ async function apiAiGeneral(endpoint, method = "GET") {
   } catch {
     throw new ApiError("Impossible de contacter le serveur.");
   }
-
   const d = await res.json().catch(() => ({}));
   if (!res.ok) throw new ApiError(d.message || "Erreur IA", res.status);
   return d;
@@ -196,15 +199,12 @@ function normaliserUtilisateur(brut) {
   if (!brut) return null;
   const u = brut.utilisateur || brut.formateur || brut.user || brut.data || brut;
   if (!u || typeof u !== "object") return null;
-
   const prenom = u.prenom || u.firstName || "";
   const nom = u.nom || u.lastName || u.name || "";
   const brutNom = u.nomComplet || u.nom_complet || u.fullName || u.displayName || "";
-
   let nomComplet = "";
   if (brutNom?.trim()) nomComplet = brutNom.trim();
   else if (prenom || nom) nomComplet = `${prenom} ${nom}`.trim();
-
   return {
     ...u, prenom, nom, nomComplet,
     email: u.email || u.mail || "",
@@ -226,7 +226,6 @@ async function recupererProfilFormateur(signal) {
       continue;
     }
   }
-
   try {
     const s = localStorage.getItem("utilisateur") || localStorage.getItem("user");
     if (s) {
@@ -234,7 +233,6 @@ async function recupererProfilFormateur(signal) {
       if (n && (n.nomComplet || n.email)) return n;
     }
   } catch {}
-
   return normaliserUtilisateur(obtenirUtilisateurDepuisToken());
 }
 
@@ -308,8 +306,6 @@ function tentativeReussie(t) {
   return false;
 }
 
-// ✅ FIX VRAI : source de vérité = table CERTIFICAT, jamais les tentatives.
-// Une tentative rejouée a statutCertificat = "" donc elle ne doit pas créer une demande.
 function obtenirStatutCertificatNormalise(c) {
   const s = normaliserTexte(obtenirStatutCertificat(c));
   if (["validee", "valide", "approved", "approuve"].includes(s)) return "validee";
@@ -351,50 +347,222 @@ function lireNotificationsVues() {
 function normaliserModulesIA(formationIA) {
   const brut = formationIA?.modules || formationIA?.Modules || formationIA?.chapitres || formationIA?.lessons || [];
   if (!Array.isArray(brut)) return [];
-
   return brut.map((m, i) => {
     let c = m.contenu;
-
     if (typeof c === "string") {
       try { c = JSON.parse(c); }
       catch { c = { type: "texte", texte: c, blocs: [] }; }
     }
-
     if (Array.isArray(c)) c = { type: "texte", texte: "", blocs: [], contenus: c };
     if (!c || typeof c !== "object") c = { type: "texte", texte: "", blocs: [] };
-
     const rb = Array.isArray(c.contenus) && c.contenus.length
       ? c.contenus
       : (m.contenus || m.resources || m.ressources || m.liens || []);
-
     const ressources = (Array.isArray(rb) ? rb : []).map(x => ({
       type: x.type || x.categorie || "url",
       titre: String(x.titre || x.nom || "").slice(0, 100),
       description: String(x.description || "").slice(0, 250),
       url: x.url || x.lienSuggere || x.lien || ""
     })).filter(x => x.url);
-
     const titreModule = String(m.titreModule || m.titre || m.nomModule || m.nom || `Module ${i + 1}`).slice(0, 150);
     const descriptionModule = String(m.descriptionModule || m.description || m.resume || "").slice(0, 250);
     const ordre = Number(m.ordre ?? m.ordreModule ?? i + 1) || i + 1;
-
     return {
-      titreModule,
-      descriptionModule,
-      ordre,
+      titreModule, descriptionModule, ordre,
       contenu: {
-        type: "texte",
-        texte: String(c.texte || ""),
-        blocs: Array.isArray(c.blocs) ? c.blocs : [],
-        contenus: ressources,
-        quizFin: Array.isArray(c.quizFin) ? c.quizFin : []
+        type: "texte", texte: String(c.texte || ""), blocs: Array.isArray(c.blocs) ? c.blocs : [],
+        contenus: ressources, quizFin: Array.isArray(c.quizFin) ? c.quizFin : []
       },
-      titre: titreModule.slice(0, 100),
-      description: descriptionModule,
-      ordreModule: ordre,
-      contenus: ressources
+      titre: titreModule.slice(0, 100), description: descriptionModule, ordreModule: ordre, contenus: ressources
     };
   });
+}
+
+/* ===== STYLES INLINE POUR LA SECTION STATISTIQUES (pas de CSS à modifier) ===== */
+const S = {
+  statsSection: { background: "#fff", border: "1px solid #e5e7eb", borderRadius: 16, padding: 20, marginTop: 20, boxShadow: "0 1px 3px rgba(0,0,0,0.04)" },
+  statsHead: { display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 16, flexWrap: "wrap", marginBottom: 16 },
+  statsEyebrow: { fontSize: 12, fontWeight: 700, letterSpacing: 1, textTransform: "uppercase", color: "#1877f2" },
+  statsTitle: { fontSize: 20, fontWeight: 800, margin: "4px 0 2px", color: "#111827" },
+  statsSub: { fontSize: 13, color: "#6b7280", margin: 0 },
+  filtreWrap: { display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" },
+  filtreBtn: (actif) => ({ border: `1px solid ${actif ? "#1877f2" : "#e5e7eb"}`, background: actif ? "#1877f2" : "#fff", color: actif ? "#fff" : "#374151", padding: "7px 12px", borderRadius: 999, fontSize: 13, fontWeight: 600, cursor: "pointer" }),
+  dateInput: { border: "1px solid #e5e7eb", borderRadius: 8, padding: "7px 10px", fontSize: 13 },
+  kpiGrid: { display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(170px,1fr))", gap: 12, marginBottom: 18 },
+  kpi: (bord) => ({ border: "1px solid #eef2f7", borderLeft: `4px solid ${bord}`, borderRadius: 12, padding: "14px 16px", background: "#fbfcfe" }),
+  kpiLabel: { fontSize: 12, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, color: "#6b7280" },
+  kpiVal: { fontSize: 30, fontWeight: 800, color: "#111827", lineHeight: 1.1, margin: "6px 0 2px" },
+  kpiSub: { fontSize: 12, color: "#6b7280" },
+  barWrap: { width: "100%", background: "#eef2f7", borderRadius: 999, height: 8, overflow: "hidden", marginTop: 10 },
+  barFill: (pct, couleur) => ({ width: `${Math.min(100, Math.max(0, pct))}%`, background: couleur, height: "100%", borderRadius: 999 }),
+  chartsGrid: { display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(280px,1fr))", gap: 16, marginBottom: 18 },
+  chartCard: { border: "1px solid #eef2f7", borderRadius: 12, padding: 16 },
+  chartTitle: { fontSize: 14, fontWeight: 800, color: "#111827", margin: "0 0 12px" },
+  donutWrap: { display: "flex", gap: 16, alignItems: "center", flexWrap: "wrap" },
+  legende: { display: "flex", flexDirection: "column", gap: 6, fontSize: 13, color: "#374151" },
+  dot: (c) => ({ display: "inline-block", width: 10, height: 10, borderRadius: "50%", background: c, marginRight: 6 }),
+  bars: { display: "flex", alignItems: "flex-end", gap: 10, height: 150, paddingTop: 8 },
+  barCol: { flex: 1, display: "flex", flexDirection: "column", alignItems: "center", gap: 6, minWidth: 0 },
+  barStack: { display: "flex", flexDirection: "column-reverse", justifyContent: "flex-start", alignItems: "center", height: 120, width: "100%", gap: 2 },
+  barSeg: (h, c) => ({ width: "70%", height: `${h}px`, background: c, borderRadius: 4, minHeight: h > 0 ? 3 : 0 }),
+  barLabel: { fontSize: 11, color: "#6b7280", textAlign: "center", wordBreak: "break-word" },
+  table: { width: "100%", borderCollapse: "collapse", fontSize: 13 },
+  th: { textAlign: "left", padding: "10px 8px", borderBottom: "1px solid #e5e7eb", color: "#6b7280", fontSize: 12, textTransform: "uppercase", letterSpacing: 0.5 },
+  td: { padding: "10px 8px", borderBottom: "1px solid #f3f4f6", color: "#111827" },
+  pill: (bg, fg) => ({ display: "inline-block", padding: "3px 9px", borderRadius: 999, background: bg, color: fg, fontWeight: 700, fontSize: 12 }),
+};
+
+/* ===== STATS : composant séparé, lit la promesse avec use() — AUCUN useEffect, AUCUN setState ===== */
+function StatsContenu({ promesseStats, t }) {
+  const resultat = use(promesseStats);
+  const stats = resultat?.data || null;
+  const statsErreur = resultat?.error || "";
+
+  const donutData = useMemo(() => {
+    if (!stats) return null;
+    const r = Number(stats.repartition?.reussies || 0);
+    const e = Number(stats.repartition?.echouees || 0);
+    const a = Number(stats.repartition?.abandonnees || 0);
+    const c = Number(stats.repartition?.enCours || 0);
+    const total = r + e + a + c;
+    if (total === 0) return { total: 0, gradient: "#eef2f7", parts: [] };
+    const pR = (r / total) * 100, pE = (e / total) * 100, pA = (a / total) * 100;
+    const gradient = `conic-gradient(#1877f2 0% ${pR}%, #f59e0b ${pR}% ${pR + pE}%, #9ca3af ${pR + pE}% ${pR + pE + pA}%, #22c55e ${pR + pE + pA}% 100%)`;
+    return { total, gradient, parts: [{ label: "Réussies", n: r, c: "#1877f2" }, { label: "Échouées", n: e, c: "#f59e0b" }, { label: "Abandonnées", n: a, c: "#9ca3af" }, { label: "En cours", n: c, c: "#22c55e" }] };
+  }, [stats]);
+
+  const maxBarre = useMemo(() => {
+    if (!stats?.parPeriode?.length) return 1;
+    return Math.max(1, ...stats.parPeriode.map(p => (Number(p.reussies || 0) + Number(p.echouees || 0) + Number(p.abandonnees || 0) + Number(p.enCours || 0))));
+  }, [stats]);
+
+  if (statsErreur) return <p style={{ fontSize: 13, color: "#dc2626" }}>{statsErreur}</p>;
+  if (!stats) return <p style={{ fontSize: 13, color: "#6b7280" }}>{t.aucuneStat}</p>;
+
+  return (
+    <>
+      <div style={S.kpiGrid}>
+        <div style={S.kpi("#1877f2")}>
+          <div style={S.kpiLabel}>{t.tauxReussite}</div>
+          <div style={S.kpiVal}>{Number(stats.tauxReussite || 0)}%</div>
+          <div style={S.kpiSub}>{Number(stats.reussies || 0)} réussies / {Number(stats.terminees || 0)} terminées</div>
+          <div style={S.barWrap}><div style={S.barFill(stats.tauxReussite, "#1877f2")} /></div>
+        </div>
+        <div style={S.kpi("#22c55e")}>
+          <div style={S.kpiLabel}>{t.tauxCertif}</div>
+          <div style={S.kpiVal}>{Number(stats.tauxCertification || 0)}%</div>
+          <div style={S.kpiSub}>{Number(stats.certificatsValides || 0)} validés / {Number(stats.certificatsTotal || 0)} certificats</div>
+          <div style={S.barWrap}><div style={S.barFill(stats.tauxCertification, "#22c55e")} /></div>
+        </div>
+        <div style={S.kpi("#9ca3af")}>
+          <div style={S.kpiLabel}>{t.tauxAbandon}</div>
+          <div style={S.kpiVal}>{Number(stats.tauxAbandon || 0)}%</div>
+          <div style={S.kpiSub}>{Number(stats.abandonnees || 0)} abandonnées / {Number(stats.total || 0)} tentatives</div>
+          <div style={S.barWrap}><div style={S.barFill(stats.tauxAbandon, "#9ca3af")} /></div>
+        </div>
+        <div style={S.kpi("#f59e0b")}>
+          <div style={S.kpiLabel}>{t.tauxEchec}</div>
+          <div style={S.kpiVal}>{Number(stats.tauxEchec || 0)}%</div>
+          <div style={S.kpiSub}>{Number(stats.echouees || 0)} échouées / {Number(stats.terminees || 0)} terminées</div>
+          <div style={S.barWrap}><div style={S.barFill(stats.tauxEchec, "#f59e0b")} /></div>
+        </div>
+      </div>
+
+      <div style={S.chartsGrid}>
+        <div style={S.chartCard}>
+          <h3 style={S.chartTitle}>{t.repartition} — {Number(stats.total || 0)} tentatives</h3>
+          {donutData && donutData.total === 0 ? (
+            <p style={{ fontSize: 13, color: "#6b7280" }}>{t.aucuneStat}</p>
+          ) : donutData && (
+            <div style={S.donutWrap}>
+              <div style={{ position: "relative", width: 130, height: 130 }}>
+                <div style={{ position: "absolute", inset: 0, borderRadius: "50%", background: donutData.gradient }} />
+                <div style={{ position: "absolute", inset: 22, borderRadius: "50%", background: "#fff", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center" }}>
+                  <strong style={{ fontSize: 22 }}>{donutData.total}</strong>
+                  <span style={{ fontSize: 11, color: "#6b7280" }}>tentatives</span>
+                </div>
+              </div>
+              <div style={S.legende}>
+                {donutData.parts.map(p => (
+                  <span key={p.label}><span style={S.dot(p.c)} />{p.label} — <strong>{p.n}</strong> ({donutData.total ? Math.round((p.n / donutData.total) * 100) : 0}%)</span>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+
+        <div style={S.chartCard}>
+          <h3 style={S.chartTitle}>{t.evolution} {stats.grouperPar === "jour" ? "(par jour)" : "(par semaine)"}</h3>
+          {!stats.parPeriode?.length ? (
+            <p style={{ fontSize: 13, color: "#6b7280" }}>{t.aucuneStat}</p>
+          ) : (
+            <>
+              <div style={S.bars}>
+                {stats.parPeriode.map((p) => {
+                  const totalP = Number(p.reussies || 0) + Number(p.echouees || 0) + Number(p.abandonnees || 0) + Number(p.enCours || 0);
+                  const h = (n) => maxBarre ? Math.round((Number(n || 0) / maxBarre) * 115) : 0;
+                  return (
+                    <div key={p.cle} style={S.barCol} title={`${p.libelle} — ${totalP} tentatives`}>
+                      <div style={S.barStack}>
+                        {Number(p.enCours || 0) > 0 && <div style={S.barSeg(h(p.enCours), "#22c55e")} />}
+                        {Number(p.abandonnees || 0) > 0 && <div style={S.barSeg(h(p.abandonnees), "#9ca3af")} />}
+                        {Number(p.echouees || 0) > 0 && <div style={S.barSeg(h(p.echouees), "#f59e0b")} />}
+                        {Number(p.reussies || 0) > 0 && <div style={S.barSeg(h(p.reussies), "#1877f2")} />}
+                      </div>
+                      <span style={{ fontSize: 11, fontWeight: 700 }}>{totalP}</span>
+                      <span style={S.barLabel}>{p.libelle}</span>
+                    </div>
+                  );
+                })}
+              </div>
+              <div style={{ display: "flex", gap: 12, fontSize: 12, color: "#6b7280", marginTop: 10, flexWrap: "wrap" }}>
+                <span><span style={S.dot("#1877f2")} />Réussies</span>
+                <span><span style={S.dot("#f59e0b")} />Échouées</span>
+                <span><span style={S.dot("#9ca3af")} />Abandonnées</span>
+                <span><span style={S.dot("#22c55e")} />En cours</span>
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+
+      <div style={S.chartCard}>
+        <h3 style={S.chartTitle}>{t.parFormation}</h3>
+        {!stats.parFormation?.length ? (
+          <p style={{ fontSize: 13, color: "#6b7280" }}>{t.aucuneStat}</p>
+        ) : (
+          <div style={{ overflowX: "auto" }}>
+            <table style={S.table}>
+              <thead>
+                <tr>
+                  <th style={S.th}>Formation</th>
+                  <th style={S.th}>Tentatives</th>
+                  <th style={S.th}>Réussies</th>
+                  <th style={S.th}>Échouées</th>
+                  <th style={S.th}>Abandonnées</th>
+                  <th style={S.th}>Taux réussite</th>
+                  <th style={S.th}>Taux abandon</th>
+                </tr>
+              </thead>
+              <tbody>
+                {stats.parFormation.map((f) => (
+                  <tr key={f.numFormation}>
+                    <td style={S.td}><strong>{f.titre}</strong></td>
+                    <td style={S.td}>{f.total}</td>
+                    <td style={S.td}>{f.reussies}</td>
+                    <td style={S.td}>{f.echouees}</td>
+                    <td style={S.td}>{f.abandonnees}</td>
+                    <td style={S.td}><span style={S.pill(f.tauxReussite >= 70 ? "#dcfce7" : f.tauxReussite >= 40 ? "#fef3c7" : "#fee2e2", f.tauxReussite >= 70 ? "#166534" : f.tauxReussite >= 40 ? "#92400e" : "#991b1b")}>{f.tauxReussite}%</span></td>
+                    <td style={S.td}><span style={S.pill(f.tauxAbandon <= 20 ? "#dcfce7" : f.tauxAbandon <= 40 ? "#fef3c7" : "#fee2e2", f.tauxAbandon <= 20 ? "#166534" : f.tauxAbandon <= 40 ? "#92400e" : "#991b1b")}>{f.tauxAbandon}%</span></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    </>
+  );
 }
 
 export default function FormateurDashboard() {
@@ -470,6 +638,28 @@ export default function FormateurDashboard() {
   const fileRef = useRef(null);
   const notifRef = useRef(null);
 
+  // ✅ STATS SANS useEffect — promesse + Suspense, sinon ESLint re-bloque
+  const [periodeStats, setPeriodeStats] = useState("7_jours");
+  const [dateDebutStats, setDateDebutStats] = useState("");
+  const [dateFinStats, setDateFinStats] = useState("");
+  const [statsVersion, setStatsVersion] = useState(0);
+
+  const promesseStats = useMemo(() => {
+    if (typeof window === "undefined" || !obtenirToken()) return Promise.resolve({ data: null, error: "" });
+    let qs = `?periode=${periodeStats}`;
+    if (periodeStats === "personnalise") {
+      if (dateDebutStats) qs += `&dateDebut=${dateDebutStats}`;
+      if (dateFinStats) qs += `&dateFin=${dateFinStats}`;
+    }
+    return apiRequest(`/dashboard/stats${qs}`)
+      .then((d) => ({ data: d, error: "" }))
+      .catch((e) => ({ data: null, error: e.message || "Impossible de charger les statistiques." }));
+  }, [periodeStats, dateDebutStats, dateFinStats, statsVersion]);
+
+  const changerPeriodeStats = (val) => {
+    setPeriodeStats(val);
+  };
+
   const [chatOuvert, setChatOuvert] = useState(false);
   const [messages, setMessages] = useState([{ role: "ia", texte: "Bonjour, comment je peux vous aider ? Formation, module ou quiz ?" }]);
   const [message, setMessage] = useState("");
@@ -535,7 +725,6 @@ export default function FormateurDashboard() {
     setMessage("");
     setMessages(p => [...p, { role: "moi", texte }]);
     setChatLoading(true);
-
     try {
       const token = obtenirToken();
       if (!token) throw new Error("Session expirée.");
@@ -578,7 +767,6 @@ export default function FormateurDashboard() {
     if (!derniereFormationIA || creationIA) return;
     setCreationIA(true);
     setProgressionIA("Création de la formation...");
-
     try {
       const dateDebut = derniereFormationIA.dateDebut || new Date().toISOString().slice(0, 10);
       const res = await apiRequest("/formations", {
@@ -590,11 +778,9 @@ export default function FormateurDashboard() {
           dateFin: derniereFormationIA.dateFin || null
         })
       });
-
       const created = res.formation || res.data || res;
       const numFormation = created?.numFormation ?? created?.idFormation ?? created?.id ?? created?.num_formation;
       if (!numFormation) throw new Error("numFormation introuvable.");
-
       const modulesIA = normaliserModulesIA(derniereFormationIA);
       if (modulesIA.length === 0) {
         afficherMessage("Formation créée, mais l'IA n'a proposé aucun module.", "erreur");
@@ -602,7 +788,6 @@ export default function FormateurDashboard() {
         setProgressionIA("");
         return;
       }
-
       let crees = 0;
       const echecs = [];
       for (let i = 0; i < modulesIA.length; i++) {
@@ -610,7 +795,6 @@ export default function FormateurDashboard() {
         try { await creerUnModuleIA(modulesIA[i], numFormation); crees++; }
         catch (err) { echecs.push(`${modulesIA[i].titreModule} → ${err.message}`); }
       }
-
       let infoQuizFinal = "";
       let erreurQuizFinal = "";
       if (quizFinalAuto && crees > 0) {
@@ -626,16 +810,13 @@ export default function FormateurDashboard() {
           erreurQuizFinal = err.message;
         }
       }
-
       await chargerDashboard();
       setDerniereFormationIA(null);
       setChatOuvert(false);
       setProgressionIA("");
-
       if (echecs.length > 0) afficherMessage(`Formation créée, mais ${echecs.length} module(s) non créé(s) : ${echecs.join(" | ")}${infoQuizFinal}${erreurQuizFinal ? ` Quiz final non créé : ${erreurQuizFinal}` : ""}`, "erreur");
       else if (erreurQuizFinal) afficherMessage(`Formation créée avec ${crees} module(s), mais le quiz final n'a pas pu être créé : ${erreurQuizFinal}`, "erreur");
       else afficherMessage(`Formation créée avec ${crees} module(s).${infoQuizFinal}`);
-
     } catch (err) {
       afficherMessage("Impossible de créer la formation de l'IA : " + err.message, "erreur");
     } finally {
@@ -668,7 +849,6 @@ export default function FormateurDashboard() {
       afficherMessage(`La formation "${formation.titre}" a été désactivée par l'administrateur.`, "erreur");
       return;
     }
-
     setCreationIA(true);
     setProgressionIA("Ajout du module...");
     try {
@@ -735,7 +915,6 @@ export default function FormateurDashboard() {
       router.replace("/connexion");
       return () => c.abort();
     }
-
     Promise.all([recupererProfilFormateur(c.signal), recupererDonnees(c.signal)])
       .then(([profil, donnees]) => {
         if (c.signal.aborted) return;
@@ -751,7 +930,6 @@ export default function FormateurDashboard() {
       .finally(() => {
         if (!c.signal.aborted) setChargement(false);
       });
-
     return () => c.abort();
   }, [router]);
 
@@ -766,7 +944,6 @@ export default function FormateurDashboard() {
     return () => { clearInterval(iv); c.abort(); };
   }, []);
 
-  // ✅ NOUVEAU : on charge la VRAIE table certificat, pas les tentatives
   useEffect(() => {
     if (!obtenirToken()) return;
     const c = new AbortController();
@@ -825,15 +1002,12 @@ export default function FormateurDashboard() {
   const tentativesTerminees = tentatives.filter(t => normaliserTexte(t.statut) === "terminee");
   const tentativesReussies = tentativesTerminees.filter(tentativeReussie);
 
-  // ✅ FIX FINAL : Certificats à examiner vient de la table certificat dédupliquée.
-  // Apprenant validé qui rejoue => son certificat reste validee, il n'apparaît jamais en en_attente.
   const certificatsDedupliques = useMemo(() => dedupliquerCertificats(certificatsBruts), [certificatsBruts]);
   const certificatsEnAttente = useMemo(() => certificatsDedupliques.filter(c => obtenirStatutCertificatNormalise(c) === "en_attente"), [certificatsDedupliques]);
   const certificatsValides = useMemo(() => certificatsDedupliques.filter(c => obtenirStatutCertificatNormalise(c) === "validee"), [certificatsDedupliques]);
 
   const notifications = useMemo(() => {
     const liste = [];
-
     formations.filter(f => !estActif(f)).forEach(f => {
       liste.push({
         id: `desactivee-${f.numFormation}`,
@@ -844,7 +1018,6 @@ export default function FormateurDashboard() {
         lienTexte: "Voir mes formations →"
       });
     });
-
     inscriptions.forEach(ins => {
       const idStable = ins.idInscription ?? ins.id ?? `${ins.numFormation ?? ins.formation?.numFormation}-${ins.idApprenant ?? ins.idUtilisateur ?? ins.apprenant?.idUtilisateur}`;
       liste.push({
@@ -856,7 +1029,6 @@ export default function FormateurDashboard() {
         lienTexte: "Voir les apprenants →"
       });
     });
-
     certificatsEnAttente.slice(0, 5).forEach(c => {
       const cleNotif = `${obtenirIdApprenantCert(c)}-${obtenirCleFormationCert(c)}`;
       liste.push({
@@ -868,7 +1040,6 @@ export default function FormateurDashboard() {
         lienTexte: "Valider le certificat →"
       });
     });
-
     return liste;
   }, [formations, inscriptions, certificatsEnAttente]);
 
@@ -908,7 +1079,6 @@ export default function FormateurDashboard() {
     if (!formationEnCours.titre.trim()) return afficherMessage("Le titre de la formation est obligatoire.", "erreur");
     if (!formationEnCours.dateDebut) return afficherMessage("La date de début est obligatoire.", "erreur");
     if (formationEnCours.dateFin && formationEnCours.dateFin < formationEnCours.dateDebut) return afficherMessage("La date de fin doit être postérieure à la date de début.", "erreur");
-
     setCreationFormation(true);
     try {
       await apiRequest("/formations", {
@@ -937,7 +1107,6 @@ export default function FormateurDashboard() {
       return;
     }
     if (!window.confirm("Voulez-vous vraiment supprimer cette formation ?")) return;
-
     try {
       await apiRequest(`/formations/${numFormation}`, { method: "DELETE" });
       if (await chargerDashboard()) afficherMessage("Formation supprimée avec succès.");
@@ -965,9 +1134,7 @@ export default function FormateurDashboard() {
           <span className={styles.logoIcon}>L</span>
           <span>LEARNING <strong>PRO</strong></span>
         </Link>
-
         <div className={styles.sidebarLabel}>{t.menu}</div>
-
         <nav className={styles.navigation}>
           <Link href="/dashboard/formateur" className={`${styles.navLink} ${estActifLien("/dashboard/formateur")}`}>
             <LayoutDashboard {...ICON} />{t.dashboard}
@@ -990,12 +1157,10 @@ export default function FormateurDashboard() {
           <Link href="/dashboard/formateur/profil" className={`${styles.navLink} ${estActifLien("/dashboard/formateur/profil")}`}>
             <User {...ICON} />{t.profil}
           </Link>
-
           <button type="button" className={`${styles.navLink} ${styles.navAssistant}`} onClick={() => setChatOuvert(true)}>
             <IconeIA size={19} />{t.assistant}<span className={styles.navAssistantDot} />
           </button>
         </nav>
-
         <div className={styles.sidebarBottom}>
           <button type="button" className={styles.profileMiniButton} onClick={() => setShowProfil(true)}>
             <div className={styles.sidebarProfile}>
@@ -1008,7 +1173,6 @@ export default function FormateurDashboard() {
               </div>
             </div>
           </button>
-
           <button type="button" className={styles.logoutButton} onClick={fermerSession}>
             <LogOut size={17} strokeWidth={1.75} />{t.deconnexion}
           </button>
@@ -1024,10 +1188,7 @@ export default function FormateurDashboard() {
             <span className={styles.topbarSubtitle}>{t.workspace}</span>
             <h1>{t.dashboard}</h1>
           </div>
-
           <div className={styles.topbarActions}>
-
-            {/* NOTIFICATIONS */}
             <div ref={notifRef} className={styles.notifWrap}>
               <button
                 type="button"
@@ -1040,7 +1201,6 @@ export default function FormateurDashboard() {
                 <Bell size={19} strokeWidth={1.75} />
                 {badgeNotifications && <span className={styles.notifBadge}>{badgeNotifications}</span>}
               </button>
-
               {showNotifications && (
                 <div className={styles.notifPanel}>
                   <div className={styles.notifHead}>
@@ -1049,7 +1209,6 @@ export default function FormateurDashboard() {
                       <X size={17} />
                     </button>
                   </div>
-
                   {!notifActive
                     ? <p className={styles.notifEmpty}>{t.notifOff}</p>
                     : notifications.length === 0
@@ -1074,8 +1233,6 @@ export default function FormateurDashboard() {
                 </div>
               )}
             </div>
-
-            {/* PARAMETRES — topbar uniquement */}
             <div ref={paramRef} className={styles.notifWrap}>
               <button
                 type="button"
@@ -1088,7 +1245,6 @@ export default function FormateurDashboard() {
                 <Settings size={19} strokeWidth={1.75} />
                 {!notifActive && <span className={styles.paramDot} />}
               </button>
-
               {showParametres && (
                 <div className={styles.paramPanel}>
                   <div className={styles.notifHead}>
@@ -1097,7 +1253,6 @@ export default function FormateurDashboard() {
                       <X size={17} />
                     </button>
                   </div>
-
                   <div className={styles.paramGroup}>
                     <span className={styles.paramLabel}><Sun size={16} strokeWidth={1.75} />{t.apparence} — {t.theme}</span>
                     <div className={styles.paramSegment}>
@@ -1113,7 +1268,6 @@ export default function FormateurDashboard() {
                       ))}
                     </div>
                   </div>
-
                   <div className={styles.paramGroup}>
                     <span className={styles.paramLabel}><Languages size={16} strokeWidth={1.75} />{t.langue}</span>
                     <div className={styles.paramSegment}>
@@ -1125,7 +1279,6 @@ export default function FormateurDashboard() {
                       </button>
                     </div>
                   </div>
-
                   <div className={styles.paramGroup}>
                     <span className={styles.paramLabel}>
                       {notifActive ? <Bell size={16} strokeWidth={1.75} /> : <BellOff size={16} strokeWidth={1.75} />}{t.notifications}
@@ -1141,7 +1294,6 @@ export default function FormateurDashboard() {
                       <span>{notifActive ? t.notifOn : t.notifOff}</span>
                     </button>
                   </div>
-
                   <div className={styles.paramGroup}>
                     <span className={styles.paramLabel}><LayoutGrid size={16} strokeWidth={1.75} />{t.affichage}</span>
                     <div className={styles.paramSegment}>
@@ -1153,18 +1305,15 @@ export default function FormateurDashboard() {
                       </button>
                     </div>
                   </div>
-
                   <button type="button" className={styles.paramReset} onClick={resetParametres}>
                     <RotateCcw size={15} strokeWidth={1.75} />{t.reinitialiser}
                   </button>
                 </div>
               )}
             </div>
-
             <button type="button" className={styles.topAssistantButton} onClick={() => setChatOuvert(true)} title={t.assistant}>
               <IconeIA size={17} />{t.assistant}<span className={styles.assistantDot} />
             </button>
-
             <button type="button" className={styles.topProfileButton} onClick={() => setShowProfil(true)}>
               <div className={styles.topbarUser}>
                 {photoAffichee
@@ -1187,7 +1336,6 @@ export default function FormateurDashboard() {
               <span className={styles.welcomeTag}>{t.espace}</span>
               <h2>{t.bienvenue}</h2>
               <p>{t.bienvenueTxt}</p>
-
               <div className={styles.welcomeActions}>
                 <button type="button" className={styles.welcomeButton} onClick={ouvrirFormulaireFormation}>
                   <Plus size={17} strokeWidth={2} />{t.creer}
@@ -1197,7 +1345,6 @@ export default function FormateurDashboard() {
                 </button>
               </div>
             </div>
-
             <div className={styles.welcomeDecoration}>
               <div className={styles.decorationCircle}><GraduationCap size={44} strokeWidth={1.5} /></div>
               <div className={styles.decorationText}>
@@ -1228,17 +1375,14 @@ export default function FormateurDashboard() {
               <div className={`${styles.statIcon} ${styles.blueIcon}`}><BookOpen size={21} strokeWidth={1.75} /></div>
               <div><span>{t.mesFormations}</span><strong>{chargement ? "—" : formations.length}</strong><small>{t.creees}</small></div>
             </article>
-
             <article className={styles.statCard}>
               <div className={`${styles.statIcon} ${styles.blueIcon}`}><Layers size={21} strokeWidth={1.75} /></div>
               <div><span>{t.mesModules}</span><strong>{chargement ? "—" : nombreModules}</strong><small>{t.modulesCrees}</small></div>
             </article>
-
             <article className={styles.statCard}>
               <div className={`${styles.statIcon} ${styles.orangeIcon}`}><CheckCircle2 size={21} strokeWidth={1.75} /></div>
               <div><span>{t.avecModules}</span><strong>{formationsAvecModules}</strong><small>{t.organisees}</small></div>
             </article>
-
             <article className={styles.statCard}>
               <div className={`${styles.statIcon} ${styles.purpleIcon}`}><Plus size={21} strokeWidth={1.75} /></div>
               <div><span>{t.aCompleter}</span><strong>{formationsSansModules}</strong><small>{t.sansModule}</small></div>
@@ -1251,21 +1395,54 @@ export default function FormateurDashboard() {
               <div className={`${styles.statIcon} ${styles.orangeIcon}`}><Clock size={21} strokeWidth={1.75} /></div>
               <div><span>{t.enCours}</span><strong>{nombreEnLigne}</strong><small>{t.enLigne}</small></div>
             </article>
-
             <article className={styles.statCard}>
               <div className={`${styles.statIcon} ${styles.blueIcon}`}><Eye size={21} strokeWidth={1.75} /></div>
               <div><span>{t.horsLigne}</span><strong>{nombreHorsLigne}</strong><small>{t.activite}</small></div>
             </article>
-
             <article className={styles.statCard}>
               <div className={`${styles.statIcon} ${styles.blueIcon}`}><CheckCircle2 size={21} strokeWidth={1.75} /></div>
               <div><span>{t.reussis}</span><strong>{tentativesReussies.length}</strong><small>{t.tentativesReussies}</small></div>
             </article>
-
             <article className={styles.statCard}>
               <div className={`${styles.statIcon} ${styles.orangeIcon}`}><Award size={21} strokeWidth={1.75} /></div>
               <div><span>{t.aExaminer}</span><strong>{certificatsEnAttente.length}</strong><small>{t.demandes}</small></div>
             </article>
+          </section>
+
+          {/* ✅ STATISTIQUES — TAUX + DONUT + BARRES + PAR FORMATION */}
+          <section style={S.statsSection}>
+            <div style={S.statsHead}>
+              <div>
+                <span style={S.statsEyebrow}>📊 {t.statistiques}</span>
+                <h2 style={S.statsTitle}>{t.statistiques}</h2>
+                <p style={S.statsSub}>{t.statsSousTitre}</p>
+              </div>
+              <div style={S.filtreWrap}>
+                {[
+                  ["7_jours", t.semaine],
+                  ["30_jours", t.mois30],
+                  ["ce_mois", t.ceMois],
+                  ["toutes", t.tout],
+                  ["personnalise", t.perso],
+                ].map(([val, lib]) => (
+                  <button key={val} type="button" onClick={() => changerPeriodeStats(val)} style={S.filtreBtn(periodeStats === val)}>{lib}</button>
+                ))}
+              </div>
+            </div>
+
+            {periodeStats === "personnalise" && (
+              <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", marginBottom: 16, fontSize: 13, color: "#374151" }}>
+                <span>Du</span>
+                <input type="date" value={dateDebutStats} onChange={(e) => setDateDebutStats(e.target.value)} style={S.dateInput} />
+                <span>au</span>
+                <input type="date" value={dateFinStats} onChange={(e) => setDateFinStats(e.target.value)} style={S.dateInput} />
+                <button type="button" onClick={() => setStatsVersion(v => v + 1)} style={{ ...S.filtreBtn(true), border: "none" }}>Appliquer</button>
+              </div>
+            )}
+
+            <Suspense fallback={<p style={{ fontSize: 13, color: "#6b7280" }}>{t.chargementStats}</p>}>
+              <StatsContenu promesseStats={promesseStats} t={t} />
+            </Suspense>
           </section>
 
           {/* FORM CREATION */}
@@ -1280,7 +1457,6 @@ export default function FormateurDashboard() {
                   <X size={17} />
                 </button>
               </div>
-
               <div className={styles.formGrid}>
                 <label className={styles.fullWidth}>
                   Titre de la formation *
@@ -1292,7 +1468,6 @@ export default function FormateurDashboard() {
                     required
                   />
                 </label>
-
                 <label className={styles.fullWidth}>
                   Description
                   <textarea
@@ -1302,7 +1477,6 @@ export default function FormateurDashboard() {
                     rows={3}
                   />
                 </label>
-
                 <label>
                   Date de début *
                   <input
@@ -1312,7 +1486,6 @@ export default function FormateurDashboard() {
                     required
                   />
                 </label>
-
                 <label>
                   Date de fin
                   <input
@@ -1323,7 +1496,6 @@ export default function FormateurDashboard() {
                   />
                 </label>
               </div>
-
               <div className={styles.formActions}>
                 <button type="button" className={styles.cancelButton} onClick={() => setAfficherFormFormation(false)}>Annuler</button>
                 <button type="submit" className={styles.primaryButton} disabled={creationFormation}>
@@ -1341,38 +1513,32 @@ export default function FormateurDashboard() {
                 <h2>{t.gererActivites}</h2>
               </div>
             </div>
-
             <div className={styles.quickGrid}>
               <Link href="/dashboard/formateur/formations" className={styles.quickCard}>
                 <div className={styles.quickIcon}><BookOpen size={20} strokeWidth={1.75} /></div>
                 <div><strong>{t.formations}</strong><span>{formations.length} formation(s)</span></div>
                 <span className={styles.quickArrow}><ArrowRight size={17} strokeWidth={1.75} /></span>
               </Link>
-
               <Link href="/dashboard/formateur/modules" className={styles.quickCard}>
                 <div className={styles.quickIcon}><Layers size={20} strokeWidth={1.75} /></div>
                 <div><strong>{t.modules}</strong><span>Organiser les contenus</span></div>
                 <span className={styles.quickArrow}><ArrowRight size={17} strokeWidth={1.75} /></span>
               </Link>
-
               <Link href="/dashboard/formateur/quiz" className={styles.quickCard}>
                 <div className={styles.quickIcon}><FileText size={20} strokeWidth={1.75} /></div>
                 <div><strong>{t.quiz}</strong><span>Préparer des évaluations</span></div>
                 <span className={styles.quickArrow}><ArrowRight size={17} strokeWidth={1.75} /></span>
               </Link>
-
               <Link href="/dashboard/formateur/tentatives" className={styles.quickCard}>
                 <div className={styles.quickIcon}><Clock size={20} strokeWidth={1.75} /></div>
                 <div><strong>{t.tentatives}</strong><span>Suivre les quiz</span></div>
                 <span className={styles.quickArrow}><ArrowRight size={17} strokeWidth={1.75} /></span>
               </Link>
-
               <Link href="/dashboard/formateur/certificats" className={styles.quickCard}>
                 <div className={styles.quickIcon}><Trophy size={20} strokeWidth={1.75} /></div>
                 <div><strong>{t.certifs}</strong><span>{certificatsEnAttente.length} en attente · {certificatsValides.length} validé(s)</span></div>
                 <span className={styles.quickArrow}><ArrowRight size={17} strokeWidth={1.75} /></span>
               </Link>
-
               <button type="button" className={styles.quickCard} onClick={() => setChatOuvert(true)}>
                 <div className={styles.quickIcon}><IconeIA size={20} /></div>
                 <div><strong>{t.assistant}</strong><span>Générer une formation, un module ou un quiz</span></div>
@@ -1391,7 +1557,6 @@ export default function FormateurDashboard() {
               </div>
               <Link href="/dashboard/formateur/formations" className={styles.primaryButton}>{t.toutVoir}</Link>
             </div>
-
             <div className={styles.listToolbar}>
               <div>
                 <strong>{t.rechercheRapide}</strong>
@@ -1408,7 +1573,6 @@ export default function FormateurDashboard() {
                 />
               </div>
             </div>
-
             {chargement ? (
               <div className={styles.loadingState}>
                 <div className={styles.loader}></div>
@@ -1430,7 +1594,6 @@ export default function FormateurDashboard() {
                 {formationsFiltrees.slice(0, 3).map((formation) => {
                   const mods = obtenirModules(formation.numFormation);
                   const actif = estActif(formation);
-
                   return (
                     <article className={styles.formationCard} key={formation.numFormation}>
                       <div className={styles.formationCardHeader}>
@@ -1441,20 +1604,16 @@ export default function FormateurDashboard() {
                             <span>Formation #{formation.numFormation}</span>
                           </div>
                         </div>
-
                         <span className={`${styles.statusBadge} ${!actif ? styles.statusPending : mods.length > 0 ? styles.statusReady : styles.statusPending}`}>
                           {!actif ? t.desactivee : mods.length > 0 ? t.contenuDispo : t.aCompleter}
                         </span>
                       </div>
-
                       <p className={styles.formationDescription}>{formation.description || "Aucune description."}</p>
-
                       <div className={styles.formationMeta}>
                         <span><strong>Début :</strong> {formaterDate(formation.dateDebut, langue)}</span>
                         <span><strong>Fin :</strong> {formaterDate(formation.dateFin, langue)}</span>
                         <span><strong>{mods.length}</strong> module(s)</span>
                       </div>
-
                       <div className={styles.formationFooter}>
                         <Link href="/dashboard/formateur/formations" className={styles.manageLink}>{t.gererFormation}</Link>
                         <button
@@ -1483,7 +1642,6 @@ export default function FormateurDashboard() {
               </div>
               <Link href="/dashboard/formateur/tentatives" className={styles.primaryButton}>{t.toutVoir}</Link>
             </div>
-
             <div className={styles.lessonList}>
               {tentatives.length === 0
                 ? <div className={styles.noLessons}>{t.aucuneTentative}</div>
@@ -1544,7 +1702,6 @@ export default function FormateurDashboard() {
             <button type="button" className={styles.profilClose} onClick={() => setShowProfil(false)} aria-label={t.fermer}>
               <X size={18} />
             </button>
-
             <div className={styles.profilHeader}>
               <div className={styles.profilPhotoWrap}>
                 {photoAffichee
@@ -1558,7 +1715,6 @@ export default function FormateurDashboard() {
               <h2>{nomComplet}</h2>
               <span className={styles.profilRole}>Formateur</span>
             </div>
-
             <div className={styles.profilInfos}>
               <div className={styles.profilRow}>
                 <User size={18} strokeWidth={1.75} />
@@ -1581,7 +1737,6 @@ export default function FormateurDashboard() {
                 <div><small>Modules créés</small><strong>{nombreModules}</strong></div>
               </div>
             </div>
-
             <Link href="/dashboard/formateur/profil" className={styles.profilFullButton}>Voir mon profil complet</Link>
             <button type="button" className={styles.profilLogout} onClick={fermerSession}>
               <LogOut size={17} strokeWidth={1.75} /> Se déconnecter
@@ -1619,7 +1774,6 @@ export default function FormateurDashboard() {
               </button>
             </div>
           </div>
-
           <div className={styles.chatTarget}>
             <label className={styles.chatTargetLabel}>Formation concernée</label>
             <select
@@ -1633,7 +1787,6 @@ export default function FormateurDashboard() {
               ))}
             </select>
           </div>
-
           <div className={styles.chatMessages}>
             {messages.map((m, i) => (
               <div key={i} className={m.role === "moi" ? styles.msgMoi : styles.msgIA}>
@@ -1643,18 +1796,15 @@ export default function FormateurDashboard() {
             {chatLoading && <div className={styles.msgIA}>L&apos;assistant écrit...</div>}
             <div ref={chatFinRef} />
           </div>
-
           {derniereFormationIA && (
             <div className={styles.chatAction}>
               <p>Formation prête : <strong>{derniereFormationIA.titre}</strong> — {normaliserModulesIA(derniereFormationIA).length} module(s)</p>
-
               {!creationIA && (
                 <div className={styles.chatOptions}>
                   <label className={styles.chatCheck}>
                     <input type="checkbox" checked={quizFinalAuto} onChange={(e) => setQuizFinalAuto(e.target.checked)} />
                     Générer aussi le quiz final
                   </label>
-
                   {quizFinalAuto && (
                     <div className={styles.chatOptionRow}>
                       <input
@@ -1679,15 +1829,12 @@ export default function FormateurDashboard() {
                   )}
                 </div>
               )}
-
               {creationIA && <p className={styles.chatProgress}>{progressionIA}</p>}
-
               <button type="button" onClick={utiliserFormationIA} disabled={creationIA} className={styles.primaryButton}>
                 {creationIA ? "Création en cours..." : "Utiliser cette formation"}
               </button>
             </div>
           )}
-
           {dernierModuleIA && (
             <div className={styles.chatAction}>
               <p>Module prêt : <strong>{dernierModuleIA.titreModule || dernierModuleIA.titre}</strong></p>
@@ -1701,14 +1848,12 @@ export default function FormateurDashboard() {
               </div>
             </div>
           )}
-
           {dernierQuizIA && (
             <div className={styles.chatAction}>
               <p>Quiz prêt : <strong>{dernierQuizIA.length} questions</strong></p>
               <button type="button" onClick={utiliserQuizIA} className={styles.primaryButton}>Utiliser dans un quiz</button>
             </div>
           )}
-
           {dernierQuizFinalIA && (() => {
             const qs = dernierQuizFinalIA.questions || [];
             const nb = (d) => qs.filter(q => q.difficulte === d).length;
@@ -1724,7 +1869,6 @@ export default function FormateurDashboard() {
               </div>
             );
           })()}
-
           <form onSubmit={envoyerMessageChat} className={styles.chatForm}>
             <input value={message} onChange={(e) => setMessage(e.target.value)} placeholder="Ex : Crée une formation sur Python..." />
             <button type="submit" disabled={chatLoading} aria-label="Envoyer"><Send size={17} strokeWidth={1.75} /></button>
