@@ -1,4 +1,3 @@
-
 const { DataTypes } = require("sequelize");
 const sequelize = require("../config/database");
 
@@ -7,6 +6,7 @@ const TentativeQuiz = sequelize.define("TentativeQuiz", {
     type: DataTypes.INTEGER,
     primaryKey: true,
     autoIncrement: true
+  
   },
   idApprenant: {
     type: DataTypes.INTEGER,
@@ -15,6 +15,7 @@ const TentativeQuiz = sequelize.define("TentativeQuiz", {
   codeQuiz: {
     type: DataTypes.INTEGER,
     allowNull: false
+    // DB: int NO MUL
   },
   dateTentative: {
     type: DataTypes.DATE,
@@ -25,11 +26,47 @@ const TentativeQuiz = sequelize.define("TentativeQuiz", {
     type: DataTypes.DECIMAL(6, 2),
     allowNull: false,
     defaultValue: 0.00
+
   },
   statut: {
-    type: DataTypes.ENUM("en_cours", "terminee"),
+    type: DataTypes.ENUM("en_cours", "hors_ecran", "abandonnee", "terminee"),
     allowNull: false,
     defaultValue: "en_cours"
+
+  },
+  derniereActivite: {
+    type: DataTypes.DATE,
+    allowNull: true
+
+  },
+  estEnLigne: {
+    type: DataTypes.BOOLEAN,
+    allowNull: false,
+    defaultValue: false
+  
+  },
+  nbSortiesEcran: {
+    type: DataTypes.INTEGER,
+    allowNull: false,
+    defaultValue: 0
+
+  },
+  derniereSortie: {
+    type: DataTypes.DATE,
+    allowNull: true
+
+  },
+  questionActuelle: {
+    type: DataTypes.INTEGER,
+    allowNull: false,
+    defaultValue: 1
+
+  },
+  nbReponsesDonnees: {
+    type: DataTypes.INTEGER,
+    allowNull: false,
+    defaultValue: 0
+
   },
   statutSurveillance: {
     type: DataTypes.ENUM(
@@ -40,34 +77,29 @@ const TentativeQuiz = sequelize.define("TentativeQuiz", {
     ),
     allowNull: false,
     defaultValue: "normal"
+ 
   },
-  derniereActivite: {
-    type: DataTypes.DATE,
-    allowNull: true
-  },
-  estEnLigne: {
-    type: DataTypes.BOOLEAN,
-    allowNull: false,
-    defaultValue: false
-  },
-  nbSortiesEcran: {
+  tempsHorsEcran: {
     type: DataTypes.INTEGER,
     allowNull: false,
     defaultValue: 0
+
   },
-  derniereSortie: {
+  dateDebut: {
     type: DataTypes.DATE,
     allowNull: true
+
   },
-  questionActuelle: {
-    type: DataTypes.INTEGER,
-    allowNull: false,
-    defaultValue: 1
+  dateFin: {
+    type: DataTypes.DATE,
+    allowNull: true
+
   },
-  nbReponsesDonnees: {
-    type: DataTypes.INTEGER,
-    allowNull: false,
-    defaultValue: 0
+  statutLive: {
+    type: DataTypes.STRING(20),
+    allowNull: true,
+    defaultValue: "en_cours"
+   
   }
 }, {
   tableName: "tentativequiz",

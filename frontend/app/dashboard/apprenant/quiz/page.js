@@ -9,6 +9,10 @@ import {
 import styles from "./quiz.module.css";
 import { obtenirApiApprenant } from "@/lib/api";
 const API = obtenirApiApprenant();
+// ✅ FIX : les tentatives sont montées sur /api/tentatives dans server.js,
+// pas sur /api/apprenant/tentatives
+const API_BASE = API.replace(/\/apprenant\/?$/, "");
+const API_TENTATIVES = `${API_BASE}/tentatives`;
 
 function obtenirToken() {
   if (typeof window === "undefined") return "";
@@ -18,6 +22,28 @@ function obtenirToken() {
 async function requete(url, options = {}) {
   const token = obtenirToken();
   const response = await fetch(`${API}${url}`, {
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...options.headers,
+    },
+  });
+  const texte = await response.text();
+  let data = {};
+  try { data = texte ? JSON.parse(texte) : {}; } catch { data = { message: texte }; }
+  if (!response.ok) {
+    const error = new Error(data.message || data.error || "Une erreur est survenue.");
+    error.status = response.status;
+    error.data = data;
+    throw error;
+  }
+  return data;
+}
+
+async function requeteTentatives(url, options = {}) {
+  const token = obtenirToken();
+  const response = await fetch(`${API_TENTATIVES}${url}`, {
     ...options,
     headers: {
       "Content-Type": "application/json",
@@ -50,7 +76,7 @@ function extraireListe(data) {
 function envoyerActivite(idTentative, type, extra = {}) {
   try {
     const token = obtenirToken();
-    fetch(`${API}/tentatives/${idTentative}/activite`, {
+    fetch(`${API_TENTATIVES}/${idTentative}/activite`, {
       method: "POST",
       keepalive: true,
       headers: {
@@ -63,18 +89,10 @@ function envoyerActivite(idTentative, type, extra = {}) {
 }
 
 function envoyerActiviteBeacon(idTentative, type) {
-  try {
-    const token = obtenirToken();
-    const data = JSON.stringify({ type });
-    const blob = new Blob([data], { type: "application/json" });
-    const url = token
-      ? `${API}/tentatives/${idTentative}/activite?token=${encodeURIComponent(token)}`
-      : `${API}/tentatives/${idTentative}/activite`;
-    const ok = navigator.sendBeacon(url, blob);
-    if (!ok) envoyerActivite(idTentative, type);
-  } catch {
-    envoyerActivite(idTentative, type);
-  }
+  // ✅ FIX : sendBeacon ne peut pas envoyer le header Authorization,
+  // et authMiddleware ne lit pas ?token= dans l'URL.
+  // On garde fetch + keepalive, qui garde le header et survit à la fermeture.
+  envoyerActivite(idTentative, type);
 }
 
 const estObjet = (valeur) => valeur !== null && typeof valeur === "object" && !Array.isArray(valeur);
@@ -195,7 +213,7 @@ function QuizContent() {
     setErreur(""); setMessage(""); setResultat(null); setReponses({}); setQuiz(null); setTentative(null); setDureeRestante(null); setNbSorties(0); setAvertissement("");
     resultatRef.current = false; soumissionRef.current = false;
     try {
-      const data = await requete("/tentatives", { method: "POST", body: JSON.stringify({ codeQuiz: Number(codeQuiz) }) });
+      const data = await requeteTentatives("", { method: "POST", body: JSON.stringify({ codeQuiz: Number(codeQuiz) }) });
       if (data.tentativeTerminee) { afficherResultat(data); return; }
       const tentativeData = data.tentative || data.data?.tentative || (data.idTentative ? data : null);
       const quizData = data.quiz || data.data?.quiz || null;
@@ -257,7 +275,7 @@ function QuizContent() {
     setMessage(automatique ? "Le temps est ecoule. Soumission du quiz..." : "Soumission de vos reponses...");
     const reponsesFinales = Object.entries(reponses).map(([numQuestion, numReponses]) => ({ numQuestion: Number(numQuestion), numReponses: Array.isArray(numReponses) ? numReponses.map(Number) : [] }));
     try {
-      const data = await requete(`/tentatives/${tentative.idTentative}/soumettre`, { method: "POST", body: JSON.stringify({ reponses: reponsesFinales }) });
+      const data = await requeteTentatives(`/${tentative.idTentative}/soumettre`, { method: "POST", body: JSON.stringify({ reponses: reponsesFinales }) });
       afficherResultat(data); await chargerQuiz();
     } catch (error) {
       if (error.status === 409 && error.data?.tentativeTerminee) { afficherResultat(error.data); await chargerQuiz(); }
@@ -270,7 +288,7 @@ function QuizContent() {
     const confirmer = window.confirm("Voulez-vous vraiment abandonner ce quiz ? Votre progression sera enregistree comme abandonnee.");
     if (!confirmer) return;
     try {
-      await requete(`/tentatives/${tentative.idTentative}/abandonner`, { method: "PATCH" });
+      await requeteTentatives(`/${tentative.idTentative}/abandonner`, { method: "POST" });
     } catch {}
     quizLanceRef.current = "";
     resultatRef.current = false;
@@ -320,8 +338,8 @@ function QuizContent() {
     const idTentative = tentative.idTentative;
     const envoyerHeartbeat = () => {
       const token = obtenirToken();
-      fetch(`${API}/tentatives/${idTentative}/heartbeat`, {
-        method: "PATCH",
+      fetch(`${API_TENTATIVES}/${idTentative}/heartbeat`, {
+        method: "POST",
         keepalive: true,
         headers: {
           "Content-Type": "application/json",
@@ -341,7 +359,7 @@ function QuizContent() {
     const actuelles = reponses[numQuestion] || []; const numero = Number(numReponse);
     const nouvelles = !multiple ? [numero] : actuelles.includes(numero) ? actuelles.filter((i) => i !== numero) : [...actuelles, numero];
     setReponses((a) => ({ ...a, [numQuestion]: nouvelles }));
-    requete(`/tentatives/${tentative.idTentative}/reponses`, { method: "PATCH", body: JSON.stringify({ reponses: [{ numQuestion: Number(numQuestion), numReponses: nouvelles }] }) }).catch((e) => { if (e.status === 409 && e.data?.tentativeTerminee) afficherResultat(e.data); });
+    requeteTentatives(`/${tentative.idTentative}/reponses`, { method: "POST", body: JSON.stringify({ reponses: [{ numQuestion: Number(numQuestion), numReponses: nouvelles }] }) }).catch((e) => { if (e.status === 409 && e.data?.tentativeTerminee) afficherResultat(e.data); });
   }, [soumission, resultat, tentative, reponses, afficherResultat]);
 
   const obtenirChoix = (q) => { if (Array.isArray(q.reponses)) return q.reponses; if (Array.isArray(q.Reponses)) return q.Reponses; if (Array.isArray(q.options)) return q.options; return []; };

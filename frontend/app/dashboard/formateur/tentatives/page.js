@@ -20,7 +20,9 @@ import {
 import styles from "./tentatives.module.css";
 import { obtenirApiFormateur } from "@/lib/api";
 
-const API = obtenirApiFormateur() + "/tentatives";
+// ✅ FIX : le formateur doit appeler /formateur, pas /
+// GET / c'est réservé à l'apprenant dans tes routes
+const API = obtenirApiFormateur() + "/tentatives/formateur";
 const ACTUALISATION_MS = 5000;
 const DELAI_HORS_LIGNE_MS = 30000;
 
@@ -86,30 +88,32 @@ function obtenirProgression(t) {
   return 0;
 }
 
-/* ========== VRAIE LOGIQUE ========== */
+/* ========== VRAIE LOGIQUE - CONFORME AU BACKEND ========== */
 function statutTentative(t, maintenant) {
   const base = String(t.statut || "").toLowerCase();
+  const live = String(t.statutLive || "").toLowerCase();
 
-  // État final : ne change plus jamais
-  if (base === "terminee" || base === "terminée") return "terminee";
-  if (base === "abandonnee" || base === "abandonnée") return "abandonnee";
-  // Déjà noté = déjà fini, même si statut vide en base
-  if (t.evaluation?.score != null || t.score != null) return "terminee";
+  // État final : ne change plus jamais, on fait confiance au backend
+  if (base === "terminee" || base === "terminée" || live === "terminee") return "terminee";
+  if (base === "abandonnee" || base === "abandonnée" || live === "abandonnee") return "abandonnee";
 
-  // À partir d'ici : seulement une tentative en cours
-  if (base !== "en_cours") return "en_cours";
+  // Si le backend dit déjà hors_ecran, on le garde
+  if (live === "hors_ecran" || base === "hors_ecran") {
+    // Sauf si plus de 30s sans ping = il a fermé, il est hors ligne
+    const age = maintenant - derniereActiviteMs(t);
+    if (age > DELAI_HORS_LIGNE_MS) return "hors_ligne";
+    return "hors_ecran";
+  }
 
-  const age = maintenant - derniereActiviteMs(t);
-  // FIX : hors ligne d'abord. Si heartbeat s'est arrêté depuis >30s, il n'est plus là,
-  // même si sa dernière activité était une sortie. Sinon il reste bloqué en hors_ecran.
-  if (age > DELAI_HORS_LIGNE_MS) return "hors_ligne";
-
-  const derniere = derniereActiviteJournal(t);
-  if (derniere && estSortie(derniere.type)) return "hors_ecran";
-  if (t.horsEcran === true) return "hors_ecran";
-
-  // Backend peut dire directement qu'il est en ligne
-  if (t.estEnLigne === true) return "en_cours";
+  // En cours : on vérifie juste s'il est encore là
+  if (base === "en_cours" || live === "en_cours") {
+    const age = maintenant - derniereActiviteMs(t);
+    if (age > DELAI_HORS_LIGNE_MS) return "hors_ligne";
+    const derniere = derniereActiviteJournal(t);
+    if (derniere && estSortie(derniere.type)) return "hors_ecran";
+    if (t.horsEcran === true) return "hors_ecran";
+    return "en_cours";
+  }
 
   return "en_cours";
 }
@@ -240,7 +244,6 @@ export default function TentativesFormateurPage() {
       const textes = [nomApprenant(t), t.apprenant?.email, t.quiz?.nomQuiz, t.formation?.titre, t.statut];
       return textes.some((x) => String(x || "").toLowerCase().includes(terme));
     });
-    // Tri : En cours d'abord, puis Hors écran, Hors ligne, Abandonnée, Terminée. Dans chaque groupe, plus récent d'abord.
     liste.sort((a, b) => {
       const sa = statutTentative(a, maintenant);
       const sb = statutTentative(b, maintenant);
@@ -259,7 +262,10 @@ export default function TentativesFormateurPage() {
     setValidationsEnCours((p) => ({ ...p, [id]: true }));
     setMessagesValidation((p) => ({ ...p, [id]: "" }));
     try {
-      const res = await fetch(`${API}/${id}/certificat`, { method: "PATCH", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify({ decision }) });
+      // ✅ FIX : l'API base c'est /tentatives/formateur, donc certificat = /tentatives/:id/certificat
+      // On reconstruit l'URL sans /formateur
+      const baseCertificat = API.replace("/formateur", "");
+      const res = await fetch(`${baseCertificat}/${id}/certificat`, { method: "PATCH", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify({ decision }) });
       const data = await res.json().catch(() => ({}));
       if (res.status === 401 || res.status === 403) { router.push("/connexion"); return; }
       if (!res.ok) throw new Error(data.message || "Impossible de traiter le certificat.");
@@ -288,7 +294,6 @@ export default function TentativesFormateurPage() {
 
   return (
     <div className={styles.page}>
-      {/* ===== TOP BAR ===== */}
       <div className={styles.topBar}>
         <div className={styles.topBarInner}>
           <Link href="/dashboard/formateur" className={styles.retour}><ArrowLeft size={17} /> Dashboard</Link>
@@ -305,7 +310,6 @@ export default function TentativesFormateurPage() {
         <div className={styles.erreur}><strong>Erreur :</strong> {erreur}<button type="button" onClick={recharger}>Réessayer</button></div>
       )}
 
-      {/* ===== STATS ===== */}
       <div className={styles.statistiques}>
         <div className={styles.statCard}><span className={styles.statLabel}>Total</span><strong>{stats.total}</strong></div>
         <div className={styles.statCard}><span className={styles.statLabel}>En cours</span><strong className={styles.statEnCours}>{stats.enCours}</strong></div>
@@ -316,7 +320,6 @@ export default function TentativesFormateurPage() {
         <div className={styles.statCard}><span className={styles.statLabel}>Sorties</span><strong>{stats.sorties}</strong></div>
       </div>
 
-      {/* ===== FILTRES ===== */}
       <section className={styles.filtres}>
         <div className={styles.filtreRecherche}>
           <label htmlFor="recherche">Rechercher</label>
@@ -368,7 +371,6 @@ export default function TentativesFormateurPage() {
         {actualisation && <span className={styles.dateActualisation}>Dernière mise à jour : {dateLisible(actualisation)}</span>}
       </div>
 
-      {/* ===== LISTE ===== */}
       <section className={styles.liste}>
         {filtrees.length === 0 ? (
           <div className={styles.vide}>
@@ -493,6 +495,7 @@ export default function TentativesFormateurPage() {
                     <p><strong>ID quiz :</strong> {t.codeQuiz}</p>
                     <p><strong>Dernière activité :</strong> {dateLisible(t.derniereActivite)}</p>
                     <p><strong>Statut en base :</strong> {t.statut || "Non précisé"}</p>
+                    <p><strong>Statut live :</strong> {t.statutLive || "Non précisé"}</p>
                     <p><strong>État interprété :</strong> {statutTexte(statut)}</p>
                     <p><strong>Surveillance :</strong> {t.statutSurveillance || "normal"}</p>
                   </div>
@@ -503,7 +506,6 @@ export default function TentativesFormateurPage() {
         })}
       </section>
 
-      {/* ===== BOTTOM NAV ===== */}
       <nav className={styles.bottomBar}>
         <Link href="/dashboard/formateur" className={styles.bottomLink} title="Dashboard"><LayoutDashboard size={18} /><span>Dashboard</span></Link>
         <Link href="/dashboard/formateur/formations" className={styles.bottomLink} title="Formations"><BookOpen size={18} /><span>Formations</span></Link>
