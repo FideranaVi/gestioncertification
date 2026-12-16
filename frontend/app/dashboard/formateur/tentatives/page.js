@@ -20,8 +20,6 @@ import {
 import styles from "./tentatives.module.css";
 import { obtenirApiFormateur } from "@/lib/api";
 
-import { obtenirApiFormateur } from "@/lib/api";
-
 const API_BASE = obtenirApiFormateur().replace(/\/formateur\/?$/, "");
 const API = API_BASE + "/tentatives/formateur";
 const API_TENTATIVES = API_BASE + "/tentatives";
