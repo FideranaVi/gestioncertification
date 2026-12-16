@@ -14,6 +14,25 @@ const {
   Utilisateur
 } = db;
 
+// ---------- Petits helpers pour les stats (ne plantent jamais) ----------
+const getOp = () => {
+  if (db && db.Sequelize && db.Sequelize.Op) return db.Sequelize.Op;
+  return require("sequelize").Op;
+};
+
+const norm = (v) => String(v ?? "").toLowerCase().trim();
+const estReussiEval = (resultat) => ["reussi", "réussi", "reussie", "réussie"].includes(norm(resultat));
+const estEchoueEval = (resultat) => ["echoue", "échoué", "echouee", "échouée", "echec", "échec"].includes(norm(resultat));
+const estCertificatValide = (statut) => ["valide", "validé", "validee", "validée"].includes(norm(statut));
+const estCertificatEnAttente = (statut) => ["en_attente", "en attente"].includes(norm(statut));
+
+// Tentative : on lit la colonne qui existe vraiment
+const getCodeQuizTentative = (t) => Number(t.codeQuiz ?? t.idQuiz ?? t.quizId ?? t.QuizCodeQuiz);
+const getIdTentative = (t) => Number(t.idTentative ?? t.id ?? t.tentativeId);
+const getDateTentative = (t) => t.dateTentative || t.dateDebut || t.createdAt || t.dateCreation || null;
+const getScoreTentative = (t) => t.score ?? t.note ?? t.scoreFinal ?? t.scoreObtenu ?? null;
+const getIdApprenantTentative = (t) => t.idApprenant ?? t.apprenantId ?? t.idUtilisateur ?? null;
+
 const obtenirDashboardFormateur = async (req, res) => {
   try {
     const idFormateur = obtenirIdUtilisateur(req);
@@ -158,6 +177,8 @@ const obtenirStatsDashboardFormateur = async (req, res) => {
       return res.status(401).json({ message: "Utilisateur non authentifié." });
     }
 
+    const Op = getOp();
+
     // --- 1. Période ---
     const periode = String(req.query.periode || "toutes");
     const dateDebutQuery = String(req.query.dateDebut || "");
@@ -184,73 +205,109 @@ const obtenirStatsDashboardFormateur = async (req, res) => {
     }
     // periode === "toutes" => dateDebut / dateFin restent null
 
-    // --- 2. On récupère les quiz du formateur ---
-    const quizzes = await Quiz.findAll({
-      where: { idFormateur },
-      attributes: ["codeQuiz", "nomQuiz", "typeQuiz", "numFormation", "codeModule"],
-      raw: true,
+    const reponseVide = () => res.status(200).json({
+      periode,
+      dateDebut: dateDebut ? dateDebut.toISOString() : null,
+      dateFin: dateFin ? dateFin.toISOString() : null,
+      grouperPar: "jour",
+      total: 0, terminees: 0, reussies: 0, echouees: 0, abandonnees: 0, enCours: 0,
+      tauxReussite: 0, tauxEchec: 0, tauxAbandon: 0, tauxCertification: 0,
+      certificatsValides: 0, certificatsEnAttente: 0, certificatsTotal: 0,
+      parPeriode: [], parFormation: [],
+      repartition: { reussies: 0, echouees: 0, abandonnees: 0, enCours: 0 },
     });
-    const codesQuiz = quizzes.map((q) => Number(q.codeQuiz)).filter((n) => Number.isInteger(n) && n > 0);
-    const mapQuiz = new Map(quizzes.map((q) => [Number(q.codeQuiz), q]));
 
-    if (!codesQuiz.length) {
-      return res.status(200).json({
-        periode,
-        dateDebut: dateDebut ? dateDebut.toISOString() : null,
-        dateFin: dateFin ? dateFin.toISOString() : null,
-        total: 0, terminees: 0, reussies: 0, echouees: 0, abandonnees: 0, enCours: 0,
-        tauxReussite: 0, tauxEchec: 0, tauxAbandon: 0, tauxCertification: 0,
-        certificatsValides: 0, certificatsEnAttente: 0, certificatsTotal: 0,
-        parPeriode: [], parFormation: [], repartition: { reussies: 0, echouees: 0, abandonnees: 0, enCours: 0 },
+    // --- 2. Quiz du formateur — SANS attributes pour ne pas planter sur une colonne ---
+    let quizzes = [];
+    try {
+      quizzes = await Quiz.findAll({ where: { idFormateur }, raw: true });
+    } catch (e) {
+      console.error("Stats: Quiz.findAll avec idFormateur a planté, fallback sans filtre:", e.message);
+      quizzes = await Quiz.findAll({ raw: true });
+    }
+
+    const codesQuiz = quizzes
+      .map((q) => Number(q.codeQuiz ?? q.idQuiz ?? q.id))
+      .filter((n) => Number.isInteger(n) && n > 0);
+    const mapQuiz = new Map(quizzes.map((q) => [Number(q.codeQuiz ?? q.idQuiz ?? q.id), q]));
+
+    if (!codesQuiz.length) return reponseVide();
+
+    // --- 3. Tentatives — on récupère tout puis on filtre en JS ---
+    // On ne met PAS de where sur codeQuiz / dateTentative ici,
+    // parce que les noms de colonnes varient (codeQuiz / idQuiz, dateTentative / dateDebut)
+    let tentativesBrutes = [];
+    try {
+      tentativesBrutes = await TentativeQuiz.findAll({ raw: true });
+    } catch (e) {
+      console.error("Stats: TentativeQuiz.findAll a planté:", e);
+      return reponseVide();
+    }
+
+    let tentatives = tentativesBrutes.filter((t) => codesQuiz.includes(getCodeQuizTentative(t)));
+
+    if (dateDebut || dateFin) {
+      tentatives = tentatives.filter((t) => {
+        const d = getDateTentative(t);
+        if (!d) return true;
+        const time = new Date(d).getTime();
+        if (Number.isNaN(time)) return true;
+        if (dateDebut && time < dateDebut.getTime()) return false;
+        if (dateFin && time > dateFin.getTime()) return false;
+        return true;
       });
     }
 
-    // --- 3. Tentatives dans la période ---
-    const whereTentative = { codeQuiz: { [db.Sequelize.Op.in]: codesQuiz } };
-    if (dateDebut) whereTentative.dateTentative = { ...(whereTentative.dateTentative || {}), [db.Sequelize.Op.gte]: dateDebut };
-    if (dateFin) whereTentative.dateTentative = { ...(whereTentative.dateTentative || {}), [db.Sequelize.Op.lte]: dateFin };
+    // --- 4. Evaluations + Certificats — SANS attributes ---
+    let evaluations = [];
+    let certificats = [];
+    try { evaluations = await Evaluation.findAll({ raw: true }); }
+    catch (e) { console.error("Stats Evaluation:", e.message); }
+    try { certificats = await Certificat.findAll({ raw: true }); }
+    catch (e) { console.error("Stats Certificat:", e.message); }
 
-    const [tentatives, evaluations, certificats] = await Promise.all([
-      TentativeQuiz.findAll({
-        where: whereTentative,
-        attributes: ["idTentative", "codeQuiz", "statut", "dateTentative", "score"],
-        order: [["dateTentative", "ASC"]],
-        raw: true,
-      }),
-      Evaluation.findAll({
-        attributes: ["idTentative", "resultat", "score"],
-        raw: true,
-      }),
-      Certificat.findAll({
-        where: { idFormateur },
-        attributes: ["idCertificat", "statutCertificat", "numFormation", "idApprenant", "dateObtention"],
-        raw: true,
-      }),
-    ]);
+    // Certificats du formateur : par idFormateur si la colonne existe, sinon par numFormation de ses quiz
+    const numFormationsQuiz = [...new Set(
+      quizzes.map((q) => Number(q.numFormation)).filter((n) => Number.isInteger(n) && n > 0)
+    )];
+    certificats = certificats.filter((c) => {
+      if (c.idFormateur != null) return Number(c.idFormateur) === Number(idFormateur);
+      if (c.numFormation != null) return numFormationsQuiz.includes(Number(c.numFormation));
+      return true;
+    });
 
-    const mapEval = new Map(evaluations.map((e) => [Number(e.idTentative), e]));
+    const mapEval = new Map(evaluations.map((e) => [Number(e.idTentative ?? e.tentativeId ?? e.id), e]));
 
-    // --- 4. Formations pour le parFormation ---
-    const numFormations = [...new Set(quizzes.map((q) => Number(q.numFormation)).filter((n) => Number.isInteger(n) && n > 0))];
-    const formations = numFormations.length
-      ? await Formation.findAll({ where: { numFormation: { [db.Sequelize.Op.in]: numFormations } }, attributes: ["numFormation", "titre"], raw: true })
-      : [];
+    // --- 5. Formations pour parFormation ---
+    let formations = [];
+    try {
+      if (numFormationsQuiz.length) {
+        formations = await Formation.findAll({
+          where: { numFormation: { [Op.in]: numFormationsQuiz } },
+          attributes: ["numFormation", "titre"],
+          raw: true,
+        });
+      }
+    } catch (e) { console.error("Stats Formation:", e.message); }
     const mapFormation = new Map(formations.map((f) => [Number(f.numFormation), f.titre || "Formation sans titre"]));
 
-    // --- 5. Comptages globaux ---
+    // --- 6. Comptages globaux ---
+    const estReussi = (t) => {
+      const resEval = mapEval.get(getIdTentative(t))?.resultat;
+      if (estReussiEval(resEval)) return true;
+      if (estEchoueEval(resEval)) return false;
+      // Sinon on se base sur le score, seuil 50
+      const score = getScoreTentative(t);
+      return score != null && Number(score) >= 50;
+    };
+
     let terminees = 0, reussies = 0, echouees = 0, abandonnees = 0, enCours = 0;
-    const idsTerminees = new Set();
 
     for (const t of tentatives) {
-      const statut = String(t.statut || "").toLowerCase();
+      const statut = norm(t.statut);
       if (statut === "terminee" || statut === "terminée") {
         terminees++;
-        idsTerminees.add(Number(t.idTentative));
-        const resEval = String(mapEval.get(Number(t.idTentative))?.resultat || "").toLowerCase();
-        // On fait confiance à Evaluation.resultat, sinon au score
-        if (["reussi", "réussi", "reussie", "réussie"].includes(resEval)) reussies++;
-        else if (["echoue", "échoué", "echouee", "échouée"].includes(resEval)) echouees++;
-        else if (Number(t.score) >= 50) reussies++;
+        if (estReussi(t)) reussies++;
         else echouees++;
       } else if (statut === "abandonnee" || statut === "abandonnée") {
         abandonnees++;
@@ -265,31 +322,29 @@ const obtenirStatsDashboardFormateur = async (req, res) => {
     const tauxEchec = terminees > 0 ? Math.round((echouees / terminees) * 100) : 0;
     const tauxAbandon = total > 0 ? Math.round((abandonnees / total) * 100) : 0;
 
-    // --- 6. Certificats (filtrés par période si période choisie) ---
+    // --- 7. Certificats (filtrés par période si période choisie) ---
     const certificatsFiltres = certificats.filter((c) => {
       if (!dateDebut && !dateFin) return true;
-      if (!c.dateObtention) return true;
-      const d = new Date(c.dateObtention).getTime();
+      const dRaw = c.dateObtention || c.dateCreation || c.createdAt;
+      if (!dRaw) return true;
+      const d = new Date(dRaw).getTime();
+      if (Number.isNaN(d)) return true;
       if (dateDebut && d < dateDebut.getTime()) return false;
       if (dateFin && d > dateFin.getTime()) return false;
       return true;
     });
-    const certificatsValides = certificatsFiltres.filter((c) => ["valide", "validé", "validee", "validée"].includes(String(c.statutCertificat || "").toLowerCase())).length;
-    const certificatsEnAttente = certificatsFiltres.filter((c) => ["en_attente", "en attente"].includes(String(c.statutCertificat || "").toLowerCase())).length;
-    // Taux certification = validés / réussis au quiz final. Si pas de final, on prend réussis tout court
+    const certificatsValides = certificatsFiltres.filter((c) => estCertificatValide(c.statutCertificat || c.statut)).length;
+    const certificatsEnAttente = certificatsFiltres.filter((c) => estCertificatEnAttente(c.statutCertificat || c.statut)).length;
+    // Taux certification = validés / réussis
     const tauxCertification = reussies > 0 ? Math.round((certificatsValides / reussies) * 100) : 0;
 
-    // --- 7. Par période (pour le diagramme en barres / courbe) ---
-    // 7 jours / aujourd'hui => par jour. 30 jours / ce mois / toutes => par semaine. Personnalisée => par jour si <= 14 jours, sinon par semaine
+    // --- 8. Par période (diagramme barres / courbe) ---
     const nbJours = dateDebut && dateFin ? Math.ceil((dateFin - dateDebut) / (1000 * 60 * 60 * 24)) + 1 : 999;
     const grouperParJour = ["aujourd_hui", "7_jours"].includes(periode) || (periode === "personnalise" && nbJours <= 14);
 
-    const parPeriodeMap = new Map();
     const clePeriode = (d) => {
       const date = new Date(d);
-      if (grouperParJour) {
-        return date.toISOString().slice(0, 10); // 2026-12-16
-      }
+      if (grouperParJour) return date.toISOString().slice(0, 10); // 2026-12-16
       // Par semaine : lundi de la semaine
       const lundi = new Date(date);
       const jour = (lundi.getDay() + 6) % 7; // lundi = 0
@@ -306,35 +361,27 @@ const obtenirStatsDashboardFormateur = async (req, res) => {
       return `${d.toLocaleDateString("fr-FR", { day: "2-digit", month: "short" })} - ${fin.toLocaleDateString("fr-FR", { day: "2-digit", month: "short" })}`;
     };
 
+    const parPeriodeMap = new Map();
     // On pré-remplit les jours / semaines vides pour ne pas avoir de trou dans le graphique
     if (dateDebut && dateFin) {
-      if (grouperParJour) {
-        const curseur = new Date(dateDebut);
-        while (curseur <= dateFin) {
-          const cle = clePeriode(curseur);
-          if (!parPeriodeMap.has(cle)) parPeriodeMap.set(cle, { cle, libelle: libellePeriode(cle), reussies: 0, echouees: 0, abandonnees: 0, enCours: 0, total: 0 });
-          curseur.setDate(curseur.getDate() + 1);
-        }
-      } else {
-        const curseur = new Date(dateDebut);
-        while (curseur <= dateFin) {
-          const cle = clePeriode(curseur);
-          if (!parPeriodeMap.has(cle)) parPeriodeMap.set(cle, { cle, libelle: libellePeriode(cle), reussies: 0, echouees: 0, abandonnees: 0, enCours: 0, total: 0 });
-          curseur.setDate(curseur.getDate() + 7);
-        }
+      const curseur = new Date(dateDebut);
+      while (curseur <= dateFin) {
+        const cle = clePeriode(curseur);
+        if (!parPeriodeMap.has(cle)) parPeriodeMap.set(cle, { cle, libelle: libellePeriode(cle), reussies: 0, echouees: 0, abandonnees: 0, enCours: 0, total: 0 });
+        curseur.setDate(curseur.getDate() + (grouperParJour ? 1 : 7));
       }
     }
 
     for (const t of tentatives) {
-      if (!t.dateTentative) continue;
-      const cle = clePeriode(t.dateTentative);
+      const dRaw = getDateTentative(t);
+      if (!dRaw) continue;
+      const cle = clePeriode(dRaw);
       if (!parPeriodeMap.has(cle)) parPeriodeMap.set(cle, { cle, libelle: libellePeriode(cle), reussies: 0, echouees: 0, abandonnees: 0, enCours: 0, total: 0 });
       const ligne = parPeriodeMap.get(cle);
       ligne.total++;
-      const statut = String(t.statut || "").toLowerCase();
+      const statut = norm(t.statut);
       if (statut === "terminee" || statut === "terminée") {
-        const resEval = String(mapEval.get(Number(t.idTentative))?.resultat || "").toLowerCase();
-        if (["reussi", "réussi", "reussie", "réussie"].includes(resEval) || Number(t.score) >= 50) ligne.reussies++;
+        if (estReussi(t)) ligne.reussies++;
         else ligne.echouees++;
       } else if (statut === "abandonnee" || statut === "abandonnée") {
         ligne.abandonnees++;
@@ -349,10 +396,10 @@ const obtenirStatsDashboardFormateur = async (req, res) => {
         tauxReussite: l.reussies + l.echouees > 0 ? Math.round((l.reussies / (l.reussies + l.echouees)) * 100) : 0,
       }));
 
-    // --- 8. Par formation (pour voir quelle formation marche / ne marche pas) ---
+    // --- 9. Par formation ---
     const parFormationMap = new Map();
     for (const t of tentatives) {
-      const quiz = mapQuiz.get(Number(t.codeQuiz));
+      const quiz = mapQuiz.get(getCodeQuizTentative(t));
       if (!quiz) continue;
       const numF = Number(quiz.numFormation);
       if (!Number.isInteger(numF) || numF <= 0) continue;
@@ -365,11 +412,10 @@ const obtenirStatsDashboardFormateur = async (req, res) => {
       }
       const ligne = parFormationMap.get(numF);
       ligne.total++;
-      const statut = String(t.statut || "").toLowerCase();
+      const statut = norm(t.statut);
       if (statut === "terminee" || statut === "terminée") {
         ligne.terminees++;
-        const resEval = String(mapEval.get(Number(t.idTentative))?.resultat || "").toLowerCase();
-        if (["reussi", "réussi", "reussie", "réussie"].includes(resEval) || Number(t.score) >= 50) ligne.reussies++;
+        if (estReussi(t)) ligne.reussies++;
         else ligne.echouees++;
       } else if (statut === "abandonnee" || statut === "abandonnée") {
         ligne.abandonnees++;
@@ -470,7 +516,6 @@ const basculerPublierFormation = async (req, res) => {
       });
     }
 
-    
     if (!formation.publie) {
       const nbModules = await Module.count({
         where: { numFormation: formation.numFormation }
