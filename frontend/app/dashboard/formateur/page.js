@@ -378,38 +378,38 @@ function normaliserModulesIA(formationIA) {
   });
 }
 
-/* ===== STYLES INLINE POUR LA SECTION STATISTIQUES (pas de CSS à modifier) ===== */
+/* ===== STYLES INLINE POUR LA SECTION STATISTIQUES — couleurs conformes au CSS formateur ===== */
 const S = {
-  statsSection: { background: "#fff", border: "1px solid #e5e7eb", borderRadius: 16, padding: 20, marginTop: 20, boxShadow: "0 1px 3px rgba(0,0,0,0.04)" },
+  statsSection: { background: "var(--card)", border: "1px solid var(--line)", borderRadius: "var(--radius)", padding: 20, marginTop: 20, boxShadow: "var(--shadow)" },
   statsHead: { display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 16, flexWrap: "wrap", marginBottom: 16 },
-  statsEyebrow: { fontSize: 12, fontWeight: 700, letterSpacing: 1, textTransform: "uppercase", color: "#1877f2" },
-  statsTitle: { fontSize: 20, fontWeight: 800, margin: "4px 0 2px", color: "#111827" },
-  statsSub: { fontSize: 13, color: "#6b7280", margin: 0 },
+  statsEyebrow: { fontSize: 12, fontWeight: 600, letterSpacing: 0.5, textTransform: "uppercase", color: "var(--steel)" },
+  statsTitle: { fontSize: 20, fontWeight: 700, margin: "4px 0 2px", color: "var(--ink)", letterSpacing: "-0.015em" },
+  statsSub: { fontSize: 13, color: "var(--muted)", margin: 0 },
   filtreWrap: { display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" },
-  filtreBtn: (actif) => ({ border: `1px solid ${actif ? "#1877f2" : "#e5e7eb"}`, background: actif ? "#1877f2" : "#fff", color: actif ? "#fff" : "#374151", padding: "7px 12px", borderRadius: 999, fontSize: 13, fontWeight: 600, cursor: "pointer" }),
-  dateInput: { border: "1px solid #e5e7eb", borderRadius: 8, padding: "7px 10px", fontSize: 13 },
+  filtreBtn: (actif) => ({ border: `1px solid ${actif ? "var(--steel)" : "var(--line)"}`, background: actif ? "var(--steel)" : "var(--card)", color: actif ? "#fff" : "var(--ink-soft)", padding: "7px 12px", borderRadius: 999, fontSize: 13, fontWeight: 600, cursor: "pointer" }),
+  dateInput: { border: "1px solid var(--line)", borderRadius: "var(--radius-sm)", padding: "7px 10px", fontSize: 13, background: "var(--card)", color: "var(--ink)" },
   kpiGrid: { display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(170px,1fr))", gap: 12, marginBottom: 18 },
-  kpi: (bord) => ({ border: "1px solid #eef2f7", borderLeft: `4px solid ${bord}`, borderRadius: 12, padding: "14px 16px", background: "#fbfcfe" }),
-  kpiLabel: { fontSize: 12, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, color: "#6b7280" },
-  kpiVal: { fontSize: 30, fontWeight: 800, color: "#111827", lineHeight: 1.1, margin: "6px 0 2px" },
-  kpiSub: { fontSize: 12, color: "#6b7280" },
-  barWrap: { width: "100%", background: "#eef2f7", borderRadius: 999, height: 8, overflow: "hidden", marginTop: 10 },
+  kpi: (bord) => ({ border: "1px solid var(--line)", borderLeft: `4px solid ${bord}`, borderRadius: "var(--radius)", padding: "14px 16px", background: "var(--steel-50)" }),
+  kpiLabel: { fontSize: 12, fontWeight: 600, textTransform: "uppercase", letterSpacing: 0.5, color: "var(--muted)" },
+  kpiVal: { fontSize: 30, fontWeight: 700, color: "var(--ink)", lineHeight: 1.1, margin: "6px 0 2px", letterSpacing: "-0.02em" },
+  kpiSub: { fontSize: 12, color: "var(--muted)" },
+  barWrap: { width: "100%", background: "var(--steel-100)", borderRadius: 999, height: 8, overflow: "hidden", marginTop: 10 },
   barFill: (pct, couleur) => ({ width: `${Math.min(100, Math.max(0, pct))}%`, background: couleur, height: "100%", borderRadius: 999 }),
   chartsGrid: { display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(280px,1fr))", gap: 16, marginBottom: 18 },
-  chartCard: { border: "1px solid #eef2f7", borderRadius: 12, padding: 16 },
-  chartTitle: { fontSize: 14, fontWeight: 800, color: "#111827", margin: "0 0 12px" },
+  chartCard: { border: "1px solid var(--line)", borderRadius: "var(--radius)", padding: 16, background: "var(--card)" },
+  chartTitle: { fontSize: 14, fontWeight: 700, color: "var(--ink)", margin: "0 0 12px" },
   donutWrap: { display: "flex", gap: 16, alignItems: "center", flexWrap: "wrap" },
-  legende: { display: "flex", flexDirection: "column", gap: 6, fontSize: 13, color: "#374151" },
+  legende: { display: "flex", flexDirection: "column", gap: 6, fontSize: 13, color: "var(--ink-soft)" },
   dot: (c) => ({ display: "inline-block", width: 10, height: 10, borderRadius: "50%", background: c, marginRight: 6 }),
   bars: { display: "flex", alignItems: "flex-end", gap: 10, height: 150, paddingTop: 8 },
   barCol: { flex: 1, display: "flex", flexDirection: "column", alignItems: "center", gap: 6, minWidth: 0 },
   barStack: { display: "flex", flexDirection: "column-reverse", justifyContent: "flex-start", alignItems: "center", height: 120, width: "100%", gap: 2 },
   barSeg: (h, c) => ({ width: "70%", height: `${h}px`, background: c, borderRadius: 4, minHeight: h > 0 ? 3 : 0 }),
-  barLabel: { fontSize: 11, color: "#6b7280", textAlign: "center", wordBreak: "break-word" },
+  barLabel: { fontSize: 11, color: "var(--muted)", textAlign: "center", wordBreak: "break-word" },
   table: { width: "100%", borderCollapse: "collapse", fontSize: 13 },
-  th: { textAlign: "left", padding: "10px 8px", borderBottom: "1px solid #e5e7eb", color: "#6b7280", fontSize: 12, textTransform: "uppercase", letterSpacing: 0.5 },
-  td: { padding: "10px 8px", borderBottom: "1px solid #f3f4f6", color: "#111827" },
-  pill: (bg, fg) => ({ display: "inline-block", padding: "3px 9px", borderRadius: 999, background: bg, color: fg, fontWeight: 700, fontSize: 12 }),
+  th: { textAlign: "left", padding: "10px 8px", borderBottom: "1px solid var(--line)", color: "var(--muted)", fontSize: 12, textTransform: "uppercase", letterSpacing: 0.5 },
+  td: { padding: "10px 8px", borderBottom: "1px solid var(--line)", color: "var(--ink)" },
+  pill: (bg, fg) => ({ display: "inline-block", padding: "3px 9px", borderRadius: 999, background: bg, color: fg, fontWeight: 600, fontSize: 12 }),
 };
 
 /* ===== STATS : composant séparé, lit la promesse avec use() — AUCUN useEffect, AUCUN setState ===== */
@@ -425,10 +425,10 @@ function StatsContenu({ promesseStats, t }) {
     const a = Number(stats.repartition?.abandonnees || 0);
     const c = Number(stats.repartition?.enCours || 0);
     const total = r + e + a + c;
-    if (total === 0) return { total: 0, gradient: "#eef2f7", parts: [] };
+    if (total === 0) return { total: 0, gradient: "var(--steel-100)", parts: [] };
     const pR = (r / total) * 100, pE = (e / total) * 100, pA = (a / total) * 100;
-    const gradient = `conic-gradient(#1877f2 0% ${pR}%, #f59e0b ${pR}% ${pR + pE}%, #9ca3af ${pR + pE}% ${pR + pE + pA}%, #22c55e ${pR + pE + pA}% 100%)`;
-    return { total, gradient, parts: [{ label: "Réussies", n: r, c: "#1877f2" }, { label: "Échouées", n: e, c: "#f59e0b" }, { label: "Abandonnées", n: a, c: "#9ca3af" }, { label: "En cours", n: c, c: "#22c55e" }] };
+    const gradient = `conic-gradient(var(--steel) 0% ${pR}%, var(--warn) ${pR}% ${pR + pE}%, var(--muted) ${pR + pE}% ${pR + pE + pA}%, var(--ok) ${pR + pE + pA}% 100%)`;
+    return { total, gradient, parts: [{ label: "Réussies", n: r, c: "var(--steel)" }, { label: "Échouées", n: e, c: "var(--warn)" }, { label: "Abandonnées", n: a, c: "var(--muted)" }, { label: "En cours", n: c, c: "var(--ok)" }] };
   }, [stats]);
 
   const maxBarre = useMemo(() => {
@@ -436,35 +436,35 @@ function StatsContenu({ promesseStats, t }) {
     return Math.max(1, ...stats.parPeriode.map(p => (Number(p.reussies || 0) + Number(p.echouees || 0) + Number(p.abandonnees || 0) + Number(p.enCours || 0))));
   }, [stats]);
 
-  if (statsErreur) return <p style={{ fontSize: 13, color: "#dc2626" }}>{statsErreur}</p>;
-  if (!stats) return <p style={{ fontSize: 13, color: "#6b7280" }}>{t.aucuneStat}</p>;
+  if (statsErreur) return <p style={{ fontSize: 13, color: "var(--danger)" }}>{statsErreur}</p>;
+  if (!stats) return <p style={{ fontSize: 13, color: "var(--muted)" }}>{t.aucuneStat}</p>;
 
   return (
     <>
       <div style={S.kpiGrid}>
-        <div style={S.kpi("#1877f2")}>
+        <div style={S.kpi("var(--steel)")}>
           <div style={S.kpiLabel}>{t.tauxReussite}</div>
           <div style={S.kpiVal}>{Number(stats.tauxReussite || 0)}%</div>
           <div style={S.kpiSub}>{Number(stats.reussies || 0)} réussies / {Number(stats.terminees || 0)} terminées</div>
-          <div style={S.barWrap}><div style={S.barFill(stats.tauxReussite, "#1877f2")} /></div>
+          <div style={S.barWrap}><div style={S.barFill(stats.tauxReussite, "var(--steel)")} /></div>
         </div>
-        <div style={S.kpi("#22c55e")}>
+        <div style={S.kpi("var(--ok)")}>
           <div style={S.kpiLabel}>{t.tauxCertif}</div>
           <div style={S.kpiVal}>{Number(stats.tauxCertification || 0)}%</div>
           <div style={S.kpiSub}>{Number(stats.certificatsValides || 0)} validés / {Number(stats.certificatsTotal || 0)} certificats</div>
-          <div style={S.barWrap}><div style={S.barFill(stats.tauxCertification, "#22c55e")} /></div>
+          <div style={S.barWrap}><div style={S.barFill(stats.tauxCertification, "var(--ok)")} /></div>
         </div>
-        <div style={S.kpi("#9ca3af")}>
+        <div style={S.kpi("var(--muted)")}>
           <div style={S.kpiLabel}>{t.tauxAbandon}</div>
           <div style={S.kpiVal}>{Number(stats.tauxAbandon || 0)}%</div>
           <div style={S.kpiSub}>{Number(stats.abandonnees || 0)} abandonnées / {Number(stats.total || 0)} tentatives</div>
-          <div style={S.barWrap}><div style={S.barFill(stats.tauxAbandon, "#9ca3af")} /></div>
+          <div style={S.barWrap}><div style={S.barFill(stats.tauxAbandon, "var(--muted)")} /></div>
         </div>
-        <div style={S.kpi("#f59e0b")}>
+        <div style={S.kpi("var(--warn)")}>
           <div style={S.kpiLabel}>{t.tauxEchec}</div>
           <div style={S.kpiVal}>{Number(stats.tauxEchec || 0)}%</div>
           <div style={S.kpiSub}>{Number(stats.echouees || 0)} échouées / {Number(stats.terminees || 0)} terminées</div>
-          <div style={S.barWrap}><div style={S.barFill(stats.tauxEchec, "#f59e0b")} /></div>
+          <div style={S.barWrap}><div style={S.barFill(stats.tauxEchec, "var(--warn)")} /></div>
         </div>
       </div>
 
@@ -472,14 +472,14 @@ function StatsContenu({ promesseStats, t }) {
         <div style={S.chartCard}>
           <h3 style={S.chartTitle}>{t.repartition} — {Number(stats.total || 0)} tentatives</h3>
           {donutData && donutData.total === 0 ? (
-            <p style={{ fontSize: 13, color: "#6b7280" }}>{t.aucuneStat}</p>
+            <p style={{ fontSize: 13, color: "var(--muted)" }}>{t.aucuneStat}</p>
           ) : donutData && (
             <div style={S.donutWrap}>
               <div style={{ position: "relative", width: 130, height: 130 }}>
                 <div style={{ position: "absolute", inset: 0, borderRadius: "50%", background: donutData.gradient }} />
-                <div style={{ position: "absolute", inset: 22, borderRadius: "50%", background: "#fff", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center" }}>
+                <div style={{ position: "absolute", inset: 22, borderRadius: "50%", background: "var(--card)", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center" }}>
                   <strong style={{ fontSize: 22 }}>{donutData.total}</strong>
-                  <span style={{ fontSize: 11, color: "#6b7280" }}>tentatives</span>
+                  <span style={{ fontSize: 11, color: "var(--muted)" }}>tentatives</span>
                 </div>
               </div>
               <div style={S.legende}>
@@ -494,7 +494,7 @@ function StatsContenu({ promesseStats, t }) {
         <div style={S.chartCard}>
           <h3 style={S.chartTitle}>{t.evolution} {stats.grouperPar === "jour" ? "(par jour)" : "(par semaine)"}</h3>
           {!stats.parPeriode?.length ? (
-            <p style={{ fontSize: 13, color: "#6b7280" }}>{t.aucuneStat}</p>
+            <p style={{ fontSize: 13, color: "var(--muted)" }}>{t.aucuneStat}</p>
           ) : (
             <>
               <div style={S.bars}>
@@ -504,10 +504,10 @@ function StatsContenu({ promesseStats, t }) {
                   return (
                     <div key={p.cle} style={S.barCol} title={`${p.libelle} — ${totalP} tentatives`}>
                       <div style={S.barStack}>
-                        {Number(p.enCours || 0) > 0 && <div style={S.barSeg(h(p.enCours), "#22c55e")} />}
-                        {Number(p.abandonnees || 0) > 0 && <div style={S.barSeg(h(p.abandonnees), "#9ca3af")} />}
-                        {Number(p.echouees || 0) > 0 && <div style={S.barSeg(h(p.echouees), "#f59e0b")} />}
-                        {Number(p.reussies || 0) > 0 && <div style={S.barSeg(h(p.reussies), "#1877f2")} />}
+                        {Number(p.enCours || 0) > 0 && <div style={S.barSeg(h(p.enCours), "var(--ok)")} />}
+                        {Number(p.abandonnees || 0) > 0 && <div style={S.barSeg(h(p.abandonnees), "var(--muted)")} />}
+                        {Number(p.echouees || 0) > 0 && <div style={S.barSeg(h(p.echouees), "var(--warn)")} />}
+                        {Number(p.reussies || 0) > 0 && <div style={S.barSeg(h(p.reussies), "var(--steel)")} />}
                       </div>
                       <span style={{ fontSize: 11, fontWeight: 700 }}>{totalP}</span>
                       <span style={S.barLabel}>{p.libelle}</span>
@@ -515,11 +515,11 @@ function StatsContenu({ promesseStats, t }) {
                   );
                 })}
               </div>
-              <div style={{ display: "flex", gap: 12, fontSize: 12, color: "#6b7280", marginTop: 10, flexWrap: "wrap" }}>
-                <span><span style={S.dot("#1877f2")} />Réussies</span>
-                <span><span style={S.dot("#f59e0b")} />Échouées</span>
-                <span><span style={S.dot("#9ca3af")} />Abandonnées</span>
-                <span><span style={S.dot("#22c55e")} />En cours</span>
+              <div style={{ display: "flex", gap: 12, fontSize: 12, color: "var(--muted)", marginTop: 10, flexWrap: "wrap" }}>
+                <span><span style={S.dot("var(--steel)")} />Réussies</span>
+                <span><span style={S.dot("var(--warn)")} />Échouées</span>
+                <span><span style={S.dot("var(--muted)")} />Abandonnées</span>
+                <span><span style={S.dot("var(--ok)")} />En cours</span>
               </div>
             </>
           )}
@@ -529,7 +529,7 @@ function StatsContenu({ promesseStats, t }) {
       <div style={S.chartCard}>
         <h3 style={S.chartTitle}>{t.parFormation}</h3>
         {!stats.parFormation?.length ? (
-          <p style={{ fontSize: 13, color: "#6b7280" }}>{t.aucuneStat}</p>
+          <p style={{ fontSize: 13, color: "var(--muted)" }}>{t.aucuneStat}</p>
         ) : (
           <div style={{ overflowX: "auto" }}>
             <table style={S.table}>
@@ -552,8 +552,8 @@ function StatsContenu({ promesseStats, t }) {
                     <td style={S.td}>{f.reussies}</td>
                     <td style={S.td}>{f.echouees}</td>
                     <td style={S.td}>{f.abandonnees}</td>
-                    <td style={S.td}><span style={S.pill(f.tauxReussite >= 70 ? "#dcfce7" : f.tauxReussite >= 40 ? "#fef3c7" : "#fee2e2", f.tauxReussite >= 70 ? "#166534" : f.tauxReussite >= 40 ? "#92400e" : "#991b1b")}>{f.tauxReussite}%</span></td>
-                    <td style={S.td}><span style={S.pill(f.tauxAbandon <= 20 ? "#dcfce7" : f.tauxAbandon <= 40 ? "#fef3c7" : "#fee2e2", f.tauxAbandon <= 20 ? "#166534" : f.tauxAbandon <= 40 ? "#92400e" : "#991b1b")}>{f.tauxAbandon}%</span></td>
+                    <td style={S.td}><span style={S.pill(f.tauxReussite >= 70 ? "var(--ok-bg)" : f.tauxReussite >= 40 ? "var(--warn-bg)" : "var(--danger-bg)", f.tauxReussite >= 70 ? "var(--ok)" : f.tauxReussite >= 40 ? "var(--warn)" : "var(--danger)")}>{f.tauxReussite}%</span></td>
+                    <td style={S.td}><span style={S.pill(f.tauxAbandon <= 20 ? "var(--ok-bg)" : f.tauxAbandon <= 40 ? "var(--warn-bg)" : "var(--danger-bg)", f.tauxAbandon <= 20 ? "var(--ok)" : f.tauxAbandon <= 40 ? "var(--warn)" : "var(--danger)")}>{f.tauxAbandon}%</span></td>
                   </tr>
                 ))}
               </tbody>
@@ -1431,7 +1431,7 @@ export default function FormateurDashboard() {
             </div>
 
             {periodeStats === "personnalise" && (
-              <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", marginBottom: 16, fontSize: 13, color: "#374151" }}>
+              <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", marginBottom: 16, fontSize: 13, color: "var(--ink-soft)" }}>
                 <span>Du</span>
                 <input type="date" value={dateDebutStats} onChange={(e) => setDateDebutStats(e.target.value)} style={S.dateInput} />
                 <span>au</span>
@@ -1440,7 +1440,7 @@ export default function FormateurDashboard() {
               </div>
             )}
 
-            <Suspense fallback={<p style={{ fontSize: 13, color: "#6b7280" }}>{t.chargementStats}</p>}>
+            <Suspense fallback={<p style={{ fontSize: 13, color: "var(--muted)" }}>{t.chargementStats}</p>}>
               <StatsContenu promesseStats={promesseStats} t={t} />
             </Suspense>
           </section>
