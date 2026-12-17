@@ -17,12 +17,10 @@ const {
 const quizController = require("../controllers/quizController");
 const questionController = require("../controllers/questionController");
 
-// Pour /profil et /formations sans dépendre du nom exact d'un autre controller
 const { db, obtenirIdUtilisateur } = require("../controllers/utilsController");
 const { Formation, Module, Utilisateur } = db;
 
-// ✅ FIX NB APPRENANTS : le vrai modèle d'inscription, c'est SuiviFormation
-// (idApprenant + numFormation), pas Inscription.
+
 const SuiviFormation =
   db.SuiviFormation ||
   db.SuiviFormations ||
@@ -31,7 +29,7 @@ const SuiviFormation =
   db.Suivi ||
   null;
 
-// Compte les apprenants DISTINCTS inscrits par formation
+
 async function compterApprenantsParFormation(idsFormations) {
   const compteur = {};
   if (!SuiviFormation || !idsFormations.length) return compteur;
@@ -55,7 +53,7 @@ async function compterApprenantsParFormation(idsFormations) {
   return compteur;
 }
 
-// ModuleController : pour POST /modules (création IA). Si le nom change, on fait fallback.
+
 let moduleController = null;
 try { moduleController = require("../controllers/moduleController"); } catch (e) { moduleController = null; }
 
@@ -248,23 +246,57 @@ router.delete("/formations/:id", async (req, res) => {
 router.patch("/formations/:id/publier", basculerPublierFormation);
 router.post("/formations/:id/publier", basculerPublierFormation);
 
+// ===== INSCRIPTIONS : ✅ FIX NOM — on renvoie nomApprenant + titreFormation,
+// sinon la notification affiche "Apprenant #22 a suivi votre formation" =====
 router.get("/inscriptions", async (req, res) => {
   try {
     if (!SuiviFormation) return res.status(200).json({ inscriptions: [], data: [] });
     const idFormateur = obtenirIdUtilisateur(req);
     const mesFormations = await Formation.findAll({
       where: { idFormateur },
-      attributes: ["numFormation"],
+      attributes: ["numFormation", "titre"],
       raw: true,
     });
     const ids = mesFormations.map((f) => Number(f.numFormation));
     if (!ids.length) return res.status(200).json({ inscriptions: [], data: [] });
-    const inscriptions = await SuiviFormation.findAll({
+
+    const suivis = await SuiviFormation.findAll({
       where: { numFormation: { [Op.in]: ids } },
       raw: true,
     }).catch(() => []);
+
+    // ✅ On va chercher les noms des apprenants (prenom, nom, username)
+    const idsApprenants = [...new Set(suivis.map((s) => s.idApprenant).filter((x) => x != null))];
+    const apprenants = idsApprenants.length
+      ? await Utilisateur.findAll({
+          where: { idUtilisateur: { [Op.in]: idsApprenants } },
+          attributes: ["idUtilisateur", "nom", "prenom", "username"],
+          raw: true,
+        }).catch(() => [])
+      : [];
+    const apprenantParId = {};
+    apprenants.forEach((u) => { apprenantParId[String(u.idUtilisateur)] = u; });
+
+    const titreParFormation = {};
+    mesFormations.forEach((f) => { titreParFormation[String(f.numFormation)] = f.titre; });
+
+    const inscriptions = suivis.map((s) => {
+      const u = apprenantParId[String(s.idApprenant)] || {};
+      const nomApprenant =
+        [u.prenom, u.nom].filter(Boolean).join(" ").trim() ||
+        u.username ||
+        null;
+      return {
+        ...s,
+        apprenant: u.idUtilisateur ? u : null,
+        nomApprenant,
+        titreFormation: titreParFormation[String(s.numFormation)] || null,
+      };
+    });
+
     return res.status(200).json({ inscriptions, data: inscriptions, suivis: inscriptions });
   } catch (error) {
+    console.error("Erreur GET /formateur/inscriptions :", error);
     return res.status(200).json({ inscriptions: [], data: [] });
   }
 });
