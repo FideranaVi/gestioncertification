@@ -650,25 +650,18 @@ exports.conseilIA = async (req, res) => {
   } catch (error) { console.error("Erreur conseilIA:", error); return res.status(500).json({ message: "Erreur conseil IA : " + error.message }); }
 };
 
-/* ✅ VRAIE LOGIQUE, version finale :
-   1. Score OFFICIEL enregistré à la soumission fait foi. Jamais recalculé par-dessus.
-   2. Seuil du formateur décide EN PREMIER : score < seuil = refaire, jamais valider.
-      Score >= seuil = refaire INTERDIT, on regarde l'intégrité.
-   3. Compteur = quiz TERMINÉS avant l'obtention du certificat.
-      en_cours / abandonnee ne comptent pas. idTentative n'est pas un compteur.
-   4. Détails incohérents avec le score officiel = ignorés, pas de notions ratées inventées. */
+//analyse de tentative IA
+
 const nombreValide = (v) => {
   if (v === null || v === undefined || v === "") return null;
   const n = Number(String(v).replace(",", ".").replace("%", "").trim());
   return Number.isFinite(n) ? n : null;
 };
 const extraireScoreTentative = (contexte) => {
-  // 1. Score officiel d'abord, toujours
   const officiel = nombreValide(contexte?.tentative?.score);
   if (officiel !== null && officiel > 0) return officiel;
   const calcule = nombreValide(contexte?.scoreCalcule);
   if (calcule !== null && calcule > 0) return calcule;
-  // 2. Recalcul seulement si aucun score officiel
   const pointsObtenus = nombreValide(contexte?.pointsObtenus);
   const pointsTotal = nombreValide(contexte?.pointsTotal);
   if (pointsObtenus !== null && pointsTotal !== null && pointsTotal > 0)
@@ -698,6 +691,21 @@ const compterQuizFinisAvantCertificat = (historique, seuil, idTentative) => {
   const rang = finis.findIndex((h) => Number(h.idTentative) === Number(idTentative)) + 1;
   return { finis, nbQuizFinis: finis.length, numeroTentative: rang > 0 ? rang : null, trie };
 };
+/* ✅ Sorties + temps hors écran effectifs, comme obtenirTentativesFormateur */
+const TYPES_SORTIE_IA = ["sortie_onglet", "sortie_fenetre", "page_quittee", "sortie", "hors_ecran", "hidden", "blur"];
+const calculerSurveillanceEffective = (contexte) => {
+  const activites = Array.isArray(contexte?.activites) ? contexte.activites : [];
+  const nbSorties = Math.max(
+    Number(contexte?.tentative?.nbSortiesEcran || 0),
+    activites.filter((a) => TYPES_SORTIE_IA.includes(a.type)).length
+  );
+  const tempsHorsEcran = Math.max(
+    Number(contexte?.tentative?.tempsHorsEcran || 0),
+    activites.filter((a) => a.type === "retour")
+      .reduce((total, a) => total + Number(a.dureeSecondes || 0), 0)
+  );
+  return { nbSorties, tempsHorsEcran };
+};
 const appliquerLogiqueSeuil = (analyse, score, seuilReussite) => {
   const seuil = nombreValide(seuilReussite), scoreNum = nombreValide(score);
   if (!analyse || seuil === null || scoreNum === null) return analyse;
@@ -708,7 +716,6 @@ const appliquerLogiqueSeuil = (analyse, score, seuilReussite) => {
     if (!analyse.actionsFormateur?.some((a) => /refaire|repasser/i.test(a)))
       analyse.actionsFormateur = ["Faire refaire l'évaluation à l'apprenant", ...(analyse.actionsFormateur || [])];
   } else {
-    // Seuil atteint : refaire interdit, valider direct si risque faible
     analyse.recommandation = analyse.niveauRisque === "faible" ? "valider"
       : analyse.niveauRisque === "moyen" ? "a_verifier" : "invalider";
     const prefixe = `Seuil atteint (${scoreNum}% >= ${seuil}%) et risque ${analyse.niveauRisque} : recommandation ${analyse.recommandation}. `;
@@ -717,16 +724,31 @@ const appliquerLogiqueSeuil = (analyse, score, seuilReussite) => {
   }
   return analyse;
 };
-/* Écrase tout faux chiffre que l'IA écrirait quand même : 0%, 42e fois, etc. */
-const nettoyerTexteAnalyse = (texte, { score, seuil, numeroTentative }) => String(texte || "")
-  .replace(/(\d+(?:[.,]\d+)?)\s*%/g, (m, n) => {
-    const v = Number(String(n).replace(",", "."));
-    return v === score || v === seuil ? m : `${score}%`;
-  })
-  .replace(/(\d+)\s*(?:e|ème|eme)?\s*(fois|tentative)/gi, (m, n, mot) =>
-    numeroTentative === null ? (mot === "fois" ? "cette fois" : "cette tentative")
-      : Number(n) === numeroTentative ? m : `${numeroTentative}e ${mot}`)
-  .replace(/[^.]*erreur de calcul[^.]*\.\s*/gi, "");
+/* Écrase tout faux chiffre / fausse phrase que l'IA écrirait quand même */
+const nettoyerTexteAnalyse = (texte, { score, seuil, numeroTentative, nbSorties, tempsHorsEcran }) => {
+  let t = String(texte || "");
+  if (tempsHorsEcran > 0) {
+    t = t
+      .replace(/aucun temps hors [ée]cran/gi, `${tempsHorsEcran} s de temps hors écran`)
+      .replace(/pas de temps hors [ée]cran/gi, `${tempsHorsEcran} s de temps hors écran`)
+      .replace(/temps hors [ée]cran\s*:\s*0\s*s/gi, `temps hors écran : ${tempsHorsEcran} s`)
+      .replace(/\b0\s*s\s*(de\s*)?hors [ée]cran/gi, `${tempsHorsEcran} s hors écran`);
+  }
+  if (nbSorties > 0) {
+    t = t
+      .replace(/aucune sortie( d'[ée]cran)?/gi, `${nbSorties} sortie(s) d'écran`)
+      .replace(/pas de sortie( d'[ée]cran)?/gi, `${nbSorties} sortie(s) d'écran`);
+  }
+  return t
+    .replace(/(\d+(?:[.,]\d+)?)\s*%/g, (m, n) => {
+      const v = Number(String(n).replace(",", "."));
+      return v === score || v === seuil ? m : `${score}%`;
+    })
+    .replace(/(\d+)\s*(?:e|ème|eme)?\s*(fois|tentative)/gi, (m, n, mot) =>
+      numeroTentative === null ? (mot === "fois" ? "cette fois" : "cette tentative")
+        : Number(n) === numeroTentative ? m : `${numeroTentative}e ${mot}`)
+    .replace(/[^.]*erreur de calcul[^.]*\.\s*/gi, "");
+};
 
 const cacheAnalyseTentative = new Map();
 exports.analyserTentativeIA = async (req, res) => {
@@ -736,7 +758,7 @@ exports.analyserTentativeIA = async (req, res) => {
     const idTentative = Number(req.params?.id || req.body?.idTentative);
     if (!Number.isInteger(idTentative) || idTentative < 1) return res.status(400).json({ message: "Identifiant de tentative invalide." });
     const forcer = req.body?.forcer === true || req.query?.forcer === "true";
-    const cleCache = `${idTentative}:final-v6`;
+    const cleCache = `${idTentative}:final-v7`;
     if (!forcer && cacheAnalyseTentative.has(cleCache))
       return res.json({ success: true, ...cacheAnalyseTentative.get(cleCache), cache: true });
 
@@ -757,7 +779,10 @@ exports.analyserTentativeIA = async (req, res) => {
     const { finis, nbQuizFinis, numeroTentative, trie: historiqueTrie } =
       compterQuizFinisAvantCertificat(contexte.historique, seuilReussite, idTentative);
 
-    console.log("[analyserTentativeIA]", { idTentative, scoreOfficiel: contexte.tentative?.score, scoreCalcule, scoreDetails, detailsFiables, seuilReussite, seuilAtteint, nbQuizFinis, numeroTentative });
+    const { nbSorties: nbSortiesEffectif, tempsHorsEcran: tempsHorsEcranEffectif } =
+      calculerSurveillanceEffective(contexte);
+
+    console.log("[analyserTentativeIA]", { idTentative, scoreOfficiel: contexte.tentative?.score, scoreCalcule, scoreDetails, detailsFiables, seuilReussite, seuilAtteint, nbQuizFinis, numeroTentative, nbSortiesEffectif, tempsHorsEcranEffectif });
 
     const langue = LANGUES[detecterLangue(req.body?.langue || "fr")] || "français";
     const system = `Tu es un expert en évaluation pédagogique et en surveillance d'examen de Learning Pro.
@@ -775,6 +800,8 @@ LOGIQUE OBLIGATOIRE, DANS CET ORDRE :
    risque moyen => "a_verifier", risque eleve => "invalider".
 3. PÉDAGOGIE : points forts, notions ratées, actions.
 - Le score donné est le score officiel. INTERDICTION de le contester, de parler d'erreur de calcul, ou de donner un autre pourcentage de réussite.
+- Le temps hors écran EST la durée totale des sorties d'écran : mêmes événements. INTERDICTION d'écrire une sortie de X secondes puis "aucun temps hors écran".
+- pointsForts : uniquement des faits vrais d'après les chiffres donnés. Si sorties > 0, jamais "pas de sortie" ni "pas de temps hors écran".
 - scoreRisque = entier 0 à 100. Une sortie d'écran seule ne prouve pas une triche, croise tout.
 - Tu recommandes, le formateur décide.
 ${REGLE_CREATRICE}`;
@@ -795,13 +822,14 @@ TENTATIVE ANALYSÉE ${numeroTentative ? `(quiz terminé n°${numeroTentative} su
 - Statut : ${contexte.tentative.statut} / surveillance : ${contexte.tentative.statutSurveillance}
 - Score officiel : ${scoreCalcule}% | résultat : ${resultatReel}
 - Durée réelle : ${contexte.dureeSecondes !== null ? contexte.dureeSecondes + " secondes" : "inconnue"}
-- Sorties d'écran : ${contexte.tentative.nbSortiesEcran} | temps hors écran : ${contexte.tentative.tempsHorsEcran} secondes
+- Sorties d'écran : ${nbSortiesEffectif} | temps hors écran TOTAL : ${tempsHorsEcranEffectif} secondes (durée de ces sorties, mêmes événements)
 - Début : ${contexte.tentative.dateDebut || "—"} | Fin : ${contexte.tentative.dateFin || "—"}
 
 HISTORIQUE (${historiqueTrie.length} ligne(s) en base, seulement ${nbQuizFinis} quiz terminé(s) avant le certificat, c'est CE chiffre qui compte) :
 ${historiqueTrie.map((h) => {
   const r = finis.findIndex((x) => Number(x.idTentative) === Number(h.idTentative)) + 1;
-  return `- ${r > 0 ? `quiz fini n°${r}` : "non comptée"} : score ${h.score}%, statut ${h.statut}, surveillance ${h.statutSurveillance}, sorties ${h.nbSortiesEcran}, hors écran ${h.tempsHorsEcran}s${Number(h.idTentative) === idTentative ? " <- CELLE ANALYSÉE" : ""}`;
+  const estCelleCi = Number(h.idTentative) === idTentative;
+  return `- ${r > 0 ? `quiz fini n°${r}` : "non comptée"} : score ${h.score}%, statut ${h.statut}, surveillance ${h.statutSurveillance}, sorties ${estCelleCi ? nbSortiesEffectif : h.nbSortiesEcran}, hors écran ${estCelleCi ? tempsHorsEcranEffectif : h.tempsHorsEcran}s${estCelleCi ? " <- CELLE ANALYSÉE" : ""}`;
 }).join("\n") || "- aucune"}
 
 ACTIVITÉS (${contexte.activites.length}) :
@@ -813,7 +841,10 @@ ${details.map((d, i) => `${i + 1}. [${d.correct ? "✅" : "❌"}] ${d.enonce}\n 
 
     const resultat = await demanderJSON(system, prompt, 0.4, { maxTokens: 3000, timeout: 90000 });
     const a = resultat.data || {};
-    const nettoyer = (t) => nettoyerTexteAnalyse(t, { score: scoreCalcule, seuil: seuilReussite, numeroTentative });
+    const nettoyer = (t) => nettoyerTexteAnalyse(t, {
+      score: scoreCalcule, seuil: seuilReussite, numeroTentative,
+      nbSorties: nbSortiesEffectif, tempsHorsEcran: tempsHorsEcranEffectif,
+    });
     const analyse = {
       resume: nettoyer(a.resume),
       niveauRisque: ["faible", "moyen", "eleve"].includes(sansAccent(a.niveauRisque)) ? sansAccent(a.niveauRisque) : "moyen",
@@ -825,8 +856,14 @@ ${details.map((d, i) => `${i + 1}. [${d.correct ? "✅" : "❌"}] ${d.enonce}\n 
       justification: nettoyer(a.justification),
       actionsFormateur: Array.isArray(a.actionsFormateur) ? a.actionsFormateur.map(nettoyer) : [],
     };
+    /* Plancher de risque calculé : l'IA ne peut pas mettre 10 avec des sorties réelles */
+    const risqueMinimum = Math.min(100,
+      nbSortiesEffectif * 10 + Math.min(30, Math.floor(tempsHorsEcranEffectif / 5)));
+    if (analyse.scoreRisque < risqueMinimum) analyse.scoreRisque = risqueMinimum;
+    analyse.niveauRisque = analyse.scoreRisque >= 60 ? "eleve"
+      : analyse.scoreRisque >= 30 ? "moyen" : "faible";
     appliquerLogiqueSeuil(analyse, scoreCalcule, seuilReussite);
-    const reponse = { analyse, idTentative, apprenant: contexte.apprenant, quiz: contexte.quiz, score: scoreCalcule, seuilReussite, seuilAtteint, resultat: resultatReel, nbQuizFinisAvantCertificat: nbQuizFinis, numeroTentative, source: VERSION, sourceIA: resultat.source };
+    const reponse = { analyse, idTentative, apprenant: contexte.apprenant, quiz: contexte.quiz, score: scoreCalcule, seuilReussite, seuilAtteint, resultat: resultatReel, nbQuizFinisAvantCertificat: nbQuizFinis, numeroTentative, nbSorties: nbSortiesEffectif, tempsHorsEcran: tempsHorsEcranEffectif, source: VERSION, sourceIA: resultat.source };
     cacheAnalyseTentative.set(cleCache, reponse);
     return res.json({ success: true, ...reponse, cache: false });
   } catch (error) {
