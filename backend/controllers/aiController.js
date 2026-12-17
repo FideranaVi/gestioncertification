@@ -1,7 +1,7 @@
-// backend/controllers/aiController.js
 const { sequelize, Quiz: QuizModel, Question: QuestionModel, Reponse: ReponseModel, Formation: FormationModel, Module: ModuleModel, Utilisateur: UtilisateurModel } = require("../models");
 const VERSION = "Learning Pro AI v11.0";
 const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
+
 const GROQ_MODEL = "openai/gpt-oss-120b";
 const LANGUES = { fr: "français", en: "anglais", mg: "malgache", es: "espagnol", pt: "portugais", de: "allemand" };
 const POINTS_PAR_DIFFICULTE = { facile: 1, moyen: 2, difficile: 3 };
@@ -650,7 +650,7 @@ exports.conseilIA = async (req, res) => {
   } catch (error) { console.error("Erreur conseilIA:", error); return res.status(500).json({ message: "Erreur conseil IA : " + error.message }); }
 };
 
-/* ✅ ANALYSE IA D'UNE TENTATIVE (page Suivre Tentative) — vrai LLM via demanderJSON */
+
 const cacheAnalyseTentative = new Map();
 exports.analyserTentativeIA = async (req, res) => {
   try {
@@ -660,7 +660,7 @@ exports.analyserTentativeIA = async (req, res) => {
     if (!Number.isInteger(idTentative) || idTentative < 1) return res.status(400).json({ message: "Identifiant de tentative invalide." });
     const forcer = req.body?.forcer === true || req.query?.forcer === "true";
     if (!forcer && cacheAnalyseTentative.has(idTentative)) return res.json({ success: true, ...cacheAnalyseTentative.get(idTentative), cache: true });
-    const { obtenirContexteTentativeIA } = require("./tentativeController");
+    const { obtenirContexteTentativeIA } = require("./tentativeQuizController");
     const contexte = await obtenirContexteTentativeIA(idTentative, idFormateur);
     if (contexte?.erreur) return res.status(contexte.erreur).json({ message: contexte.message });
     const langue = LANGUES[detecterLangue(req.body?.langue || "fr")] || "français";
