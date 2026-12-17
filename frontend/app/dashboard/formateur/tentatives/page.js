@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import {
   ArrowLeft, RefreshCw, Check, ChevronDown, ChevronUp, LayoutDashboard,
   BookOpen, Layers, Clock, FileText, ClipboardCheck, Trophy, User, Sparkles,
+  Eye, EyeOff,
 } from "lucide-react";
 import styles from "./tentatives.module.css";
 import { obtenirApiFormateur } from "@/lib/api";
@@ -140,15 +141,18 @@ function ordreStatut(s) {
   return 4;
 }
 
-/* ✅ NOUVEAU : affichage analyse IA, style inline, CSS pas touché */
+/* ✅ Analyse IA, style inline, CSS pas touché */
 const S = {
   boite: { marginTop: 12, padding: 14, borderRadius: 12, border: "1px solid #dbe4f0", background: "#f7faff" },
   entete: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap" },
   titre: { display: "flex", alignItems: "center", gap: 7, fontWeight: 700, color: "#1e3a5f" },
-  bouton: { display: "inline-flex", alignItems: "center", gap: 7, padding: "8px 14px", borderRadius: 9, border: "none", background: "#2563eb", color: "#fff", fontWeight: 600, cursor: "pointer" },
+  actions: { display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginLeft: "auto" },
+  bouton: { display: "inline-flex", alignItems: "center", gap: 7, padding: "8px 14px", borderRadius: 9, border: "none", background: "#2563eb", color: "#fff", fontWeight: 600, cursor: "pointer", fontSize: 13, lineHeight: 1 },
+  boutonMasquer: { display: "inline-flex", alignItems: "center", gap: 7, padding: "8px 14px", borderRadius: 9, border: "1px solid #c7d7ee", background: "#ffffff", color: "#1e3a5f", fontWeight: 600, cursor: "pointer", fontSize: 13, lineHeight: 1 },
   boutonDesactive: { opacity: 0.6, cursor: "wait" },
   badge: (couleur, fond) => ({ padding: "4px 10px", borderRadius: 999, fontSize: 12, fontWeight: 700, color: couleur, background: fond }),
   texte: { marginTop: 10, color: "#334155", lineHeight: 1.55, fontSize: 14 },
+  texteMasque: { marginTop: 10, color: "#64748b", lineHeight: 1.55, fontSize: 13, fontStyle: "italic" },
   label: { marginTop: 12, fontWeight: 700, color: "#1e3a5f", fontSize: 13 },
   liste: { margin: "5px 0 0", paddingLeft: 18, color: "#334155", fontSize: 14, lineHeight: 1.55 },
   erreur: { marginTop: 10, color: "#b91c1c", fontSize: 14 },
@@ -160,8 +164,8 @@ function couleurRisque(niveau) {
   return ["#15803d", "#dcfce7", "Risque faible"];
 }
 function texteRecommandation(r) {
-  const map = { valider: "✅ Recommandation IA : valider", a_verifier: "⚠️ Recommandation IA : à vérifier", invalider: "⛔ Recommandation IA : invalider", refaire: "🔁 Recommandation IA : faire refaire" };
-  return map[r] || "⚠️ Recommandation IA : à vérifier";
+  const map = { valider: "✅ Recommandation IA : valider", a_verifier: "⚠ Recommandation IA : à vérifier", invalider: "⛔ Recommandation IA : invalider", refaire: "🔁 Recommandation IA : faire refaire" };
+  return map[r] || "⚠ Recommandation IA : à vérifier";
 }
 
 export default function TentativesFormateurPage() {
@@ -180,10 +184,11 @@ export default function TentativesFormateurPage() {
   const [periode, setPeriode] = useState("toutes");
   const [dateDebut, setDateDebut] = useState("");
   const [dateFin, setDateFin] = useState("");
-  // ✅ NOUVEAU : analyse IA par tentative
   const [analysesIA, setAnalysesIA] = useState({});
   const [analysesEnCours, setAnalysesEnCours] = useState({});
   const [erreursAnalyse, setErreursAnalyse] = useState({});
+  // ✅ NOUVEAU : masquer / afficher l'analyse IA, par tentative
+  const [analysesMasquees, setAnalysesMasquees] = useState({});
   const requeteEnCours = useRef(false);
   const pageActive = useRef(true);
 
@@ -294,7 +299,6 @@ export default function TentativesFormateurPage() {
     }
   };
 
-  // ✅ NOUVEAU : vraie analyse IA, appelle le backend, pas de fake
   const analyserIA = async (tentative, forcer = false) => {
     const id = tentative.idTentative;
     if (!id || analysesEnCours[id]) return;
@@ -312,12 +316,17 @@ export default function TentativesFormateurPage() {
       if (res.status === 401 || res.status === 403) { router.push("/connexion"); return; }
       if (!res.ok) throw new Error(data.message || "Analyse IA impossible.");
       setAnalysesIA((p) => ({ ...p, [id]: data }));
+      // ✅ nouvelle analyse = toujours affichée, même si l'ancienne était masquée
+      setAnalysesMasquees((p) => ({ ...p, [id]: false }));
     } catch (e) {
       setErreursAnalyse((p) => ({ ...p, [id]: e.message || "Analyse IA impossible." }));
     } finally {
       setAnalysesEnCours((p) => ({ ...p, [id]: false }));
     }
   };
+
+  // ✅ NOUVEAU
+  const toggleAnalyseIA = (id) => setAnalysesMasquees((p) => ({ ...p, [id]: !p[id] }));
 
   const toggleDetails = (id) => setDetailsOuverts((p) => ({ ...p, [id]: !p[id] }));
   const recharger = () => { setChargement(true); chargerTentatives(true); };
@@ -438,6 +447,7 @@ export default function TentativesFormateurPage() {
           const tempsHorsEcran = Number(t.tempsHorsEcran || 0);
           const analyseData = analysesIA[id];
           const analyse = analyseData?.analyse;
+          const analyseMasquee = Boolean(analysesMasquees[id]);
           const [risqueCouleur, risqueFond, risqueTexte] = analyse ? couleurRisque(analyse.niveauRisque) : ["", "", ""];
           return (
             <article className={styles.tentativeCard} key={id}>
@@ -485,25 +495,43 @@ export default function TentativesFormateurPage() {
                 <div className={styles.resumeItem}><span>Résultat</span><strong>{reussie ? "Réussi" : resultat === "echoue" || resultat === "échoué" ? "Échoué" : "En attente"}</strong></div>
               </div>
 
-              {/* ✅ NOUVEAU : Analyse IA */}
+              {/* ✅ Analyse IA + bouton Masquer / Afficher */}
               <div style={S.boite}>
                 <div style={S.entete}>
                   <span style={S.titre}><Sparkles size={16} /> Analyse IA de la tentative</span>
-                  {analyse && <span style={S.badge(risqueCouleur, risqueFond)}>{risqueTexte} · {analyse.scoreRisque}/100</span>}
-                  <button
-                    type="button"
-                    style={{ ...S.bouton, ...(analysesEnCours[id] ? S.boutonDesactive : {}) }}
-                    onClick={() => analyserIA(t, Boolean(analyse))}
-                    disabled={Boolean(analysesEnCours[id])}
-                  >
-                    <Sparkles size={15} />
-                    {analysesEnCours[id] ? "Analyse en cours..." : analyse ? "Ré-analyser" : "Analyser IA"}
-                  </button>
+                  {analyse && !analyseMasquee && <span style={S.badge(risqueCouleur, risqueFond)}>{risqueTexte} · {analyse.scoreRisque}/100</span>}
+                  <div style={S.actions}>
+                    {analyse && (
+                      <button
+                        type="button"
+                        style={S.boutonMasquer}
+                        onClick={() => toggleAnalyseIA(id)}
+                        aria-expanded={!analyseMasquee}
+                        title={analyseMasquee ? "Afficher l'analyse IA" : "Masquer l'analyse IA"}
+                      >
+                        {analyseMasquee ? <Eye size={15} /> : <EyeOff size={15} />}
+                        {analyseMasquee ? "Afficher" : "Masquer"}
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      style={{ ...S.bouton, ...(analysesEnCours[id] ? S.boutonDesactive : {}) }}
+                      onClick={() => analyserIA(t, Boolean(analyse))}
+                      disabled={Boolean(analysesEnCours[id])}
+                    >
+                      <Sparkles size={15} />
+                      {analysesEnCours[id] ? "Analyse en cours..." : analyse ? "Ré-analyser" : "Analyser IA"}
+                    </button>
+                  </div>
                 </div>
 
                 {erreursAnalyse[id] && <p style={S.erreur}>{erreursAnalyse[id]}</p>}
 
-                {analyse && (
+                {analyse && analyseMasquee && (
+                  <p style={S.texteMasque}>Analyse IA masquée. Clique sur « Afficher » pour la revoir.</p>
+                )}
+
+                {analyse && !analyseMasquee && (
                   <>
                     <p style={S.texte}>{analyse.resume}</p>
                     <p style={{ ...S.texte, fontWeight: 700 }}>{texteRecommandation(analyse.recommandation)}</p>
@@ -569,7 +597,7 @@ export default function TentativesFormateurPage() {
                             {a.dureeSecondes != null && <span>Durée : {dureeLisible(a.dureeSecondes)}</span>}
                           </div>
                         </div>
-                      ))}
+                  ))}
                     </div>
                   )}
                   <div className={styles.detailsInformations}>
