@@ -701,4 +701,54 @@ exports.obtenirTentativesLive = async (req, res) => {
   }
 };
 
+// ===== AJOUT IA : contexte pour aiController.analyserTentativeIA =====
+// Ne modifie rien, lecture seule. aiController fait la vraie analyse LLM.
+exports.obtenirContexteTentativeIA = async (idTentative, idFormateur) => {
+  const tentative = await TentativeQuiz.findByPk(idTentative);
+  if (!tentative) return { erreur: 404, message: "Tentative introuvable." };
+  const quiz = await Quiz.findOne({ where: { codeQuiz: tentative.codeQuiz, idFormateur: idFormateur } });
+  if (!quiz) return { erreur: 403, message: "Vous ne pouvez pas analyser cette tentative." };
+  const quizComplet = await chargerQuiz(tentative.codeQuiz);
+  const resultat = await calculerResultat(tentative, quizComplet);
+  const apprenant = await Utilisateur.findByPk(tentative.idApprenant, { attributes: ["idUtilisateur", "nom", "prenom", "email"] });
+  const historique = await TentativeQuiz.findAll({
+    where: { idApprenant: tentative.idApprenant, codeQuiz: tentative.codeQuiz },
+    order: [["idTentative", "ASC"]],
+    attributes: ["idTentative", "score", "statut", "statutSurveillance", "nbSortiesEcran", "tempsHorsEcran", "dateTentative", "dateDebut", "dateFin"]
+  });
+  let activites = [];
+  try {
+    activites = await ActiviteTentative.findAll({ where: { idTentative: idTentative }, order: [["dateActivite", "ASC"]] });
+  } catch (e) { activites = []; }
+  // enrichir details avec les libelles, sinon l'IA voit que des IDs
+  const mapReponses = new Map();
+  for (const q of quizComplet.questions || []) {
+    for (const r of q.reponses || []) mapReponses.set(Number(r.numReponse), r.libelle);
+  }
+  const details = resultat.details.map(function (d) {
+    return Object.assign({}, d, {
+      reponsesSelectionneesLibelles: d.reponsesSelectionnees.map(function (id) { return mapReponses.get(Number(id)) || id; }),
+      reponsesCorrectesLibelles: d.reponsesCorrectes.map(function (id) { return mapReponses.get(Number(id)) || id; })
+    });
+  });
+  const dureeSecondes = tentative.dateDebut && tentative.dateFin
+    ? Math.round((new Date(tentative.dateFin) - new Date(tentative.dateDebut)) / 1000)
+    : null;
+  return {
+    tentative: calculerStatutLive(tentative),
+    quiz: { codeQuiz: quiz.codeQuiz, nomQuiz: quiz.nomQuiz, typeQuiz: quiz.typeQuiz, seuilReussite: quiz.seuilReussite, duree: quiz.duree },
+    formation: quizComplet.module && quizComplet.module.formation ? { numFormation: quizComplet.module.formation.numFormation, titre: quizComplet.module.formation.titre } : null,
+    moduleInfo: quizComplet.module ? { codeModule: quizComplet.module.codeModule, titreModule: quizComplet.module.titreModule } : null,
+    apprenant: apprenant ? apprenant.toJSON() : null,
+    historique: historique.map(function (h) { return h.toJSON(); }),
+    activites: activites.map(function (a) { return { type: a.type, dateActivite: a.dateActivite, dureeSecondes: a.dureeSecondes }; }),
+    scoreCalcule: resultat.score,
+    resultat: resultat.resultat,
+    pointsObtenus: resultat.pointsObtenus,
+    pointsTotal: resultat.pointsTotal,
+    details: details,
+    dureeSecondes: dureeSecondes
+  };
+};
+
 exports.verifierAccesQuiz = verifierAccesQuiz;

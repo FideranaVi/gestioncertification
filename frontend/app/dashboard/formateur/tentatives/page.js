@@ -3,19 +3,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  ArrowLeft,
-  RefreshCw,
-  Check,
-  ChevronDown,
-  ChevronUp,
-  LayoutDashboard,
-  BookOpen,
-  Layers,
-  Clock,
-  FileText,
-  ClipboardCheck,
-  Trophy,
-  User,
+  ArrowLeft, RefreshCw, Check, ChevronDown, ChevronUp, LayoutDashboard,
+  BookOpen, Layers, Clock, FileText, ClipboardCheck, Trophy, User, Sparkles,
 } from "lucide-react";
 import styles from "./tentatives.module.css";
 import { obtenirApiFormateur } from "@/lib/api";
@@ -23,7 +12,6 @@ import { obtenirApiFormateur } from "@/lib/api";
 const API_BASE = obtenirApiFormateur().replace(/\/formateur\/?$/, "");
 const API = API_BASE + "/tentatives/formateur";
 const API_TENTATIVES = API_BASE + "/tentatives";
-
 const ACTUALISATION_MS = 5000;
 const DELAI_HORS_LIGNE_MS = 30000;
 
@@ -56,12 +44,7 @@ function obtenirScore(t) {
   return null;
 }
 function typeActiviteTexte(type) {
-  const map = {
-    sortie_onglet: "Sortie de l'onglet",
-    sortie_fenetre: "Sortie de la fenêtre",
-    page_quittee: "Page quittée",
-    retour: "Retour sur la page",
-  };
+  const map = { sortie_onglet: "Sortie de l'onglet", sortie_fenetre: "Sortie de la fenêtre", page_quittee: "Page quittée", retour: "Retour sur la page" };
   return map[type] || type || "Activité";
 }
 function derniereActiviteMs(t) {
@@ -80,39 +63,14 @@ function derniereActiviteJournal(t) {
   const acts = activitesTriees(t);
   return acts.length ? acts[acts.length - 1] : null;
 }
-
-// ✅ FIX PROGRESSION : le backend peut envoyer la progression sous 4 formes différentes
-// - nbReponses / nombreReponses = nombre de questions répondues (ex: 2)
-// - progression = soit un % (ex: 40), soit un nombre de réponses (ex: 2)
-// - reponsesSauvegardees = tableau des réponses
-// On normalise tout en : nbReponses (nombre) + nbQuestions (nombre) + %
-// Sinon ça restait à 0 / 0 ou 2 %
 function obtenirNbQuestions(t) {
-  const candidats = [
-    t.nbQuestions,
-    t.nombreQuestions,
-    t.totalQuestions,
-    t.nbQuestionsTotal,
-    t.quiz?.nbQuestions,
-    t.quiz?.nombreQuestions,
-    t.quiz?.totalQuestions,
-    Array.isArray(t.quiz?.questions) ? t.quiz.questions.length : null,
-    Array.isArray(t.questions) ? t.questions.length : null,
-  ];
-  for (const v of candidats) {
-    const n = Number(v);
-    if (Number.isFinite(n) && n > 0) return n;
-  }
+  const candidats = [t.nbQuestions, t.nombreQuestions, t.totalQuestions, t.nbQuestionsTotal, t.quiz?.nbQuestions, t.quiz?.nombreQuestions, t.quiz?.totalQuestions, Array.isArray(t.quiz?.questions) ? t.quiz.questions.length : null, Array.isArray(t.questions) ? t.questions.length : null];
+  for (const v of candidats) { const n = Number(v); if (Number.isFinite(n) && n > 0) return n; }
   return 0;
 }
 function obtenirNbReponses(t) {
-  // 1. Champs directs
   const directs = [t.nbReponses, t.nombreReponses, t.nbReponsesDonnees, t.reponsesCount];
-  for (const v of directs) {
-    const n = Number(v);
-    if (Number.isFinite(n) && n > 0) return n;
-  }
-  // 2. Tableau des réponses sauvegardées
+  for (const v of directs) { const n = Number(v); if (Number.isFinite(n) && n > 0) return n; }
   const tab = t.reponsesSauvegardees || t.reponses || t.reponsesDonnees;
   if (Array.isArray(tab)) {
     const remplies = tab.filter((r) => {
@@ -122,11 +80,8 @@ function obtenirNbReponses(t) {
       return r.numReponse !== undefined && r.numReponse !== null && r.numReponse !== "";
     }).length;
     if (remplies > 0) return remplies;
-    // Si le tableau existe mais sans numReponses, on compte quand même les entrées
     if (tab.length > 0) return tab.length;
   }
-  // 3. progression = nombre de réponses (si <= nbQuestions)
-  // Ex: progression = 2 et nbQuestions = 10 => 2 réponses, pas 2 %
   const nbQ = obtenirNbQuestions(t);
   const p = Number(t.progression);
   if (Number.isFinite(p) && p > 0 && nbQ > 0 && p <= nbQ) return Math.floor(p);
@@ -136,30 +91,20 @@ function obtenirProgression(t) {
   const nbQ = obtenirNbQuestions(t);
   const nbR = obtenirNbReponses(t);
   if (nbQ > 0) return Math.max(0, Math.min(100, Math.round((nbR / nbQ) * 100)));
-  // Si on n'a pas nbQuestions mais que le backend envoie déjà un %
   const p = Number(t.progression);
   if (Number.isFinite(p) && p > 0 && p <= 100) return Math.max(0, Math.min(100, Math.round(p)));
   return 0;
 }
-
-/* ========== VRAIE LOGIQUE - CONFORME AU BACKEND ========== */
 function statutTentative(t, maintenant) {
   const base = String(t.statut || "").toLowerCase();
   const live = String(t.statutLive || "").toLowerCase();
-
-  // État final : ne change plus jamais, on fait confiance au backend
   if (base === "terminee" || base === "terminée" || live === "terminee") return "terminee";
   if (base === "abandonnee" || base === "abandonnée" || live === "abandonnee") return "abandonnee";
-
-  // Si le backend dit déjà hors_ecran, on le garde
   if (live === "hors_ecran" || base === "hors_ecran") {
-    // Sauf si plus de 30s sans ping = il a fermé, il est hors ligne
     const age = maintenant - derniereActiviteMs(t);
     if (age > DELAI_HORS_LIGNE_MS) return "hors_ligne";
     return "hors_ecran";
   }
-
-  // En cours : on vérifie juste s'il est encore là
   if (base === "en_cours" || live === "en_cours") {
     const age = maintenant - derniereActiviteMs(t);
     if (age > DELAI_HORS_LIGNE_MS) return "hors_ligne";
@@ -168,10 +113,8 @@ function statutTentative(t, maintenant) {
     if (t.horsEcran === true) return "hors_ecran";
     return "en_cours";
   }
-
   return "en_cours";
 }
-
 function statutTexte(s) {
   if (s === "terminee") return "Terminée";
   if (s === "hors_ecran") return "Hors écran";
@@ -197,6 +140,30 @@ function ordreStatut(s) {
   return 4;
 }
 
+/* ✅ NOUVEAU : affichage analyse IA, style inline, CSS pas touché */
+const S = {
+  boite: { marginTop: 12, padding: 14, borderRadius: 12, border: "1px solid #dbe4f0", background: "#f7faff" },
+  entete: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap" },
+  titre: { display: "flex", alignItems: "center", gap: 7, fontWeight: 700, color: "#1e3a5f" },
+  bouton: { display: "inline-flex", alignItems: "center", gap: 7, padding: "8px 14px", borderRadius: 9, border: "none", background: "#2563eb", color: "#fff", fontWeight: 600, cursor: "pointer" },
+  boutonDesactive: { opacity: 0.6, cursor: "wait" },
+  badge: (couleur, fond) => ({ padding: "4px 10px", borderRadius: 999, fontSize: 12, fontWeight: 700, color: couleur, background: fond }),
+  texte: { marginTop: 10, color: "#334155", lineHeight: 1.55, fontSize: 14 },
+  label: { marginTop: 12, fontWeight: 700, color: "#1e3a5f", fontSize: 13 },
+  liste: { margin: "5px 0 0", paddingLeft: 18, color: "#334155", fontSize: 14, lineHeight: 1.55 },
+  erreur: { marginTop: 10, color: "#b91c1c", fontSize: 14 },
+  source: { marginTop: 10, fontSize: 12, color: "#94a3b8" },
+};
+function couleurRisque(niveau) {
+  if (niveau === "eleve") return ["#b91c1c", "#fee2e2", "Risque élevé"];
+  if (niveau === "moyen") return ["#b45309", "#fef3c7", "Risque moyen"];
+  return ["#15803d", "#dcfce7", "Risque faible"];
+}
+function texteRecommandation(r) {
+  const map = { valider: "✅ Recommandation IA : valider", a_verifier: "⚠️ Recommandation IA : à vérifier", invalider: "⛔ Recommandation IA : invalider", refaire: "🔁 Recommandation IA : faire refaire" };
+  return map[r] || "⚠️ Recommandation IA : à vérifier";
+}
+
 export default function TentativesFormateurPage() {
   const router = useRouter();
   const [tentatives, setTentatives] = useState([]);
@@ -213,6 +180,10 @@ export default function TentativesFormateurPage() {
   const [periode, setPeriode] = useState("toutes");
   const [dateDebut, setDateDebut] = useState("");
   const [dateFin, setDateFin] = useState("");
+  // ✅ NOUVEAU : analyse IA par tentative
+  const [analysesIA, setAnalysesIA] = useState({});
+  const [analysesEnCours, setAnalysesEnCours] = useState({});
+  const [erreursAnalyse, setErreursAnalyse] = useState({});
   const requeteEnCours = useRef(false);
   const pageActive = useRef(true);
 
@@ -266,15 +237,7 @@ export default function TentativesFormateurPage() {
 
   const stats = useMemo(() => {
     const compte = (s) => tentatives.filter((t) => statutTentative(t, maintenant) === s).length;
-    return {
-      total: tentatives.length,
-      enCours: compte("en_cours"),
-      horsEcran: compte("hors_ecran"),
-      horsLigne: compte("hors_ligne"),
-      terminees: compte("terminee"),
-      abandonnees: compte("abandonnee"),
-      sorties: tentatives.reduce((a, t) => a + Number(t.nbSorties || t.nbSortiesEcran || 0), 0),
-    };
+    return { total: tentatives.length, enCours: compte("en_cours"), horsEcran: compte("hors_ecran"), horsLigne: compte("hors_ligne"), terminees: compte("terminee"), abandonnees: compte("abandonnee"), sorties: tentatives.reduce((a, t) => a + Number(t.nbSorties || t.nbSortiesEcran || 0), 0) };
   }, [tentatives, maintenant]);
 
   const filtrees = useMemo(() => {
@@ -283,9 +246,8 @@ export default function TentativesFormateurPage() {
     const finMs = dateFin ? new Date(dateFin + "T23:59:59").getTime() : null;
     const liste = tentatives.filter((t) => {
       if (filtre !== "toutes") {
-        if (filtre === "avec_sorties") {
-          if (Number(t.nbSorties || t.nbSortiesEcran || 0) <= 0) return false;
-        } else if (statutTentative(t, maintenant) !== filtre) return false;
+        if (filtre === "avec_sorties") { if (Number(t.nbSorties || t.nbSortiesEcran || 0) <= 0) return false; }
+        else if (statutTentative(t, maintenant) !== filtre) return false;
       }
       if (formationSelectionnee !== "toutes" && Number(t.formation?.numFormation) !== Number(formationSelectionnee)) return false;
       if (debutMs !== null || finMs !== null) {
@@ -316,7 +278,6 @@ export default function TentativesFormateurPage() {
     setValidationsEnCours((p) => ({ ...p, [id]: true }));
     setMessagesValidation((p) => ({ ...p, [id]: "" }));
     try {
-      // ✅ FIX : certificat = /api/tentatives/:id/certificat, pas /api/formateur/...
       const res = await fetch(`${API_TENTATIVES}/${id}/certificat`, { method: "PATCH", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify({ decision }) });
       const data = await res.json().catch(() => ({}));
       if (res.status === 401 || res.status === 403) { router.push("/connexion"); return; }
@@ -330,6 +291,31 @@ export default function TentativesFormateurPage() {
       setMessagesValidation((p) => ({ ...p, [id]: e.message }));
     } finally {
       setValidationsEnCours((p) => ({ ...p, [id]: false }));
+    }
+  };
+
+  // ✅ NOUVEAU : vraie analyse IA, appelle le backend, pas de fake
+  const analyserIA = async (tentative, forcer = false) => {
+    const id = tentative.idTentative;
+    if (!id || analysesEnCours[id]) return;
+    const token = obtenirToken();
+    if (!token) { router.push("/connexion"); return; }
+    setAnalysesEnCours((p) => ({ ...p, [id]: true }));
+    setErreursAnalyse((p) => ({ ...p, [id]: "" }));
+    try {
+      const res = await fetch(`${API_TENTATIVES}/formateur/${id}/analyser-ia`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({ forcer }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.status === 401 || res.status === 403) { router.push("/connexion"); return; }
+      if (!res.ok) throw new Error(data.message || "Analyse IA impossible.");
+      setAnalysesIA((p) => ({ ...p, [id]: data }));
+    } catch (e) {
+      setErreursAnalyse((p) => ({ ...p, [id]: e.message || "Analyse IA impossible." }));
+    } finally {
+      setAnalysesEnCours((p) => ({ ...p, [id]: false }));
     }
   };
 
@@ -450,6 +436,9 @@ export default function TentativesFormateurPage() {
           const progression = obtenirProgression(t);
           const sorties = Number(t.nbSorties || t.nbSortiesEcran || 0);
           const tempsHorsEcran = Number(t.tempsHorsEcran || 0);
+          const analyseData = analysesIA[id];
+          const analyse = analyseData?.analyse;
+          const [risqueCouleur, risqueFond, risqueTexte] = analyse ? couleurRisque(analyse.niveauRisque) : ["", "", ""];
           return (
             <article className={styles.tentativeCard} key={id}>
               <div className={styles.cardHeader}>
@@ -494,6 +483,47 @@ export default function TentativesFormateurPage() {
                 <div className={styles.resumeItem}><span>Temps hors écran</span><strong>{dureeLisible(tempsHorsEcran)}</strong></div>
                 <div className={styles.resumeItem}><span>Score</span><strong>{score !== null ? `${score} %` : "En attente"}</strong></div>
                 <div className={styles.resumeItem}><span>Résultat</span><strong>{reussie ? "Réussi" : resultat === "echoue" || resultat === "échoué" ? "Échoué" : "En attente"}</strong></div>
+              </div>
+
+              {/* ✅ NOUVEAU : Analyse IA */}
+              <div style={S.boite}>
+                <div style={S.entete}>
+                  <span style={S.titre}><Sparkles size={16} /> Analyse IA de la tentative</span>
+                  {analyse && <span style={S.badge(risqueCouleur, risqueFond)}>{risqueTexte} · {analyse.scoreRisque}/100</span>}
+                  <button
+                    type="button"
+                    style={{ ...S.bouton, ...(analysesEnCours[id] ? S.boutonDesactive : {}) }}
+                    onClick={() => analyserIA(t, Boolean(analyse))}
+                    disabled={Boolean(analysesEnCours[id])}
+                  >
+                    <Sparkles size={15} />
+                    {analysesEnCours[id] ? "Analyse en cours..." : analyse ? "Ré-analyser" : "Analyser IA"}
+                  </button>
+                </div>
+
+                {erreursAnalyse[id] && <p style={S.erreur}>{erreursAnalyse[id]}</p>}
+
+                {analyse && (
+                  <>
+                    <p style={S.texte}>{analyse.resume}</p>
+                    <p style={{ ...S.texte, fontWeight: 700 }}>{texteRecommandation(analyse.recommandation)}</p>
+                    {analyse.justification && <p style={S.texte}>{analyse.justification}</p>}
+                    {analyse.integrite && (<><div style={S.label}>Intégrité / surveillance</div><p style={S.texte}>{analyse.integrite}</p></>)}
+                    {analyse.pointsForts?.length > 0 && (
+                      <><div style={S.label}>Points forts</div>
+                      <ul style={S.liste}>{analyse.pointsForts.map((p, i) => <li key={i}>{p}</li>)}</ul></>
+                    )}
+                    {analyse.pointsFaibles?.length > 0 && (
+                      <><div style={S.label}>Points faibles / notions à retravailler</div>
+                      <ul style={S.liste}>{analyse.pointsFaibles.map((p, i) => <li key={i}>{p}</li>)}</ul></>
+                    )}
+                    {analyse.actionsFormateur?.length > 0 && (
+                      <><div style={S.label}>Actions conseillées</div>
+                      <ul style={S.liste}>{analyse.actionsFormateur.map((p, i) => <li key={i}>{p}</li>)}</ul></>
+                    )}
+                    <p style={S.source}>{analyseData.source || "Learning Pro AI"}{analyseData.sourceIA ? ` · ${analyseData.sourceIA}` : ""}{analyseData.cache ? " · depuis le cache, clique Ré-analyser pour refaire" : ""} — l&apos;IA recommande, c&apos;est toi qui décides.</p>
+                  </>
+                )}
               </div>
 
               {statut === "terminee" && reussie && (

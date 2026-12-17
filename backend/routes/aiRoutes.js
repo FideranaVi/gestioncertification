@@ -1,3 +1,4 @@
+// backend/routes/aiRoutes.js
 const express = require("express");
 const router = express.Router();
 const aiController = require("../controllers/aiController");
@@ -28,7 +29,6 @@ router.post("/creer-formation", authMiddleware, aiController.creerFormationIA);
 router.get("/historique", authMiddleware, aiController.getHistoriqueChat);
 router.delete("/historique", authMiddleware, aiController.effacerHistoriqueChat);
 
-
 router.post("/quiz-final", authMiddleware, aiController.creerQuizFinalIA);
 router.post("/creer-quiz-final", authMiddleware, aiController.creerQuizFinalIA);
 router.post("/generate-quiz-final", authMiddleware, aiController.creerQuizFinalIA);
@@ -36,5 +36,9 @@ router.post("/modifier-quiz", aiController.modifierQuizIA);
 
 router.post("/quiz/modifier", aiController.modifierQuizIA);
 router.put("/quiz/:codeQuiz", aiController.modifierQuizIA);
+
+
+router.post("/analyser-tentative/:id", authMiddleware, aiController.analyserTentativeIA);
+router.post("/analyser-tentative", authMiddleware, aiController.analyserTentativeIA);
 
 module.exports = router;
