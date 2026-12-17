@@ -8,10 +8,10 @@ const POINTS_PAR_DIFFICULTE = { facile: 1, moyen: 2, difficile: 3 };
 
 /* CRÉATRICE DE LEARNING PRO — NE JAMAIS MODIFIER PAR L'IA. Toujours juste "Viridiana". */
 const CREATRICE = {
-  nom: "SANTA", prenom: "Fiderana Viridiana", nomComplet: "SANTA Fiderana Viridiana", nomPublic: "Viridiana", age: 19,
+  nom: "", prenom: "Viridiana", nomComplet: "Viridiana", nomPublic: "Viridiana", age: 19,
   ecole: "ENI Fianarantsoa — École Nationale d'Informatique", diplome: "Licence en Informatique Générale",
   role: "Développeuse Full-Stack & créatrice de Learning Pro",
-  competences: "JavaScript, Node.js, Express, Next.js, React, MySQL, PostgreSQL, HTML, CSS, Sequelize, API REST, Git / 【entity-GitHub¦canonical_name=GitHub】, déploiement Render / Clever Cloud, PHP, Laravel, C++, C#, C, Python, Java, et d'autres frameworks",
+  competences: "JavaScript, Node.js, Express, Next.js, React, MySQL, PostgreSQL, HTML, CSS, Sequelize, API REST, Git / GitHub, déploiement Render / Clever Cloud, PHP, Laravel, C++, C#, C, Python, Java, et d'autres frameworks",
   mobile: "applications mobiles / Android en Java",
   projetLaravel: "L'année dernière, elle a déjà réalisé un projet complet avec Laravel.",
 };
@@ -650,6 +650,23 @@ exports.conseilIA = async (req, res) => {
   } catch (error) { console.error("Erreur conseilIA:", error); return res.status(500).json({ message: "Erreur conseil IA : " + error.message }); }
 };
 
+/* ✅ VRAIE LOGIQUE SEUIL : le seuil mis par le formateur décide EN PREMIER.
+   Score < seuil = refaire, JAMAIS valider, même risque 0. */
+const appliquerLogiqueSeuil = (analyse, score, seuilReussite) => {
+  const seuil = Number(seuilReussite);
+  const scoreNum = Number(score);
+  if (!analyse || !Number.isFinite(seuil) || !Number.isFinite(scoreNum)) return analyse;
+  if (scoreNum < seuil) {
+    analyse.recommandation = "refaire";
+    const prefixe = `Score ${scoreNum}% inférieur au seuil de réussite fixé par le formateur (${seuil}%) : le certificat ne peut pas être validé, même avec un risque ${analyse.niveauRisque}. `;
+    if (!String(analyse.justification || "").startsWith(prefixe)) analyse.justification = prefixe + String(analyse.justification || "");
+    if (!analyse.actionsFormateur?.some((a) => /refaire|repasser/i.test(a))) analyse.actionsFormateur = ["Faire refaire l'évaluation à l'apprenant", ...(analyse.actionsFormateur || [])];
+  } else if (analyse.recommandation === "valider" && analyse.niveauRisque === "eleve") {
+    analyse.recommandation = "a_verifier";
+    analyse.justification = `Seuil atteint (${scoreNum}% >= ${seuil}%), mais risque élevé : vérification nécessaire avant validation. ` + String(analyse.justification || "");
+  }
+  return analyse;
+};
 
 const cacheAnalyseTentative = new Map();
 exports.analyserTentativeIA = async (req, res) => {
@@ -659,10 +676,17 @@ exports.analyserTentativeIA = async (req, res) => {
     const idTentative = Number(req.params?.id || req.body?.idTentative);
     if (!Number.isInteger(idTentative) || idTentative < 1) return res.status(400).json({ message: "Identifiant de tentative invalide." });
     const forcer = req.body?.forcer === true || req.query?.forcer === "true";
-    if (!forcer && cacheAnalyseTentative.has(idTentative)) return res.json({ success: true, ...cacheAnalyseTentative.get(idTentative), cache: true });
+    if (!forcer && cacheAnalyseTentative.has(idTentative)) {
+      const enCache = cacheAnalyseTentative.get(idTentative);
+      appliquerLogiqueSeuil(enCache.analyse, enCache.score, enCache.quiz?.seuilReussite);
+      return res.json({ success: true, ...enCache, cache: true });
+    }
     const { obtenirContexteTentativeIA } = require("./tentativeQuizController");
     const contexte = await obtenirContexteTentativeIA(idTentative, idFormateur);
     if (contexte?.erreur) return res.status(contexte.erreur).json({ message: contexte.message });
+    const seuilReussite = Number(contexte.quiz.seuilReussite);
+    const scoreCalcule = Number(contexte.scoreCalcule);
+    const seuilAtteint = Number.isFinite(seuilReussite) && Number.isFinite(scoreCalcule) ? scoreCalcule >= seuilReussite : null;
     const langue = LANGUES[detecterLangue(req.body?.langue || "fr")] || "français";
     const system = `Tu es un expert en évaluation pédagogique et en surveillance d'examen de Learning Pro.
 Tu analyses UNE tentative réelle d'un apprenant, à partir des données fournies. Tu ne dois rien inventer : si une donnée manque, dis-le.
@@ -679,15 +703,29 @@ Retourne uniquement un JSON valide, sans markdown, avec exactement cette structu
   "justification": "pourquoi cette recommandation, avec les chiffres",
   "actionsFormateur": ["action concrète 1", "action concrète 2"]
 }
+LOGIQUE DE RECOMMANDATION (dans cet ordre, obligatoire, c'est la vraie logique) :
+1. ÉTAPE 1 - SEUIL D'ABORD : compare le score au seuil de réussite fixé par le formateur. Score < seuil => recommandation = "refaire". STOP. Jamais "valider", même si risque = 0, 0 sortie d'écran et apprenant honnête. Un apprenant honnête qui échoue refait, il n'est pas validé. Le seuil du formateur doit être respecté, tu ne dois jamais le baisser ni l'ignorer.
+2. ÉTAPE 2 - INTÉGRITÉ, seulement si score >= seuil : risque faible => "valider" ; risque moyen => "a_verifier" ; risque eleve => "invalider" ou "a_verifier" selon les preuves.
+3. ÉTAPE 3 - PÉDAGOGIE : points forts, notions ratées, actions conseillées.
 Règles :
 - scoreRisque = entier de 0 à 100. 0 = aucun soupçon, 100 = triche presque certaine.
+- Risque faible ne veut pas dire réussi. Réussi = score >= seuil, rien d'autre.
 - Une sortie d'écran seule ne prouve pas une triche. Croise : nbSortiesEcran, tempsHorsEcran, durée totale, score, historique des tentatives précédentes, statutSurveillance.
 - Un score qui explose d'un coup après plusieurs échecs + beaucoup de sorties = risque élevé.
 - Un score cohérent avec l'historique + peu de sorties = risque faible.
 - pointsFaibles : base-toi sur les énoncés des questions ratées, nomme les notions, pas juste les numéros.
 - Tu recommandes, tu ne décides pas : c'est le formateur qui valide ou invalide.
 ${REGLE_CREATRICE}`;
-    const prompt = `Analyse cette tentative :
+    const prompt = `Analyse cette tentative en suivant CET ORDRE :
+
+ÉTAPE 1 - RÉUSSITE (à vérifier EN PREMIER, avant tout le reste) :
+- Seuil de réussite fixé par le formateur : ${contexte.quiz.seuilReussite}%
+- Score de l'apprenant : ${contexte.scoreCalcule}%
+- Résultat : ${contexte.resultat}
+- A-t-il atteint le seuil ? ${seuilAtteint === null ? "inconnu" : seuilAtteint ? "OUI" : "NON"}
+${seuilAtteint === false ? `- CONCLUSION ÉTAPE 1 : ${scoreCalcule}% < ${seuilReussite}%, donc recommandation OBLIGATOIRE = "refaire". Interdiction de recommander "valider", même si l'intégrité est parfaite.` : ""}
+ÉTAPE 2 - INTÉGRITÉ : sorties d'écran, temps hors écran, durée, historique.
+ÉTAPE 3 - PÉDAGOGIE : points forts, notions ratées, actions conseillées.
 
 APPRENANT : ${contexte.apprenant ? `${contexte.apprenant.nom || ""} ${contexte.apprenant.prenom || ""}`.trim() : "inconnu"}
 QUIZ : ${contexte.quiz.nomQuiz} (type : ${contexte.quiz.typeQuiz}, seuil : ${contexte.quiz.seuilReussite}%, durée prévue : ${contexte.quiz.duree} min)
@@ -721,7 +759,9 @@ ${contexte.details.map((d, i) => `${i + 1}. [${d.correct ? "✅" : "❌"}] ${d.e
       justification: String(a.justification || ""),
       actionsFormateur: Array.isArray(a.actionsFormateur) ? a.actionsFormateur.map(String) : [],
     };
-    const reponse = { analyse, idTentative, apprenant: contexte.apprenant, quiz: contexte.quiz, score: contexte.scoreCalcule, resultat: contexte.resultat, source: VERSION, sourceIA: resultat.source };
+    // ✅ Guard backend : même si l'IA se trompe, le seuil du formateur gagne toujours
+    appliquerLogiqueSeuil(analyse, scoreCalcule, seuilReussite);
+    const reponse = { analyse, idTentative, apprenant: contexte.apprenant, quiz: contexte.quiz, score: contexte.scoreCalcule, seuilReussite: contexte.quiz.seuilReussite, seuilAtteint, resultat: contexte.resultat, source: VERSION, sourceIA: resultat.source };
     cacheAnalyseTentative.set(idTentative, reponse);
     return res.json({ success: true, ...reponse, cache: false });
   } catch (error) {
