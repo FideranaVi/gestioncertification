@@ -1,5 +1,7 @@
+// backend/routes/formateurRoutes.js
 const express = require("express");
 const router = express.Router();
+const { Op } = require("sequelize");
 const evaluationController = require("../controllers/evaluationController");
 const certificatController = require("../controllers/certificatController");
 const quizFinalController = require("../controllers/quizFinalController");
@@ -19,6 +21,40 @@ const questionController = require("../controllers/questionController");
 const { db, obtenirIdUtilisateur } = require("../controllers/utilsController");
 const { Formation, Module, Utilisateur } = db;
 
+// ✅ FIX NB APPRENANTS : le vrai modèle d'inscription, c'est SuiviFormation
+// (idApprenant + numFormation), pas Inscription.
+const SuiviFormation =
+  db.SuiviFormation ||
+  db.SuiviFormations ||
+  db.Inscription ||
+  db.Inscriptions ||
+  db.Suivi ||
+  null;
+
+// Compte les apprenants DISTINCTS inscrits par formation
+async function compterApprenantsParFormation(idsFormations) {
+  const compteur = {};
+  if (!SuiviFormation || !idsFormations.length) return compteur;
+  try {
+    const suivis = await SuiviFormation.findAll({
+      where: { numFormation: { [Op.in]: idsFormations } },
+      attributes: ["numFormation", "idApprenant"],
+      raw: true,
+    });
+    const vus = {};
+    suivis.forEach((s) => {
+      const idF = Number(s.numFormation);
+      if (Number.isNaN(idF)) return;
+      if (!vus[idF]) vus[idF] = new Set();
+      vus[idF].add(String(s.idApprenant));
+    });
+    Object.keys(vus).forEach((idF) => { compteur[idF] = vus[idF].size; });
+  } catch (e) {
+    console.log("Erreur comptage apprenants inscrits:", e.message);
+  }
+  return compteur;
+}
+
 // ModuleController : pour POST /modules (création IA). Si le nom change, on fait fallback.
 let moduleController = null;
 try { moduleController = require("../controllers/moduleController"); } catch (e) { moduleController = null; }
@@ -28,17 +64,12 @@ router.use(authMiddleware);
 router.use(verifierRole("formateur", "admin"));
 
 // ✅ STATS DASHBOARD : avant /dashboard, sinon /dashboard peut capter la requête
-// GET /api/formateur/dashboard/stats?periode=7_jours
-// GET /api/formateur/dashboard/stats?periode=30_jours
-// GET /api/formateur/dashboard/stats?periode=ce_mois
-// GET /api/formateur/dashboard/stats?periode=personnalise&dateDebut=2026-12-01&dateFin=2026-12-16
 router.get("/dashboard/stats", obtenirStatsDashboardFormateur);
 router.get("/dashboard", obtenirDashboardFormateur);
 router.get("/modules", obtenirModulesFormateur);
 
 // ===== MODULES : POST manquant pour la création IA depuis le chat =====
 router.post("/modules", async (req, res) => {
-  // 1. On essaie le controller existant, quel que soit son nom de fonction
   const fn = moduleController && (
     moduleController.ajouterModule ||
     moduleController.creerModule ||
@@ -47,7 +78,6 @@ router.post("/modules", async (req, res) => {
   );
   if (fn) return fn(req, res);
 
-  // 2. Fallback : création directe, même champs que la page envoie
   try {
     const idFormateur = obtenirIdUtilisateur(req);
     if (!idFormateur) return res.status(401).json({ message: "Utilisateur non authentifié." });
@@ -56,7 +86,6 @@ router.post("/modules", async (req, res) => {
     if (!titreFinal) return res.status(400).json({ message: "Le titre du module est obligatoire." });
     if (!numFormation) return res.status(400).json({ message: "La formation est obligatoire." });
 
-    // Vérifie que la formation appartient bien au formateur
     const formation = await Formation.findOne({ where: { numFormation, idFormateur } });
     if (!formation) return res.status(404).json({ message: "Formation introuvable." });
 
@@ -105,7 +134,45 @@ router.get("/formations", async (req, res) => {
       where: { idFormateur },
       order: [["numFormation", "DESC"]],
     });
-    return res.status(200).json({ formations, data: formations });
+
+    const ids = formations.map((f) => Number(f.numFormation));
+
+    // ✅ FIX : nb d'apprenants inscrits par formation
+    const compteur = await compterApprenantsParFormation(ids);
+
+    // ✅ Modules rattachés (la page compte formation.modules.length,
+    // et Publier exige au moins 1 module)
+    const modulesParFormation = {};
+    if (ids.length) {
+      const modules = await Module.findAll({
+        where: { numFormation: { [Op.in]: ids } },
+        attributes: ["codeModule", "titreModule", "descriptionModule", "ordre", "numFormation"],
+        order: [["ordre", "ASC"]],
+        raw: true,
+      }).catch(() => []);
+      modules.forEach((m) => {
+        const idF = Number(m.numFormation);
+        if (!modulesParFormation[idF]) modulesParFormation[idF] = [];
+        modulesParFormation[idF].push(m);
+      });
+    }
+
+    const formationsAvecNb = formations.map((f) => {
+      const plain = typeof f.toJSON === "function" ? f.toJSON() : { ...f };
+      const nb = compteur[Number(plain.numFormation)] || 0;
+      const modules = modulesParFormation[Number(plain.numFormation)] || [];
+      return {
+        ...plain,
+        modules,
+        nombreModules: modules.length,
+        nombreApprenants: nb,
+        nombreInscrits: nb,
+        totalApprenants: nb,
+      };
+    });
+
+    const totalInscriptions = formationsAvecNb.reduce((t, f) => t + f.nombreApprenants, 0);
+    return res.status(200).json({ formations: formationsAvecNb, data: formationsAvecNb, totalInscriptions });
   } catch (error) {
     console.error("Erreur GET /formateur/formations :", error);
     return res.status(500).json({ message: "Impossible de récupérer les formations.", error: error.message });
@@ -139,7 +206,10 @@ router.get("/formations/:id", async (req, res) => {
     const idFormateur = obtenirIdUtilisateur(req);
     const formation = await Formation.findOne({ where: { numFormation: req.params.id, idFormateur } });
     if (!formation) return res.status(404).json({ message: "Formation introuvable." });
-    return res.status(200).json({ formation });
+    const compteur = await compterApprenantsParFormation([Number(req.params.id)]);
+    const nb = compteur[Number(req.params.id)] || 0;
+    const plain = typeof formation.toJSON === "function" ? formation.toJSON() : { ...formation };
+    return res.status(200).json({ formation: { ...plain, nombreApprenants: nb, nombreInscrits: nb, totalApprenants: nb } });
   } catch (error) {
     return res.status(500).json({ message: "Impossible de récupérer la formation.", error: error.message });
   }
@@ -175,20 +245,25 @@ router.delete("/formations/:id", async (req, res) => {
   }
 });
 
-// Publier / dépublier — déjà dans formateurController, il n'était juste pas branché
 router.patch("/formations/:id/publier", basculerPublierFormation);
 router.post("/formations/:id/publier", basculerPublierFormation);
 
-// ===== INSCRIPTIONS : la page appelle /inscriptions, on renvoie [] si pas de table =====
 router.get("/inscriptions", async (req, res) => {
   try {
-    const Inscription = db.Inscription || db.Inscriptions || null;
-    if (!Inscription) return res.status(200).json({ inscriptions: [], data: [] });
+    if (!SuiviFormation) return res.status(200).json({ inscriptions: [], data: [] });
     const idFormateur = obtenirIdUtilisateur(req);
-    const inscriptions = await Inscription.findAll({ raw: true }).catch(() => []);
-    // Si la table a idFormateur, on filtre. Sinon on renvoie tout (la page filtre déjà par formation).
-    const filtrees = inscriptions.filter((i) => i.idFormateur == null || Number(i.idFormateur) === Number(idFormateur));
-    return res.status(200).json({ inscriptions: filtrees, data: filtrees });
+    const mesFormations = await Formation.findAll({
+      where: { idFormateur },
+      attributes: ["numFormation"],
+      raw: true,
+    });
+    const ids = mesFormations.map((f) => Number(f.numFormation));
+    if (!ids.length) return res.status(200).json({ inscriptions: [], data: [] });
+    const inscriptions = await SuiviFormation.findAll({
+      where: { numFormation: { [Op.in]: ids } },
+      raw: true,
+    }).catch(() => []);
+    return res.status(200).json({ inscriptions, data: inscriptions, suivis: inscriptions });
   } catch (error) {
     return res.status(200).json({ inscriptions: [], data: [] });
   }
