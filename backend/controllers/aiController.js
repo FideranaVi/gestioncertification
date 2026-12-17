@@ -678,15 +678,25 @@ const extraireSeuilTentative = (contexte) => {
   for (const c of candidats) { const n = nombreValide(c); if (n !== null) return n; }
   return null;
 };
-/* Quiz terminés avant le certificat : on s'arrête à la 1re réussite,
-   c'est elle qui déclenche la demande de certificat. */
+/* Réussite d'UNE ligne d'historique : résultat enregistré d'abord,
+   seuil actuel seulement en secours (il a pu changer depuis). */
+const estReussi = (ligne, seuilActuel) => {
+  const r = sansAccent(ligne?.resultat || "");
+  if (r === "reussi") return true;
+  if (r === "echoue") return false;
+  if (ligne?.reussi === true || ligne?.reussi === 1) return true;
+  if (ligne?.reussi === false || ligne?.reussi === 0) return false;
+  const s = nombreValide(ligne?.score);
+  return seuilActuel !== null && s !== null ? s >= seuilActuel : false;
+};
+/* Quiz terminés avant le certificat : on s'arrête à la 1re réussite enregistrée. */
 const compterQuizFinisAvantCertificat = (historique, seuil, idTentative) => {
   const trie = [...(historique || [])].sort((a, b) => Number(a.idTentative) - Number(b.idTentative));
   const finis = [];
   for (const h of trie) {
     if (String(h.statut || "").toLowerCase() !== "terminee") continue;
     finis.push(h);
-    if (seuil !== null && nombreValide(h.score) !== null && Number(h.score) >= seuil) break;
+    if (estReussi(h, seuil)) break;
   }
   const rang = finis.findIndex((h) => Number(h.idTentative) === Number(idTentative)) + 1;
   return { finis, nbQuizFinis: finis.length, numeroTentative: rang > 0 ? rang : null, trie };
@@ -706,10 +716,13 @@ const calculerSurveillanceEffective = (contexte) => {
   );
   return { nbSorties, tempsHorsEcran };
 };
-const appliquerLogiqueSeuil = (analyse, score, seuilReussite) => {
-  const seuil = nombreValide(seuilReussite), scoreNum = nombreValide(score);
-  if (!analyse || seuil === null || scoreNum === null) return analyse;
-  if (scoreNum < seuil) {
+const appliquerLogiqueSeuil = (analyse, score, seuilActuel, seuilAtteintReel = null) => {
+  const seuil = nombreValide(seuilActuel), scoreNum = nombreValide(score);
+  if (!analyse || scoreNum === null) return analyse;
+  const atteint = seuilAtteintReel !== null ? seuilAtteintReel
+    : seuil !== null ? scoreNum >= seuil : null;
+  if (atteint === null) return analyse;
+  if (!atteint) {
     analyse.recommandation = "refaire";
     const prefixe = `Score ${scoreNum}% inférieur au seuil de réussite fixé par le formateur (${seuil}%) : le certificat ne peut pas être validé, même avec un risque ${analyse.niveauRisque}. `;
     if (!String(analyse.justification || "").startsWith(prefixe)) analyse.justification = prefixe + String(analyse.justification || "");
@@ -718,15 +731,22 @@ const appliquerLogiqueSeuil = (analyse, score, seuilReussite) => {
   } else {
     analyse.recommandation = analyse.niveauRisque === "faible" ? "valider"
       : analyse.niveauRisque === "moyen" ? "a_verifier" : "invalider";
-    const prefixe = `Seuil atteint (${scoreNum}% >= ${seuil}%) et risque ${analyse.niveauRisque} : recommandation ${analyse.recommandation}. `;
+    const prefixe = seuil !== null && scoreNum >= seuil
+      ? `Seuil atteint (${scoreNum}% >= ${seuil}%) et risque ${analyse.niveauRisque} : recommandation ${analyse.recommandation}. `
+      : `Tentative enregistrée Réussi avec ${scoreNum}% (seuil actuel du quiz : ${seuil}%, modifié depuis par le formateur) et risque ${analyse.niveauRisque} : recommandation ${analyse.recommandation}. `;
     if (!String(analyse.justification || "").startsWith(prefixe)) analyse.justification = prefixe + String(analyse.justification || "");
     analyse.actionsFormateur = (analyse.actionsFormateur || []).filter((a) => !/refaire|repasser/i.test(a));
   }
   return analyse;
 };
 /* Écrase tout faux chiffre / fausse phrase que l'IA écrirait quand même */
-const nettoyerTexteAnalyse = (texte, { score, seuil, numeroTentative, nbSorties, tempsHorsEcran }) => {
+const nettoyerTexteAnalyse = (texte, { score, seuil, numeroTentative, nbSorties, tempsHorsEcran, seuilAtteint }) => {
   let t = String(texte || "");
+  if (seuilAtteint === true) {
+    t = t.replace(/[^.]*en dessous du seuil[^.]*\.\s*/gi, "")
+         .replace(/[^.]*inf[ée]rieur au seuil[^.]*\.\s*/gi, "")
+         .replace(/[^.]*n'a pas atteint le seuil[^.]*\.\s*/gi, "");
+  }
   if (tempsHorsEcran > 0) {
     t = t
       .replace(/aucun temps hors [ée]cran/gi, `${tempsHorsEcran} s de temps hors écran`)
@@ -758,7 +778,7 @@ exports.analyserTentativeIA = async (req, res) => {
     const idTentative = Number(req.params?.id || req.body?.idTentative);
     if (!Number.isInteger(idTentative) || idTentative < 1) return res.status(400).json({ message: "Identifiant de tentative invalide." });
     const forcer = req.body?.forcer === true || req.query?.forcer === "true";
-    const cleCache = `${idTentative}:final-v7`;
+    const cleCache = `${idTentative}:final-v8`;
     if (!forcer && cacheAnalyseTentative.has(cleCache))
       return res.json({ success: true, ...cacheAnalyseTentative.get(cleCache), cache: true });
 
@@ -766,10 +786,17 @@ exports.analyserTentativeIA = async (req, res) => {
     const contexte = await obtenirContexteTentativeIA(idTentative, idFormateur);
     if (contexte?.erreur) return res.status(contexte.erreur).json({ message: contexte.message });
 
-    const seuilReussite = extraireSeuilTentative(contexte);
+    const seuilReussite = extraireSeuilTentative(contexte); // seuil ACTUEL, modifiable
     const scoreCalcule = extraireScoreTentative(contexte);
-    const seuilAtteint = seuilReussite !== null && scoreCalcule !== null ? scoreCalcule >= seuilReussite : null;
+    /* Résultat enregistré prioritaire : le seuil a pu changer après la tentative */
+    const resultatStocke = sansAccent(contexte.resultat || contexte.tentative?.resultat || "");
+    const seuilAtteint = resultatStocke === "reussi" ? true
+      : resultatStocke === "echoue" ? false
+      : contexte.tentative?.reussi === true || contexte.tentative?.reussi === 1 ? true
+      : contexte.tentative?.reussi === false || contexte.tentative?.reussi === 0 ? false
+      : seuilReussite !== null && scoreCalcule !== null ? scoreCalcule >= seuilReussite : null;
     const resultatReel = seuilAtteint === null ? contexte.resultat : seuilAtteint ? "reussi" : "echoue";
+    const seuilModifieDepuis = seuilAtteint === true && seuilReussite !== null && scoreCalcule < seuilReussite;
 
     const details = Array.isArray(contexte.details) ? contexte.details : [];
     const nbCorrectes = details.filter((d) => d.correct === true || d.correct === 1).length;
@@ -782,7 +809,7 @@ exports.analyserTentativeIA = async (req, res) => {
     const { nbSorties: nbSortiesEffectif, tempsHorsEcran: tempsHorsEcranEffectif } =
       calculerSurveillanceEffective(contexte);
 
-    console.log("[analyserTentativeIA]", { idTentative, scoreOfficiel: contexte.tentative?.score, scoreCalcule, scoreDetails, detailsFiables, seuilReussite, seuilAtteint, nbQuizFinis, numeroTentative, nbSortiesEffectif, tempsHorsEcranEffectif });
+    console.log("[analyserTentativeIA]", { idTentative, scoreOfficiel: contexte.tentative?.score, scoreCalcule, scoreDetails, detailsFiables, seuilActuel: seuilReussite, resultatStocke, seuilAtteint, seuilModifieDepuis, nbQuizFinis, numeroTentative, nbSortiesEffectif, tempsHorsEcranEffectif });
 
     const langue = LANGUES[detecterLangue(req.body?.langue || "fr")] || "français";
     const system = `Tu es un expert en évaluation pédagogique et en surveillance d'examen de Learning Pro.
@@ -794,9 +821,10 @@ Réponds exclusivement en ${langue}. Retourne uniquement un JSON valide, sans ma
   "recommandation":"valider | a_verifier | invalider | refaire",
   "justification":"avec les chiffres", "actionsFormateur":["..."] }
 LOGIQUE OBLIGATOIRE, DANS CET ORDRE :
-1. SEUIL D'ABORD : score < seuil du formateur => "refaire", STOP, jamais "valider" même risque 0.
-   Score >= seuil => "refaire" INTERDIT.
-2. INTÉGRITÉ, seulement si score >= seuil : risque faible => "valider" directement,
+1. RÉSULTAT ENREGISTRÉ D'ABORD : Échoué => "refaire", STOP, jamais "valider" même risque 0.
+   Réussi => "refaire" INTERDIT. Le seuil est modifiable par le formateur, il a pu
+   changer après la tentative : ne juge jamais avec le seuil actuel si le résultat dit Réussi.
+2. INTÉGRITÉ, seulement si Réussi : risque faible => "valider" directement,
    risque moyen => "a_verifier", risque eleve => "invalider".
 3. PÉDAGOGIE : points forts, notions ratées, actions.
 - Le score donné est le score officiel. INTERDICTION de le contester, de parler d'erreur de calcul, ou de donner un autre pourcentage de réussite.
@@ -807,15 +835,17 @@ LOGIQUE OBLIGATOIRE, DANS CET ORDRE :
 ${REGLE_CREATRICE}`;
 
     const prompt = `ÉTAPE 1 - RÉUSSITE, EN PREMIER :
-- Seuil fixé par le formateur : ${seuilReussite}%
 - Score officiel de l'apprenant : ${scoreCalcule}%
-- Seuil atteint ? ${seuilAtteint === null ? "inconnu" : seuilAtteint ? "OUI" : "NON"} | résultat : ${resultatReel}
-${seuilAtteint === false ? `- ${scoreCalcule}% < ${seuilReussite}% donc recommandation OBLIGATOIRE = "refaire", même intégrité parfaite.` : ""}
-${seuilAtteint === true ? `- ${scoreCalcule}% >= ${seuilReussite}% donc "refaire" INTERDIT. Risque faible = "valider" direct.` : ""}
+- Résultat enregistré à la soumission : ${resultatReel} | seuil atteint ? ${seuilAtteint === null ? "inconnu" : seuilAtteint ? "OUI" : "NON"}
+${seuilModifieDepuis
+  ? `- ATTENTION : seuil actuel du quiz = ${seuilReussite}%, mais le formateur l'a modifié APRÈS cette tentative. Au moment du passage, ${scoreCalcule}% suffisait, résultat Réussi. INTERDICTION de dire "en dessous du seuil", INTERDICTION de recommander "refaire" pour cette raison.`
+  : `- Seuil fixé par le formateur : ${seuilReussite}%`}
+${seuilAtteint === false ? `- Échoué donc recommandation OBLIGATOIRE = "refaire", même intégrité parfaite.` : ""}
+${seuilAtteint === true ? `- Réussi donc "refaire" INTERDIT. Risque faible = "valider" direct.` : ""}
 ÉTAPE 2 - INTÉGRITÉ. ÉTAPE 3 - PÉDAGOGIE.
 
 APPRENANT : ${contexte.apprenant ? `${contexte.apprenant.nom || ""} ${contexte.apprenant.prenom || ""}`.trim() : "inconnu"}
-QUIZ : ${contexte.quiz.nomQuiz} (type : ${contexte.quiz.typeQuiz}, seuil : ${seuilReussite}%, durée prévue : ${contexte.quiz.duree} min)
+QUIZ : ${contexte.quiz.nomQuiz} (type : ${contexte.quiz.typeQuiz}, seuil actuel : ${seuilReussite}%, durée prévue : ${contexte.quiz.duree} min)
 FORMATION : ${contexte.formation?.titre || "—"} / MODULE : ${contexte.moduleInfo?.titreModule || "—"}
 
 TENTATIVE ANALYSÉE ${numeroTentative ? `(quiz terminé n°${numeroTentative} sur ${nbQuizFinis} avant l'obtention du certificat)` : "(non comptée dans les quiz finis avant le certificat, ne lui donne aucun numéro de fois)"}
@@ -829,7 +859,7 @@ HISTORIQUE (${historiqueTrie.length} ligne(s) en base, seulement ${nbQuizFinis} 
 ${historiqueTrie.map((h) => {
   const r = finis.findIndex((x) => Number(x.idTentative) === Number(h.idTentative)) + 1;
   const estCelleCi = Number(h.idTentative) === idTentative;
-  return `- ${r > 0 ? `quiz fini n°${r}` : "non comptée"} : score ${h.score}%, statut ${h.statut}, surveillance ${h.statutSurveillance}, sorties ${estCelleCi ? nbSortiesEffectif : h.nbSortiesEcran}, hors écran ${estCelleCi ? tempsHorsEcranEffectif : h.tempsHorsEcran}s${estCelleCi ? " <- CELLE ANALYSÉE" : ""}`;
+  return `- ${r > 0 ? `quiz fini n°${r}` : "non comptée"} : score ${h.score}%, résultat ${h.resultat || (estReussi(h, seuilReussite) ? "reussi" : "echoue")}, statut ${h.statut}, surveillance ${h.statutSurveillance}, sorties ${estCelleCi ? nbSortiesEffectif : h.nbSortiesEcran}, hors écran ${estCelleCi ? tempsHorsEcranEffectif : h.tempsHorsEcran}s${estCelleCi ? " <- CELLE ANALYSÉE" : ""}`;
 }).join("\n") || "- aucune"}
 
 ACTIVITÉS (${contexte.activites.length}) :
@@ -843,7 +873,7 @@ ${details.map((d, i) => `${i + 1}. [${d.correct ? "✅" : "❌"}] ${d.enonce}\n 
     const a = resultat.data || {};
     const nettoyer = (t) => nettoyerTexteAnalyse(t, {
       score: scoreCalcule, seuil: seuilReussite, numeroTentative,
-      nbSorties: nbSortiesEffectif, tempsHorsEcran: tempsHorsEcranEffectif,
+      nbSorties: nbSortiesEffectif, tempsHorsEcran: tempsHorsEcranEffectif, seuilAtteint,
     });
     const analyse = {
       resume: nettoyer(a.resume),
@@ -862,8 +892,8 @@ ${details.map((d, i) => `${i + 1}. [${d.correct ? "✅" : "❌"}] ${d.enonce}\n 
     if (analyse.scoreRisque < risqueMinimum) analyse.scoreRisque = risqueMinimum;
     analyse.niveauRisque = analyse.scoreRisque >= 60 ? "eleve"
       : analyse.scoreRisque >= 30 ? "moyen" : "faible";
-    appliquerLogiqueSeuil(analyse, scoreCalcule, seuilReussite);
-    const reponse = { analyse, idTentative, apprenant: contexte.apprenant, quiz: contexte.quiz, score: scoreCalcule, seuilReussite, seuilAtteint, resultat: resultatReel, nbQuizFinisAvantCertificat: nbQuizFinis, numeroTentative, nbSorties: nbSortiesEffectif, tempsHorsEcran: tempsHorsEcranEffectif, source: VERSION, sourceIA: resultat.source };
+    appliquerLogiqueSeuil(analyse, scoreCalcule, seuilReussite, seuilAtteint);
+    const reponse = { analyse, idTentative, apprenant: contexte.apprenant, quiz: contexte.quiz, score: scoreCalcule, seuilReussite, seuilAtteint, seuilModifieDepuis, resultat: resultatReel, nbQuizFinisAvantCertificat: nbQuizFinis, numeroTentative, nbSorties: nbSortiesEffectif, tempsHorsEcran: tempsHorsEcranEffectif, source: VERSION, sourceIA: resultat.source };
     cacheAnalyseTentative.set(cleCache, reponse);
     return res.json({ success: true, ...reponse, cache: false });
   } catch (error) {
