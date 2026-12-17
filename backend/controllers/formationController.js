@@ -10,12 +10,12 @@ const Formation = db.Formation;
 const Module = db.Module;
 
 const ModeleInscription =
+  db.SuiviFormation ||
+  db.SuiviFormations ||
   db.Inscription ||
   db.Inscriptions ||
   db.Suivi ||
   db.Suivis ||
-  db.SuiviFormation ||
-  db.SuiviFormations ||
   db.InscriptionFormation ||
   null;
 
@@ -145,22 +145,39 @@ async function compterInscritsParFormation(idsFormations) {
   try {
     let lignes = [];
     try {
+      // ✅ FIX DÉSINSCRIPTION : on ne compte que les inscriptions actives.
+      // Un apprenant désinscrit (actif = false) n'est plus compté,
+      // mais sa ligne reste en base avec sa progression.
       lignes = await ModeleInscription.findAll({
-        where: { numFormation: { [Op.in]: idsFormations } },
-        attributes: ["numFormation"],
+        where: { numFormation: { [Op.in]: idsFormations }, actif: true },
+        attributes: ["numFormation", "idApprenant"],
         raw: true,
       });
     } catch {
-      lignes = await ModeleInscription.findAll({
-        where: { formationId: { [Op.in]: idsFormations } },
-        attributes: [["formationId", "numFormation"]],
-        raw: true,
-      });
+      // Fallback si la colonne actif n'existe pas encore en base
+      try {
+        lignes = await ModeleInscription.findAll({
+          where: { numFormation: { [Op.in]: idsFormations } },
+          attributes: ["numFormation", "idApprenant"],
+          raw: true,
+        });
+      } catch {
+        lignes = await ModeleInscription.findAll({
+          where: { formationId: { [Op.in]: idsFormations } },
+          attributes: [["formationId", "numFormation"], "idApprenant"],
+          raw: true,
+        });
+      }
     }
+    // ✅ Compte les apprenants DISTINCTS, pas les lignes
+    const vus = {};
     lignes.forEach((ligne) => {
       const id = Number(ligne.numFormation);
-      if (!Number.isNaN(id)) resultat[id] = (resultat[id] || 0) + 1;
+      if (Number.isNaN(id)) return;
+      if (!vus[id]) vus[id] = new Set();
+      vus[id].add(String(ligne.idApprenant));
     });
+    Object.keys(vus).forEach((id) => { resultat[id] = vus[id].size; });
   } catch (e) {
     console.log("Erreur comptage inscrits:", e.message);
   }

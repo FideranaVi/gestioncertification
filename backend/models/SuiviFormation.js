@@ -1,4 +1,3 @@
-
 const { DataTypes } = require("sequelize");
 const sequelize = require("../config/database");
 
@@ -16,10 +15,18 @@ const SuiviFormation = sequelize.define("SuiviFormation", {
     type: DataTypes.INTEGER,
     allowNull: false
   },
+  // Progression uniquement : en_cours / terminee
+  // On ne met PAS "desinscrit" ici, sinon on perd l'info "terminée"
   statut: {
     type: DataTypes.ENUM("en_cours", "terminee"),
     allowNull: false,
     defaultValue: "en_cours"
+  },
+  // ✅ NOUVEAU : inscrit (true) ou désinscrit (false)
+  actif: {
+    type: DataTypes.BOOLEAN,
+    allowNull: false,
+    defaultValue: true
   },
   dateDebut: {
     type: DataTypes.DATE,
@@ -27,6 +34,11 @@ const SuiviFormation = sequelize.define("SuiviFormation", {
     defaultValue: DataTypes.NOW
   },
   dateFin: {
+    type: DataTypes.DATE,
+    allowNull: true
+  },
+
+  dateDesinscription: {
     type: DataTypes.DATE,
     allowNull: true
   }

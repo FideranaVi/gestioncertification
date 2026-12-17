@@ -35,6 +35,12 @@ const estVisibleApprenant = (formation) => {
   return estPubliee(formation) && !estDesactivee(formation);
 };
 
+// ✅ FIX DÉSINSCRIPTION : une inscription est active seulement si actif = true / 1
+const estInscriptionActive = (suivi) => {
+  if (!suivi) return false;
+  return suivi.actif === true || suivi.actif === 1 || suivi.actif === "1" || suivi.actif === "true" || suivi.actif == null;
+};
+
 const normaliserContenuModule = (module) => {
   if (!module) return module;
 
@@ -97,7 +103,24 @@ const normaliserContenuModule = (module) => {
   };
 };
 
+// ✅ FIX DÉSINSCRIPTION : inscription ACTIVE uniquement
+// (commencer/terminer un module exige d'être actuellement inscrit)
 const verifierInscription = async (
+  idApprenant,
+  numFormation
+) => {
+  return SuiviFormation.findOne({
+    where: {
+      idApprenant,
+      numFormation,
+      actif: true
+    }
+  });
+};
+
+// ✅ FIX DÉSINSCRIPTION : inscription même désinscrite
+// (pour réactiver l'ancienne ligne au lieu d'en créer une neuve)
+const verifierInscriptionExistante = async (
   idApprenant,
   numFormation
 ) => {
@@ -217,6 +240,10 @@ const ajouterProgression = async (
           Number(donnees.numFormation)
       );
 
+      // ✅ FIX DÉSINSCRIPTION : désinscrit = pas inscrit,
+      // mais la progression des modules reste affichée
+      const inscrit = estInscriptionActive(suivi);
+
       const progression =
         await calculerProgressionFormation(
           idApprenant,
@@ -227,8 +254,8 @@ const ajouterProgression = async (
         ...donnees,
         modules: progression.modules,
         suivi: suivi ? suivi.toJSON() : null,
-        inscrit: Boolean(suivi),
-        statut: suivi?.statut || statutParDefaut,
+        inscrit,
+        statut: inscrit ? (suivi?.statut || statutParDefaut) : statutParDefaut,
         totalModules: progression.totalModules,
         modulesTermines: progression.modulesTermines,
         progression: progression.progression,
@@ -384,7 +411,8 @@ const obtenirFormations = async (req, res) => {
     const idApprenant = obtenirIdApprenant(req);
 
     const suivis = await SuiviFormation.findAll({
-      where: { idApprenant },
+      // ✅ FIX DÉSINSCRIPTION : mes formations = inscriptions actives seulement
+      where: { idApprenant, actif: true },
       order: [["dateDebut", "DESC"]]
     });
 
@@ -511,15 +539,36 @@ const suivreFormation = async (req, res) => {
       });
     }
 
-    const ancienSuivi = await verifierInscription(
+    // ✅ FIX DÉSINSCRIPTION : on cherche même une ancienne inscription désinscrite
+    const ancienSuivi = await verifierInscriptionExistante(
       idApprenant,
       numFormation
     );
 
-    if (ancienSuivi) {
+    if (ancienSuivi && estInscriptionActive(ancienSuivi)) {
       return res.status(200).json({
         message: "Vous êtes déjà inscrit à cette formation.",
         suivi: ancienSuivi
+      });
+    }
+
+    if (ancienSuivi) {
+      // ✅ RÉINSCRIPTION : on réactive l'ancienne ligne.
+      // statut et dateFin ne changent pas : terminée reste terminée,
+      // en_cours reprend là où il s'était arrêté (SuiviModule jamais effacé).
+      await ancienSuivi.update({
+        actif: true,
+        dateDesinscription: null
+      });
+
+      await ancienSuivi.reload();
+
+      return res.status(200).json({
+        message: ancienSuivi.statut === "terminee"
+          ? "Vous suivez de nouveau cette formation déjà terminée."
+          : "Vous suivez de nouveau cette formation, votre progression est conservée.",
+        suivi: ancienSuivi,
+        reinscription: true
       });
     }
 
@@ -527,7 +576,9 @@ const suivreFormation = async (req, res) => {
       idApprenant,
       numFormation,
       statut: "en_cours",
-      dateDebut: new Date()
+      actif: true,
+      dateDebut: new Date(),
+      dateDesinscription: null
     });
 
     return res.status(201).json({
@@ -549,7 +600,8 @@ const obtenirModules = async (req, res) => {
     const idApprenant = obtenirIdApprenant(req);
 
     const inscriptions = await SuiviFormation.findAll({
-      where: { idApprenant },
+      // ✅ FIX DÉSINSCRIPTION : modules des inscriptions actives seulement
+      where: { idApprenant, actif: true },
       attributes: ["numFormation"]
     });
 
@@ -683,11 +735,9 @@ const commencerModule = async (req, res) => {
       });
     }
 
-    if (inscription.statut === "terminee") {
-      return res.status(400).json({
-        message: "Cette formation est déjà terminée."
-      });
-    }
+    // ✅ FIX DÉSINSCRIPTION / RÉVISION : formation terminée = on peut rouvrir
+    // les modules pour réviser, au lieu d'être bloqué ou reparti au module 1.
+    const formationTerminee = inscription.statut === "terminee";
 
     let suiviModule = await SuiviModule.findOne({
       where: {
@@ -695,6 +745,12 @@ const commencerModule = async (req, res) => {
         codeModule
       }
     });
+
+    if (!suiviModule && formationTerminee) {
+      return res.status(400).json({
+        message: "Cette formation est déjà terminée."
+      });
+    }
 
     if (!suiviModule) {
       suiviModule = await SuiviModule.create({
@@ -861,7 +917,8 @@ const obtenirQuiz = async (req, res) => {
     const idApprenant = obtenirIdApprenant(req);
 
     const inscriptions = await SuiviFormation.findAll({
-      where: { idApprenant },
+      // ✅ FIX DÉSINSCRIPTION : quiz des inscriptions actives seulement
+      where: { idApprenant, actif: true },
       attributes: ["numFormation"]
     });
 
@@ -1230,7 +1287,8 @@ const obtenirDashboard = async (req, res) => {
       certificats
     ] = await Promise.all([
       SuiviFormation.findAll({
-        where: { idApprenant },
+        // ✅ FIX DÉSINSCRIPTION : dashboard = inscriptions actives seulement
+        where: { idApprenant, actif: true },
         order: [["dateDebut", "DESC"]]
       }),
 
@@ -1504,30 +1562,21 @@ const arreterSuivreFormation = async (req, res) => {
       });
     }
 
-    const modules = await Module.findAll({
-      where: { numFormation },
-      attributes: ["codeModule"]
+    // ✅ FIX DÉSINSCRIPTION : on n'efface PLUS rien.
+    // Avant : SuiviModule.destroy + suivi.destroy = progression perdue,
+    // réinscription repartait au module 1 même si formation terminée.
+    // Maintenant : actif = false, statut/dateFin/SuiviModule conservés.
+    // Réinscrire réactive cette même ligne (voir suivreFormation).
+    await suivi.update({
+      actif: false,
+      dateDesinscription: new Date()
     });
 
-    const codesModules = modules.map(
-      module => module.codeModule
-    );
-
-    if (codesModules.length) {
-      await SuiviModule.destroy({
-        where: {
-          idApprenant,
-          codeModule: {
-            [Op.in]: codesModules
-          }
-        }
-      });
-    }
-
-    await suivi.destroy();
+    await suivi.reload();
 
     return res.status(200).json({
-      message: "Vous avez arrêté de suivre cette formation."
+      message: "Vous avez arrêté de suivre cette formation. Votre progression est conservée si vous vous réinscrivez.",
+      suivi
     });
 
   } catch (error) {
