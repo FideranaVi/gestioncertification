@@ -7,7 +7,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowLeft, LayoutDashboard, Video, FileText, Link2, Type,
   Code2, PenLine, Sparkles, Plus, Trash2, ChevronUp, ChevronDown,
-  Check, AlertTriangle, Trophy,
+  Check, AlertTriangle, Trophy, CheckCircle2,
 } from "lucide-react";
 import styles from "./modifier.module.css";
 import { obtenirApiFormateur } from "@/lib/api";
@@ -29,7 +29,6 @@ const NOUVEAU_BLOC = (type = "texte") => ({
 const NOUVELLE_QUESTION = () => ({ question: "", options: ["", "", "", ""], bonneReponse: 0 });
 const NOUVEAU_CONTENU = (type = "video") => ({ type, titre: "", url: "", description: "" });
 
-// Le backend peut renvoyer contenu en string JSON, en objet, ou en texte brut
 function parserContenu(brut) {
   if (!brut) return { type: "texte", texte: "" };
   if (typeof brut === "object") return brut;
@@ -37,10 +36,6 @@ function parserContenu(brut) {
   catch { return { type: "texte", texte: String(brut) }; }
 }
 
-// FIX CONTENU : normalise video / pdf / url depuis tous les formats
-// Backend nouveau : contenus: [{type:"video", url}]
-// Ancien : {type:"video", url} seul
-// Ancien IA : {type:"lien", lien} / {type:"link", link} / {type:"document", url}
 function normaliserContenus(contenu) {
   if (Array.isArray(contenu?.contenus) && contenu.contenus.length) {
     return contenu.contenus.map((c) => {
@@ -83,14 +78,12 @@ function normaliserContenus(contenu) {
 function normaliserBlocs(contenu) {
   if (Array.isArray(contenu?.blocs) && contenu.blocs.length) {
     return contenu.blocs.map((b) => {
-      // FIX : mappe les anciens types IA cours/lesson/introduction -> texte
       let t = String(b.type || "texte").toLowerCase().trim();
       const map = { cours: "texte", lesson: "texte", lecon: "texte", leçon: "texte", introduction: "texte", chapitre: "texte", article: "texte", text: "texte", texte_long: "texte" };
       if (map[t]) t = map[t];
       return {
         type: TYPES_BLOC.includes(t) ? t : "texte",
         titre: String(b.titre || ""),
-        // FIX : b.texte OU b.contenu OU b.description, sinon bloc IA = vide
         texte: String(b.texte ?? b.contenu ?? b.description ?? b.explication ?? ""),
         code: String(b.code || ""),
         langage: String(b.langage || ""),
@@ -104,7 +97,6 @@ function normaliserBlocs(contenu) {
       };
     });
   }
-  // Ancien format : un seul texte
   return [{ ...NOUVEAU_BLOC("texte"), texte: String(contenu?.texte || contenu?.contenu || "") }];
 }
 
@@ -161,7 +153,6 @@ function FormulaireModification() {
         const contenu = parserContenu(m.contenu);
         const contenusInit = normaliserContenus(contenu);
         const blocsInit = normaliserBlocs(contenu);
-        // Si le module n'a QUE video/pdf/url (pas de blocs texte), on affiche ce type
         const aQueExterne = contenusInit.length > 0 && !blocsInit.some((b) => String(b.texte || b.consigne || b.code || "").trim() || (b.points || []).some((p) => String(p || "").trim()));
         if (!actif) return;
         setForm({
@@ -169,7 +160,6 @@ function FormulaireModification() {
           descriptionModule: String(m.descriptionModule || ""),
           ordre: String(m.ordre || "1"),
           numFormation: String(m.numFormation || ""),
-          // FIX : si que externe -> video/pdf/url, sinon texte (blocs + contenus ensemble)
           typeContenu: aQueExterne ? contenusInit[0].type : "texte",
           urlContenu: String(aQueExterne ? contenusInit[0].url : contenusInit[0]?.url || contenu?.url || ""),
         });
@@ -219,13 +209,13 @@ function FormulaireModification() {
   const ajouterQuestion = () => setQuizFin((p) => [...p, NOUVELLE_QUESTION()]);
   const supprimerQuestion = (i) => { if (quizFin.length > 1) setQuizFin((p) => p.filter((_, j) => j !== i)); };
 
-  // Contenus video / pdf / url
   const modifierContenu = (i, field, value) => setContenus((p) => p.map((c, j) => (j === i ? { ...c, [field]: value } : c)));
   const ajouterContenu = (type = "video") => setContenus((p) => [...p, NOUVEAU_CONTENU(type)]);
   const supprimerContenu = (i) => setContenus((p) => p.filter((_, j) => j !== i));
 
   const enregistrer = async (e) => {
     e.preventDefault();
+    if (envoi || succes) return;
     setErreur(""); setSucces("");
     if (!getToken()) return setErreur("Session expirée. Veuillez vous reconnecter.");
     if (!form.titreModule.trim()) return setErreur("Le titre du module est obligatoire.");
@@ -256,7 +246,6 @@ function FormulaireModification() {
           if (b.type === "resume") return b.points.length > 0 || !!b.prochaineLecon.trim() || !!b.texte.trim();
           return false;
         });
-      // FIX : en mode texte, on autorise blocs vides SI il y a des contenus video/pdf/url
       const contenusValides = contenus.map((c) => ({
         type: c.type,
         titre: String(c.titre || "").trim(),
@@ -277,14 +266,11 @@ function FormulaireModification() {
       const quizValide = quizFin
         .map((q) => ({ question: String(q.question || "").trim(), options: (q.options || []).map((o) => String(o || "").trim()), bonneReponse: Number(q.bonneReponse) || 0 }))
         .filter((q) => q.question);
-      // FIX : quizFin n'est plus bloquant côté backend, on ne bloque pas si vide
-      // Mais si une question est commencée, elle doit être complète
       for (let idx = 0; idx < quizValide.length; idx++) {
         const q = quizValide[idx];
         if (q.options.length !== 4 || q.options.some((o) => !o)) return setErreur(`Question ${idx + 1} du quiz : remplis les 4 options.`);
         if (!Number.isInteger(q.bonneReponse) || q.bonneReponse < 0 || q.bonneReponse > 3) return setErreur(`Question ${idx + 1} du quiz : choisis la bonne réponse.`);
       }
-      // FIX CONTENU : on envoie TOUJOURS blocs + contenus + quizFin ensemble
       contenu = {
         type: "texte",
         texte: nettoyes.map((b) => b.texte || b.consigne || b.code || b.points.join(" ")).join("\n\n"),
@@ -294,8 +280,6 @@ function FormulaireModification() {
       };
     } else {
       if (!form.urlContenu.trim()) return setErreur("Ajoute le lien du contenu.");
-      // FIX CONTENU : en mode video/pdf/url seul, on garde aussi les blocs existants
-      // et on envoie le format unifié {type:"texte", contenus:[...]} que le backend comprend
       const blocsExistants = blocs
         .map((b) => ({
           type: String(b.type || "texte").toLowerCase().trim(),
@@ -328,6 +312,7 @@ function FormulaireModification() {
     }
 
     setEnvoi(true);
+    let reussi = false;
     try {
       const res = await fetch(`${API}/modules/${encodeURIComponent(idModule)}`, {
         method: "PUT",
@@ -336,11 +321,17 @@ function FormulaireModification() {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.message || data.error || `Erreur serveur ${res.status} pendant la modification. Vérifie les logs Render du backend pour PUT /modules/${idModule}.`);
-      setSucces("Module modifié avec succès !");
-      router.push(`/dashboard/formateur/modules?formation=${form.numFormation}`);
-      router.refresh();
+
+      // FIX SUCCES : on affiche d'abord, on redirige APRES 2 secondes
+      reussi = true;
+      setSucces(data.message || "Module modifié avec succès !");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      setTimeout(() => {
+        router.push(`/dashboard/formateur/modules?formation=${form.numFormation}`);
+        router.refresh();
+      }, 2000);
     } catch (err) { setErreur(err.message); }
-    finally { setEnvoi(false); }
+    finally { if (!reussi) setEnvoi(false); }
   };
 
   if (chargement) return (<main className={styles.page}><div className={styles.container}><div className={styles.emptyLessons}>Chargement du module...</div></div></main>);
@@ -360,6 +351,12 @@ function FormulaireModification() {
 
   return (
     <main className={styles.page}>
+      {/* FIX SUCCES : toast fixe, visible même en bas de page, sans toucher au CSS */}
+      {succes && (
+        <div role="status" aria-live="polite" style={{ position: "fixed", top: 20, left: "50%", transform: "translateX(-50%)", zIndex: 9999, display: "flex", alignItems: "center", gap: 10, background: "#137333", color: "#fff", padding: "14px 22px", borderRadius: 12, fontWeight: 600, fontSize: 15, boxShadow: "0 10px 30px rgba(0,0,0,.25)", maxWidth: "92vw" }}>
+          <CheckCircle2 size={20} /> {succes}
+        </div>
+      )}
       <div className={styles.container}>
         <header className={styles.header}>
           <div>
@@ -404,11 +401,9 @@ function FormulaireModification() {
             <div className={styles.typeGrid}>
               {TYPE_CONTENU.map(({ v, Icon, t, d }) => (
                 <button key={v} type="button" className={`${styles.typeCard} ${form.typeContenu === v ? styles.typeActive : ""}`} onClick={() => {
-                  // FIX : quand on passe de video/pdf/url -> texte, on garde l'URL en contenus
                   if (v === "texte" && !isTexte && form.urlContenu.trim()) {
                     setContenus((p) => p.length ? p : [{ type: form.typeContenu, titre: "", url: form.urlContenu.trim(), description: "" }]);
                   }
-                  // Quand on passe de texte -> video/pdf/url, on met le 1er contenu en URL principale
                   if (v !== "texte" && isTexte && contenus.length > 0) {
                     setForm((a) => ({ ...a, typeContenu: v, urlContenu: contenus[0].url || "" }));
                     return;
@@ -528,7 +523,6 @@ function FormulaireModification() {
                   <button type="button" className={styles.addBtn} onClick={() => ajouterBloc("resume")}><Plus size={15} /> Résumé</button>
                 </div>
 
-                {/* FIX CONTENU : ressources video / pdf / lien attachées au cours texte */}
                 <div className={styles.blocHint} style={{ marginTop: 18 }}><strong>Ressources — {contenus.length}</strong><span>Vidéo / PDF / Lien affichés sous le cours côté apprenant. Optionnel.</span></div>
                 {contenus.map((c, i) => (
                   <div key={i} className={styles.blocCard}>
@@ -601,7 +595,9 @@ function FormulaireModification() {
 
           <footer className={styles.footer}>
             <Link href="/dashboard/formateur/modules" className={styles.cancelButton}>Annuler</Link>
-            <button type="submit" className={styles.submitButton} disabled={envoi || chargement}>{envoi ? "Enregistrement..." : "Enregistrer les modifications →"}</button>
+            <button type="submit" className={styles.submitButton} disabled={envoi || chargement || !!succes}>
+              {succes ? "Module modifié ✓" : envoi ? "Enregistrement..." : "Enregistrer les modifications →"}
+            </button>
           </footer>
         </form>
       </div>
