@@ -11,7 +11,6 @@ import {
 } from "lucide-react";
 import styles from "./formateur.module.css";
 
-/* Icône de l'assistant IA (même nom qu'avant, rendu lucide homogène) */
 function IconeIA(props) {
   const size = props && props.size ? props.size : 20;
   return <Sparkles size={size} strokeWidth={1.75} aria-hidden="true" />;
@@ -35,6 +34,8 @@ const TEXTES = {
     apercu: "Aperçu de mes formations", dernieres3: "Les 3 dernières. La liste complète est sur la page Formations.",
     toutVoir: "Tout voir →", rechercheRapide: "Recherche rapide", rechercher: "Rechercher une formation...",
     dernieresTentatives: "Dernières tentatives", aucuneTentative: "Aucune tentative pour le moment.",
+    derniersInscrits: "Derniers apprenants inscrits", aucuneInscription: "Aucun apprenant inscrit pour le moment.",
+    suiviApprenants: "Suivi des apprenants", inscritLe: "Inscrit le",
     parametres: "Paramètres", apparence: "Apparence", theme: "Thème", clair: "Clair", sombre: "Sombre",
     auto: "Auto", langue: "Langue", francais: "Français", anglais: "English",
     notifications: "Notifications", notifOn: "Notifications activées", notifOff: "Notifications coupées",
@@ -66,6 +67,8 @@ const TEXTES = {
     apercu: "My courses overview", dernieres3: "The last 3. Full list on the Courses page.",
     toutVoir: "See all →", rechercheRapide: "Quick search", rechercher: "Search a course...",
     dernieresTentatives: "Latest attempts", aucuneTentative: "No attempts yet.",
+    derniersInscrits: "Latest enrolled learners", aucuneInscription: "No enrolled learner yet.",
+    suiviApprenants: "Learner tracking", inscritLe: "Enrolled on",
     parametres: "Settings", apparence: "Appearance", theme: "Theme", clair: "Light", sombre: "Dark",
     auto: "Auto", langue: "Language", francais: "Français", anglais: "English",
     notifications: "Notifications", notifOn: "Notifications on", notifOff: "Notifications muted",
@@ -88,7 +91,6 @@ function obtenirBaseApi() {
   if (n.endsWith("/api")) return `${n}/formateur`;
   return `${n}/api/formateur`;
 }
-
 const API = obtenirBaseApi();
 
 function obtenirBaseAi() {
@@ -97,12 +99,10 @@ function obtenirBaseAi() {
   if (n.endsWith("/api")) return n;
   return `${n}/api`;
 }
-
 const API_AI = obtenirBaseAi();
 
 const INTERVALLE_TENTATIVES = 5000;
 const DELAI_HORS_LIGNE = 30000;
-
 const formationInitiale = { titre: "", description: "", dateDebut: "", dateFin: "" };
 
 class ApiError extends Error {
@@ -378,7 +378,6 @@ function normaliserModulesIA(formationIA) {
   });
 }
 
-/* ===== STYLES INLINE POUR LA SECTION STATISTIQUES — couleurs conformes au CSS formateur ===== */
 const S = {
   statsSection: { background: "var(--card)", border: "1px solid var(--line)", borderRadius: "var(--radius)", padding: 20, marginTop: 20, boxShadow: "var(--shadow)" },
   statsHead: { display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 16, flexWrap: "wrap", marginBottom: 16 },
@@ -412,7 +411,6 @@ const S = {
   pill: (bg, fg) => ({ display: "inline-block", padding: "3px 9px", borderRadius: 999, background: bg, color: fg, fontWeight: 600, fontSize: 12 }),
 };
 
-/* ===== STATS : composant séparé, lit la promesse avec use() — AUCUN useEffect, AUCUN setState ===== */
 function StatsContenu({ promesseStats, t }) {
   const resultat = use(promesseStats);
   const stats = resultat?.data || null;
@@ -570,7 +568,6 @@ export default function FormateurDashboard() {
   const pathname = usePathname();
   const estActifLien = (href) => pathname === href ? styles.active : "";
 
-  // --- PARAMETRES (topbar, pas sidebar) ---
   const [theme, setTheme] = useState(() => typeof window === "undefined" ? "auto" : localStorage.getItem("lp-theme") || "auto");
   const [langue, setLangue] = useState(() => typeof window === "undefined" ? "fr" : localStorage.getItem("lp-lang") || "fr");
   const [notifActive, setNotifActive] = useState(() => {
@@ -616,7 +613,6 @@ export default function FormateurDashboard() {
     setNotifActive(true);
     setDensite("confortable");
   };
-  // --- FIN PARAMETRES ---
 
   const [formations, setFormations] = useState([]);
   const [modules, setModules] = useState([]);
@@ -638,7 +634,6 @@ export default function FormateurDashboard() {
   const fileRef = useRef(null);
   const notifRef = useRef(null);
 
-  // ✅ STATS SANS useEffect — promesse + Suspense, sinon ESLint re-bloque
   const [periodeStats, setPeriodeStats] = useState("7_jours");
   const [dateDebutStats, setDateDebutStats] = useState("");
   const [dateFinStats, setDateFinStats] = useState("");
@@ -1006,6 +1001,12 @@ export default function FormateurDashboard() {
   const certificatsEnAttente = useMemo(() => certificatsDedupliques.filter(c => obtenirStatutCertificatNormalise(c) === "en_attente"), [certificatsDedupliques]);
   const certificatsValides = useMemo(() => certificatsDedupliques.filter(c => obtenirStatutCertificatNormalise(c) === "validee"), [certificatsDedupliques]);
 
+  const dernieresInscriptions = useMemo(() => {
+    return [...inscriptions]
+      .sort((a, b) => new Date(b.dateDebut || b.createdAt || 0) - new Date(a.dateDebut || a.createdAt || 0))
+      .slice(0, 5);
+  }, [inscriptions]);
+
   const notifications = useMemo(() => {
     const liste = [];
     formations.filter(f => !estActif(f)).forEach(f => {
@@ -1128,7 +1129,6 @@ export default function FormateurDashboard() {
   return (
     <div className={`${styles.dashboard} ${densite === "compact" ? styles.compact : ""}`}>
 
-      {/* SIDEBAR */}
       <aside className={styles.sidebar}>
         <Link href="/dashboard/formateur" className={styles.logo}>
           <span className={styles.logoIcon}>L</span>
@@ -1179,10 +1179,8 @@ export default function FormateurDashboard() {
         </div>
       </aside>
 
-      {/* MAIN */}
       <main className={styles.main}>
 
-        {/* TOPBAR */}
         <header className={styles.topbar}>
           <div>
             <span className={styles.topbarSubtitle}>{t.workspace}</span>
@@ -1330,7 +1328,6 @@ export default function FormateurDashboard() {
 
         <div className={styles.content}>
 
-          {/* WELCOME */}
           <section className={styles.welcome}>
             <div className={styles.welcomeText}>
               <span className={styles.welcomeTag}>{t.espace}</span>
@@ -1369,7 +1366,6 @@ export default function FormateurDashboard() {
             </div>
           )}
 
-          {/* STATS 1 */}
           <section className={styles.statsGrid}>
             <article className={styles.statCard}>
               <div className={`${styles.statIcon} ${styles.blueIcon}`}><BookOpen size={21} strokeWidth={1.75} /></div>
@@ -1389,7 +1385,6 @@ export default function FormateurDashboard() {
             </article>
           </section>
 
-          {/* STATS 2 */}
           <section className={styles.statsGrid}>
             <article className={styles.statCard}>
               <div className={`${styles.statIcon} ${styles.orangeIcon}`}><Clock size={21} strokeWidth={1.75} /></div>
@@ -1409,7 +1404,6 @@ export default function FormateurDashboard() {
             </article>
           </section>
 
-          {/* ✅ STATISTIQUES — TAUX + DONUT + BARRES + PAR FORMATION */}
           <section style={S.statsSection}>
             <div style={S.statsHead}>
               <div>
@@ -1445,7 +1439,6 @@ export default function FormateurDashboard() {
             </Suspense>
           </section>
 
-          {/* FORM CREATION */}
           {afficherFormFormation && (
             <form className={styles.creationForm} onSubmit={creerFormation}>
               <div className={styles.formHeading}>
@@ -1505,7 +1498,6 @@ export default function FormateurDashboard() {
             </form>
           )}
 
-          {/* ACCES RAPIDE */}
           <section className={styles.quickSection}>
             <div className={styles.sectionHeading}>
               <div>
@@ -1547,7 +1539,6 @@ export default function FormateurDashboard() {
             </div>
           </section>
 
-          {/* APERCU FORMATIONS */}
           <section className={styles.formationsSection}>
             <div className={styles.sectionHeading}>
               <div>
@@ -1632,7 +1623,6 @@ export default function FormateurDashboard() {
             )}
           </section>
 
-          {/* DERNIERES TENTATIVES */}
           <section className={styles.formationsSection}>
             <div className={styles.sectionHeading}>
               <div>
@@ -1666,6 +1656,36 @@ export default function FormateurDashboard() {
             </div>
           </section>
 
+          {/* ✅ DERNIERS APPRENANTS INSCRITS */}
+          <section className={styles.formationsSection}>
+            <div className={styles.sectionHeading}>
+              <div>
+                <span className={styles.sectionEyebrow}>{t.suiviApprenants}</span>
+                <h2>{t.derniersInscrits}</h2>
+                <p>{inscriptions.length} inscription(s) au total</p>
+              </div>
+              <Link href="/dashboard/formateur/tentatives" className={styles.primaryButton}>{t.toutVoir}</Link>
+            </div>
+            <div className={styles.lessonList}>
+              {dernieresInscriptions.length === 0
+                ? <div className={styles.noLessons}>{t.aucuneInscription}</div>
+                : dernieresInscriptions.map((ins, i) => (
+                  <div className={styles.lessonItem} key={ins.idInscription ?? ins.idSuivi ?? i}>
+                    <div className={styles.lessonInfo}>
+                      <strong>{obtenirNomApprenantInscription(ins)}</strong>
+                      <span>
+                        {obtenirTitreFormationInscription(ins, formations)}
+                        {(ins.dateDebut || ins.createdAt) ? ` · ${t.inscritLe} ${formaterDate(ins.dateDebut || ins.createdAt, langue)}` : ""}
+                      </span>
+                    </div>
+                    <span className={`${styles.statusBadge} ${ins.statut === "terminee" ? styles.statusReady : styles.statusPending}`}>
+                      {ins.statut === "terminee" ? "Terminée" : "En cours"}
+                    </span>
+                  </div>
+                ))}
+            </div>
+          </section>
+
           <footer className={styles.footer}>
             <span>Learning Pro</span>
             <span>Votre espace de formation et d&apos;apprentissage</span>
@@ -1673,7 +1693,6 @@ export default function FormateurDashboard() {
         </div>
       </main>
 
-      {/* BOTTOM NAV */}
       <nav className={styles.bottomNav}>
         <Link href="/dashboard/formateur" className={`${styles.bottomNavLink} ${estActifLien("/dashboard/formateur")}`}>
           <LayoutDashboard size={20} strokeWidth={1.75} /><span>Accueil</span>
@@ -1695,7 +1714,6 @@ export default function FormateurDashboard() {
         </button>
       </nav>
 
-      {/* PROFIL MODAL */}
       {showProfil && (
         <div className={styles.profilOverlay} onClick={() => setShowProfil(false)}>
           <div className={styles.profilModal} onClick={(e) => e.stopPropagation()}>
@@ -1745,7 +1763,6 @@ export default function FormateurDashboard() {
         </div>
       )}
 
-      {/* CHAT FAB */}
       {!chatOuvert && (
         <button type="button" className={styles.chatFab} onClick={() => setChatOuvert(true)}>
           <span className={styles.aiBadge}><IconeIA size={19} /></span>
@@ -1754,7 +1771,6 @@ export default function FormateurDashboard() {
         </button>
       )}
 
-      {/* CHAT BOX */}
       {chatOuvert && (
         <div className={styles.chatBox}>
           <div className={styles.chatHeader}>
