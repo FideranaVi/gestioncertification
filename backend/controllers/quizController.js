@@ -1,3 +1,4 @@
+// backend/controllers/quizController.js
 const { Op } = require("sequelize");
 
 const {
@@ -5,6 +6,9 @@ const {
   obtenirIdUtilisateur,
   reponseErreur
 } = require("./utilsController");
+
+// ✅ JOURNAL
+const { enregistrerActivite } = require("../utils/journal");
 
 const {
   Quiz,
@@ -590,6 +594,13 @@ exports.ajouterQuiz = async (req, res) => {
     await transaction.commit();
     transaction = null;
 
+    // ✅ JOURNAL — Création quiz (après commit, ne bloque jamais)
+    await enregistrerActivite(req, {
+      action: "Création quiz",
+      description: `Quiz ${quiz.typeQuiz === "final" ? "final" : "de module"} créé : « ${quiz.nomQuiz} » (durée ${quiz.duree} min, seuil ${quiz.seuilReussite}%)`,
+      typeAction: "quiz"
+    });
+
     return res.status(201).json({
       message: "Quiz créé avec succès.",
       quiz
@@ -633,6 +644,9 @@ exports.modifierQuiz = async (req, res) => {
         message: "Quiz introuvable ou accès interdit."
       });
     }
+
+    // ✅ JOURNAL — on garde l'ancien nom avant modification
+    const ancienNomQuiz = quiz.nomQuiz;
 
     const {
       nomQuiz,
@@ -755,6 +769,15 @@ exports.modifierQuiz = async (req, res) => {
 
     await quiz.save();
 
+    // ✅ JOURNAL — Modification quiz
+    await enregistrerActivite(req, {
+      action: "Modification quiz",
+      description: ancienNomQuiz !== quiz.nomQuiz
+        ? `Quiz modifié : « ${ancienNomQuiz} » → « ${quiz.nomQuiz} » (type ${quiz.typeQuiz}, durée ${quiz.duree} min, seuil ${quiz.seuilReussite}%)`
+        : `Quiz modifié : « ${quiz.nomQuiz} » (type ${quiz.typeQuiz}, durée ${quiz.duree} min, seuil ${quiz.seuilReussite}%)`,
+      typeAction: "quiz"
+    });
+
     return res.status(200).json({
       message: "Quiz modifié avec succès.",
       quiz
@@ -854,10 +877,21 @@ exports.supprimerQuiz = async (req, res) => {
       });
     }
 
+    // ✅ JOURNAL — on garde le nom avant suppression, après on l'a plus lol
+    const nomQuizSupprime = quiz.nomQuiz;
+    const typeQuizSupprime = quiz.typeQuiz;
+
     await quiz.destroy({ transaction });
 
     await transaction.commit();
     transaction = null;
+
+    // ✅ JOURNAL — Suppression quiz (après commit)
+    await enregistrerActivite(req, {
+      action: "Suppression quiz",
+      description: `Quiz ${typeQuizSupprime === "final" ? "final" : "de module"} supprimé : « ${nomQuizSupprime} »`,
+      typeAction: "quiz"
+    });
 
     return res.status(200).json({
       message: "Quiz supprimé avec succès."

@@ -1,8 +1,10 @@
+// backend/controllers/authController.js
 const bcrypt = require("bcrypt");
 const jwt = require("jsonwebtoken");
 const Utilisateur = require("../models/Utilisateur");
 const { OAuth2Client } = require("google-auth-library");
-const { enregistrerActivite } = require("./journalController");
+// ✅ FIX : bon fichier, même que certificatController
+const { enregistrerActivite } = require("../utils/journal");
 
 const googleClient = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
 
@@ -31,17 +33,19 @@ const obtenirIP = (req) => {
 };
 
 // ✅ FIX PRINCIPAL : le log ne doit JAMAIS faire planter login / inscription
-const enregistrerLog = async (req, idUtilisateur, action, description) => {
+// ✅ FIX : bonne signature enregistrerActivite(req, {...}) de utils/journal.js
+// ✅ FIX : typeAction en paramètre, minuscule comme "certificat" / "module"
+const enregistrerLog = async (req, idUtilisateur, action, description, typeAction = "authentification") => {
   try {
-    await enregistrerActivite({
+    await enregistrerActivite(req, {
       idUtilisateur,
       action,
       description,
-      typeAction: "AUTHENTIFICATION",
-      adresseIP: obtenirIP(req)
+      typeAction
+      // adresseIP : journal.js la récupère tout seul depuis req, pas besoin
     });
   } catch (e) {
-    console.error("⚠️ Journal ignoré (login continue) :", e.message);
+    console.error("⚠ Journal ignoré (login continue) :", e.message);
   }
 };
 
@@ -119,11 +123,13 @@ const inscription = async (req, res) => {
       }
     );
 
+    // ✅ JOURNAL — typeAction "inscription", pas "authentification"
     await enregistrerLog(
       req,
       utilisateur.idUtilisateur,
       "Inscription",
-      "Création d'un nouveau compte apprenant."
+      `Création d'un nouveau compte apprenant : ${utilisateur.nom} ${utilisateur.prenom} (${utilisateur.email}).`,
+      "inscription"
     );
 
     return res.status(201).json({
@@ -169,7 +175,8 @@ const connexion = async (req, res) => {
         req,
         null,
         "Échec de connexion",
-        "Tentative de connexion avec un compte inexistant."
+        `Tentative de connexion avec un compte inexistant (${emailNormalise}).`,
+        "authentification"
       );
 
       return res.status(401).json({
@@ -207,7 +214,8 @@ const connexion = async (req, res) => {
         req,
         utilisateur.idUtilisateur,
         "Échec de connexion",
-        "Mot de passe incorrect."
+        `Mot de passe incorrect pour ${utilisateur.nom} ${utilisateur.prenom} (${utilisateur.email}).`,
+        "authentification"
       );
 
       return res.status(401).json({
@@ -220,7 +228,8 @@ const connexion = async (req, res) => {
         req,
         utilisateur.idUtilisateur,
         "Connexion refusée",
-        "Tentative de connexion avec un compte désactivé."
+        `Tentative de connexion avec un compte désactivé : ${utilisateur.nom} ${utilisateur.prenom}.`,
+        "authentification"
       );
 
       return res.status(403).json({
@@ -256,7 +265,8 @@ const connexion = async (req, res) => {
       req,
       utilisateur.idUtilisateur,
       "Connexion réussie",
-      `Connexion à Learning Pro avec le rôle ${role}.`
+      `Connexion à Learning Pro : ${utilisateur.nom} ${utilisateur.prenom} avec le rôle ${role}.`,
+      "authentification"
     );
 
     return res.status(200).json({
@@ -360,7 +370,8 @@ const connexionGoogle = async (req, res) => {
         req,
         utilisateur.idUtilisateur,
         "Connexion Google refusée",
-        "Tentative de connexion Google avec un compte désactivé."
+        `Tentative de connexion Google avec un compte désactivé : ${utilisateur.nom} ${utilisateur.prenom}.`,
+        "authentification"
       );
 
       return res.status(403).json({
@@ -388,13 +399,15 @@ const connexionGoogle = async (req, res) => {
       }
     );
 
+    // ✅ JOURNAL — inscription Google = "inscription", connexion Google = "authentification"
     await enregistrerLog(
       req,
       utilisateur.idUtilisateur,
       nouvelUtilisateur ? "Inscription Google" : "Connexion Google réussie",
       nouvelUtilisateur
-        ? "Création d'un compte apprenant via Google."
-        : `Connexion à Learning Pro via Google avec le rôle ${role}.`
+        ? `Création d'un compte apprenant via Google : ${utilisateur.nom} ${utilisateur.prenom} (${utilisateur.email}).`
+        : `Connexion à Learning Pro via Google : ${utilisateur.nom} ${utilisateur.prenom} avec le rôle ${role}.`,
+      nouvelUtilisateur ? "inscription" : "authentification"
     );
 
     return res.status(200).json({

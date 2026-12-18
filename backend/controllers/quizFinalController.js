@@ -2,6 +2,9 @@ const Formation = require("../models/Formation");
 const Module = require("../models/Module");
 const Quiz = require("../models/Quiz");
 
+
+const { enregistrerActivite } = require("../utils/journal");
+
 const obtenirIdFormateur = (req) =>
   Number(req.utilisateur.idUtilisateur);
 
@@ -26,7 +29,7 @@ const verifierFormation = async (req, numFormation) => {
   return { formation };
 };
 
-// RÉCUPÉRER LE QUIZ FINAL
+
 exports.obtenirQuizFinal = async (req, res) => {
   try {
     const resultat = await verifierFormation(req, req.params.numFormation);
@@ -71,7 +74,6 @@ exports.obtenirQuizFinal = async (req, res) => {
   }
 };
 
-// CRÉER LE QUIZ FINAL
 exports.ajouterQuizFinal = async (req, res) => {
   try {
     const resultat = await verifierFormation(req, req.params.numFormation);
@@ -163,9 +165,17 @@ exports.ajouterQuizFinal = async (req, res) => {
       seuilReussite: Number(seuilReussite),
       codeModule: dernierModule.codeModule,
       idFormateur: obtenirIdFormateur(req),
-      // Nécessaires pour que l'apprenant retrouve le quiz final
+
       typeQuiz: "final",
       numFormation: resultat.formation.numFormation
+    });
+
+
+    await enregistrerActivite(req, {
+      action: "Création quiz final",
+      description: `Quiz final créé : « ${quiz.nomQuiz} » — formation « ${resultat.formation.titre || resultat.formation.numFormation} » (durée ${quiz.duree} min, seuil ${quiz.seuilReussite}%)`,
+      typeAction: "quiz",
+      idUtilisateur: obtenirIdFormateur(req)
     });
 
     return res.status(201).json({

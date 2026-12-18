@@ -85,8 +85,9 @@ const TRADUCTIONS = {
     chartLearners: "Apprenants inscrits",
     chartRoles: "Répartition des utilisateurs",
     periodDay: "7 jours",
-    periodWeek: "8 semaines",
+    periodWeek: "30 jours",
     periodMonth: "6 mois",
+    periodAll: "Tout",
     chartTotal: (n) => `${n} sur la période`,
     noData: "Pas encore de données",
     recentUsers: "Utilisateurs récents",
@@ -184,8 +185,9 @@ const TRADUCTIONS = {
     chartLearners: "Learners registered",
     chartRoles: "Users by role",
     periodDay: "7 days",
-    periodWeek: "8 weeks",
+    periodWeek: "30 days",
     periodMonth: "6 months",
+    periodAll: "All",
     chartTotal: (n) => `${n} in this period`,
     noData: "No data yet",
     recentUsers: "Recent users",
@@ -384,7 +386,9 @@ function formatDateHeure(date, langue = "fr") {
 }
 
 function estActif(item) {
-  return item.actif !== false && item.statut !== "inactif" && item.etat !== "desactive";
+  // actif peut être true/false, 1/0, "1"/"0", ou NULL pour les anciens comptes (= actif)
+  if (item.actif === false || item.actif === 0 || item.actif === "0") return false;
+  return item.statut !== "inactif" && item.etat !== "desactive";
 }
 
 function initialesDe(nomComplet) {
@@ -405,14 +409,16 @@ function idDe(u) {
   return u.idUtilisateur || u.id || u._id;
 }
 
-// ✅ FIX 2 : role tolérant à la casse / espaces / accents
+// ✅ FIX : role tolérant à la casse / espaces / accents + "administrateur" = "admin"
 function roleDe(u) {
   const brut = String(u?.role || u?.typeUtilisateur || u?.type || "");
-  return brut
+  const role = brut
     .trim()
     .toLowerCase()
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "");
+  if (role === "administrateur" || role === "administrator") return "admin";
+  return role;
 }
 
 function classeRole(role) {
@@ -456,7 +462,7 @@ function lireListeLocale(cle) {
 
 /* ---------- Diagrammes (sans bibliothèque externe) ---------- */
 
-// ✅ FIX 1 : date universelle — ne rate AUCUN nom de champ date
+// ✅ FIX : date universelle — ne rate AUCUN nom de champ date
 function dateCreationDe(item) {
   if (!item || typeof item !== "object") return null;
   const direct =
@@ -490,31 +496,51 @@ function dateCreationDe(item) {
   return null;
 }
 
+// ✅ FIX période : "jour" = 7 jours, "semaine" = 30 jours, "mois" = 6 mois, "tout" = par mois depuis le début
 function construireSerie(items, periode, langue) {
   const locale = langue === "en" ? "en-US" : "fr-FR";
   const now = new Date();
-  const nb = periode === "jour" ? 7 : periode === "semaine" ? 8 : 6;
-  const decalageLundi = (now.getDay() + 6) % 7;
   const buckets = [];
 
-  for (let i = nb - 1; i >= 0; i--) {
-    let debut;
-    let fin;
-    let label;
-    if (periode === "jour") {
-      debut = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
-      fin = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i + 1);
-      label = debut.toLocaleDateString(locale, { weekday: "short" });
-    } else if (periode === "semaine") {
-      debut = new Date(now.getFullYear(), now.getMonth(), now.getDate() - decalageLundi - i * 7);
-      fin = new Date(debut.getFullYear(), debut.getMonth(), debut.getDate() + 7);
-      label = debut.toLocaleDateString(locale, { day: "2-digit", month: "short" });
-    } else {
-      debut = new Date(now.getFullYear(), now.getMonth() - i, 1);
-      fin = new Date(now.getFullYear(), now.getMonth() - i + 1, 1);
-      label = debut.toLocaleDateString(locale, { month: "short" });
+  if (periode === "tout") {
+    const dates = items
+      .map((it) => new Date(dateCreationDe(it) || 0))
+      .filter((d) => !Number.isNaN(d.getTime()) && d.getTime() > 0);
+    const plusAncien = dates.length ? new Date(Math.min(...dates)) : now;
+    let curseur = new Date(plusAncien.getFullYear(), plusAncien.getMonth(), 1);
+    const limite = new Date(now.getFullYear(), now.getMonth() - 11, 1);
+    if (curseur < limite) curseur = limite;
+    while (curseur <= now) {
+      const debut = new Date(curseur);
+      const fin = new Date(debut.getFullYear(), debut.getMonth() + 1, 1);
+      buckets.push({
+        label: debut.toLocaleDateString(locale, { month: "short" }),
+        debut,
+        fin,
+        count: 0,
+      });
+      curseur = fin;
     }
-    buckets.push({ label, debut, fin, count: 0 });
+  } else {
+    const nb = periode === "jour" ? 7 : periode === "semaine" ? 30 : 6;
+    for (let i = nb - 1; i >= 0; i--) {
+      let debut;
+      let fin;
+      let label;
+      if (periode === "mois") {
+        debut = new Date(now.getFullYear(), now.getMonth() - i, 1);
+        fin = new Date(now.getFullYear(), now.getMonth() - i + 1, 1);
+        label = debut.toLocaleDateString(locale, { month: "short" });
+      } else {
+        debut = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
+        fin = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i + 1);
+        label =
+          periode === "jour"
+            ? debut.toLocaleDateString(locale, { weekday: "short" })
+            : debut.toLocaleDateString(locale, { day: "2-digit", month: "short" });
+      }
+      buckets.push({ label, debut, fin, count: 0 });
+    }
   }
 
   items.forEach((it) => {
@@ -711,9 +737,9 @@ export default function AdminDashboard() {
     Promise.resolve()
       .then(() =>
         Promise.all([
-          requete(`${API}/utilisateurs`, token),
+          requete(`${API}/utilisateurs?limit=1000`, token),
           requete(`${API}/statistiques`, token).catch(() => null),
-          requete(`${API}/formations`, token).catch(() => []),
+          requete(`${API}/formations?limit=1000`, token).catch(() => []),
         ])
       )
       .then(([dataUsers, dataStats, dataFormations]) => {
@@ -737,9 +763,9 @@ export default function AdminDashboard() {
     let annule = false;
     const chargerTout = () =>
       Promise.all([
-        requete(`${API}/utilisateurs`, token),
+        requete(`${API}/utilisateurs?limit=1000`, token),
         requete(`${API}/statistiques`, token).catch(() => null),
-        requete(`${API}/formations`, token).catch(() => []),
+        requete(`${API}/formations?limit=1000`, token).catch(() => []),
       ])
         .then(([dataUsers, dataStats, dataFormations]) => {
           if (annule) return;
@@ -868,7 +894,6 @@ export default function AdminDashboard() {
         return okRecherche && okFiltre;
       })
       .sort((a, b) => {
-        // ✅ FIX 3 : tri avec la même date universelle que les graphiques
         const dateA = new Date(dateCreationDe(a) || 0);
         const dateB = new Date(dateCreationDe(b) || 0);
         if (dateB - dateA !== 0) return dateB - dateA;
@@ -896,11 +921,14 @@ export default function AdminDashboard() {
     [utilisateurs, periodeGraph, parametres.langue]
   );
   const totalSerie = (s) => s.reduce((n, d) => n + d.count, 0);
-  const nbInactifs = utilisateurs.filter((u) => !estActif(u)).length;
+
+  // ✅ FIX répartition : mêmes chiffres que les cartes du haut, jamais la liste paginée
+  const totalAdmins = Math.max(totalUtilisateurs - totalFormateurs - totalApprenants, 0);
+  const nbInactifs = Math.max(totalUtilisateurs - totalActifs, 0);
   const segmentsRoles = [
-    { label: t.statTrainers, value: utilisateurs.filter((u) => roleDe(u) === "formateur").length, color: "#1877f2" },
-    { label: t.statLearners, value: utilisateurs.filter((u) => roleDe(u) === "apprenant").length, color: "#7aa8f5" },
-    { label: "Admins", value: utilisateurs.filter((u) => roleDe(u) === "admin").length, color: "#9ca3af" },
+    { label: t.statTrainers, value: totalFormateurs, color: "#1877f2" },
+    { label: t.statLearners, value: totalApprenants, color: "#7aa8f5" },
+    { label: "Admins", value: totalAdmins, color: "#9ca3af" },
   ];
 
   return (
@@ -1370,6 +1398,7 @@ export default function AdminDashboard() {
                     ["jour", t.periodDay],
                     ["semaine", t.periodWeek],
                     ["mois", t.periodMonth],
+                    ["tout", t.periodAll],
                   ].map(([cle, libelle]) => (
                     <button
                       key={cle}
@@ -1404,7 +1433,7 @@ export default function AdminDashboard() {
                   </p>
                 </div>
               </div>
-              <DonutChart segments={segmentsRoles} total={utilisateurs.length} />
+              <DonutChart segments={segmentsRoles} total={totalUtilisateurs} />
             </div>
           </div>
 
@@ -1418,7 +1447,7 @@ export default function AdminDashboard() {
                     : t.lastRegistered(limiteParDefaut)}
                 </p>
               </div>
-              <span className={styles.count}>{t.totalCount(utilisateurs.length)}</span>
+              <span className={styles.count}>{t.totalCount(totalUtilisateurs)}</span>
             </div>
 
             <div className={styles.filters}>

@@ -1,6 +1,10 @@
+// backend/controllers/utilisateurController.js
 const { Utilisateur } = require("../models");
 const { Op } = require("sequelize");
 const bcrypt = require("bcrypt");
+
+// ✅ JOURNAL
+const { enregistrerActivite } = require("../utils/journal");
 
 const ROLES = ["administrateur", "formateur", "apprenant"];
 const ROLES_ACCEPTES = ["administrateur", "admin", "formateur", "apprenant"];
@@ -106,6 +110,16 @@ const ajouterUtilisateur = async (req, res) => {
     });
     const resultat = utilisateur.toJSON();
     delete resultat.pwd;
+
+    // ✅ JOURNAL — Création utilisateur par admin
+    // idUtilisateur = l'admin qui fait l'action, l'utilisateur créé est dans la description
+    await enregistrerActivite(req, {
+      action: "Création utilisateur",
+      description: `Utilisateur créé : ${utilisateur.nom} ${utilisateur.prenom} (${utilisateur.email}) — rôle ${utilisateur.role}`,
+      typeAction: "utilisateur",
+      idUtilisateur: req.utilisateur?.idUtilisateur || null
+    });
+
     res.status(201).json({ message: "Utilisateur ajouté avec succès.", utilisateur: resultat });
   } catch (error) {
     console.error(error);
@@ -124,6 +138,12 @@ const modifierUtilisateur = async (req, res) => {
       const existant = await Utilisateur.findOne({ where: { email: emailFinal, idUtilisateur: { [Op.ne]: utilisateur.idUtilisateur } } });
       if (existant) return res.status(409).json({ message: "Cette adresse email est déjà utilisée." });
     }
+
+    // ✅ JOURNAL — on garde l'ancien état avant modification, surtout actif et rôle
+    const ancienActif = utilisateur.actif;
+    const ancienRole = utilisateur.role;
+    const ancienNomComplet = `${utilisateur.nom} ${utilisateur.prenom}`;
+
     const modifications = {};
     if (nom !== undefined) modifications.nom = nom.trim();
     if (prenom !== undefined) modifications.prenom = prenom.trim();
@@ -141,6 +161,31 @@ const modifierUtilisateur = async (req, res) => {
     await utilisateur.update(modifications);
     const resultat = utilisateur.toJSON();
     delete resultat.pwd;
+
+    // ✅ JOURNAL — Blocage / déblocage / modification, on distingue pour que l'admin comprenne
+    const etaitActif = !(ancienActif === false || ancienActif === 0 || ancienActif === "0" || ancienActif === "false");
+    const estActif = !(utilisateur.actif === false || utilisateur.actif === 0 || utilisateur.actif === "0" || utilisateur.actif === "false");
+
+    let actionJournal = "Modification utilisateur";
+    let descriptionJournal = `Utilisateur modifié : ${utilisateur.nom} ${utilisateur.prenom} (${utilisateur.email}) — rôle ${utilisateur.role}`;
+
+    if (etaitActif && !estActif) {
+      actionJournal = "Blocage utilisateur";
+      descriptionJournal = `Compte bloqué / désactivé : ${utilisateur.nom} ${utilisateur.prenom} (${utilisateur.email}) — rôle ${utilisateur.role}`;
+    } else if (!etaitActif && estActif) {
+      actionJournal = "Déblocage utilisateur";
+      descriptionJournal = `Compte débloqué / réactivé : ${utilisateur.nom} ${utilisateur.prenom} (${utilisateur.email}) — rôle ${utilisateur.role}`;
+    } else if (ancienRole !== utilisateur.role) {
+      descriptionJournal = `Rôle modifié pour ${ancienNomComplet} (${utilisateur.email}) : ${ancienRole} → ${utilisateur.role}`;
+    }
+
+    await enregistrerActivite(req, {
+      action: actionJournal,
+      description: descriptionJournal,
+      typeAction: "utilisateur",
+      idUtilisateur: req.utilisateur?.idUtilisateur || null
+    });
+
     res.json({ message: "Utilisateur modifié avec succès.", utilisateur: resultat });
   } catch (error) {
     console.error(error);
@@ -159,7 +204,23 @@ const supprimerUtilisateur = async (req, res) => {
       const nombreAdmins = await Utilisateur.count({ where: { role: "administrateur" } });
       if (nombreAdmins <= 1) return res.status(400).json({ message: "Impossible de supprimer le dernier administrateur." });
     }
+
+    // ✅ JOURNAL — on garde les infos avant suppression
+    const nomSupprime = `${utilisateur.nom} ${utilisateur.prenom}`;
+    const emailSupprime = utilisateur.email;
+    const roleSupprime = utilisateur.role;
+
     await utilisateur.destroy();
+
+    // ✅ JOURNAL — Suppression utilisateur par admin
+    // idUtilisateur = l'admin, pas l'utilisateur supprimé (sinon clé étrangère cassée lol)
+    await enregistrerActivite(req, {
+      action: "Suppression utilisateur",
+      description: `Utilisateur supprimé : ${nomSupprime} (${emailSupprime}) — rôle ${roleSupprime}`,
+      typeAction: "utilisateur",
+      idUtilisateur: req.utilisateur?.idUtilisateur || null
+    });
+
     res.json({ message: "Utilisateur supprimé avec succès." });
   } catch (error) {
     console.error(error);

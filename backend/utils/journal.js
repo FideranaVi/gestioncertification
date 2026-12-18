@@ -1,8 +1,3 @@
-// backend/utils/journal.js
-// Helper d'ÉCRITURE du journal.
-// Conforme à tes autres controllers : utilise db + utilsController.
-// Ne fait JAMAIS planter la requête principale.
-
 const { db, obtenirIdUtilisateur } = require("../controllers/utilsController");
 
 const getJournalModel = () => {
@@ -20,19 +15,11 @@ const getIp = (req) => {
   return req.ip || req.connection?.remoteAddress || "—";
 };
 
-/**
- * enregistrerActivite(req, { action, description, typeAction, idUtilisateur })
- * Champs = exactement ceux de ton model JournalActivite :
- * idLog (auto), idUtilisateur, action (max 100), description (TEXT),
- * typeAction (max 50), adresseIP (max 45), dateAction (NOW)
- */
 async function enregistrerActivite(req, { action, description = "", typeAction = "systeme", idUtilisateur = null } = {}) {
   try {
     const JournalActivite = getJournalModel();
     if (!JournalActivite) return null;
 
-    // obtenirIdUtilisateur = la même fonction que tes autres controllers
-    // (elle lit req.utilisateur / req.user)
     const id = idUtilisateur ?? obtenirIdUtilisateur(req) ?? null;
 
     return await JournalActivite.create({
