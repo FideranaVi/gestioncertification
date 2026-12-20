@@ -78,6 +78,14 @@ function estExpiree(tentative, quiz) {
   return expiration ? Date.now() >= expiration.getTime() : false;
 }
 
+// ✅ FIX DUREE : si la cloture arrive apres l'expiration (ex quiz 1 min
+// ferme a 64s), dateFin = expiration, jamais l'heure de cloture backend.
+function obtenirDateFinEffective(tentative, quiz) {
+  const expiration = obtenirDateExpiration(tentative, quiz);
+  const maintenant = new Date();
+  return expiration && maintenant > expiration ? expiration : maintenant;
+}
+
 function normaliserReponses(reponses) {
   if (!Array.isArray(reponses)) return [];
   return reponses.map(function (item) {
@@ -254,7 +262,9 @@ async function creerCertificatDirectSiAbsent(idApprenant, numFormation, idFormat
 async function terminerEtEnregistrer(tentative, quiz, transaction) {
   const resultat = await calculerResultat(tentative, quiz, transaction);
   const statutSurveillance = tentative.statutSurveillance || "normal";
-  await tentative.update({ score: resultat.score, statut: "terminee", statutLive: "terminee", estEnLigne: false, derniereActivite: new Date(), dateFin: new Date() }, { transaction: transaction });
+  // ✅ FIX DUREE : dateFin plafonnee a l'expiration si cloture en retard
+  const dateFinEffective = obtenirDateFinEffective(tentative, quiz);
+  await tentative.update({ score: resultat.score, statut: "terminee", statutLive: "terminee", estEnLigne: false, derniereActivite: new Date(), dateFin: dateFinEffective }, { transaction: transaction });
   const existante = await Evaluation.findOne({ where: { idTentative: tentative.idTentative }, transaction: transaction });
   const donnees = { score: resultat.score, dateEvaluation: new Date(), resultat: resultat.resultat };
   if (existante) await existante.update(donnees, { transaction: transaction });
@@ -269,8 +279,7 @@ async function terminerEtEnregistrer(tentative, quiz, transaction) {
   return Object.assign({}, resultat, { certificat: certificat, statutSurveillance: statutSurveillance });
 }
 
-// ✅ NOUVEAU : clôture auto si temps écoulé, même si l'apprenant a fermé l'onglet
-// Utilise les réponses déjà sauvegardées. Ne casse rien si pas expirée.
+// ✅ Cloture auto si temps ecoule, meme si l'apprenant a ferme l'onglet
 async function cloturerSiExpiree(tentative) {
   try {
     if (!tentative || !STATUTS_ACTIFS.includes(tentative.statut)) return false;
@@ -321,7 +330,6 @@ exports.obtenirTentatives = async (req, res) => {
     const idApprenant = obtenirIdApprenant(req);
     if (!idApprenant) return res.status(401).json({ message: "Utilisateur non identifie." });
     const tentatives = await TentativeQuiz.findAll({ where: { idApprenant: idApprenant }, include: [{ model: Quiz, as: "quiz" }, { model: Evaluation, as: "evaluation" }], order: [["idTentative", "DESC"]] });
-    // ✅ NOUVEAU
     for (const t of tentatives) await cloturerSiExpiree(t);
     const avecLive = [];
     for (const t of tentatives) {
@@ -347,7 +355,6 @@ exports.obtenirTentative = async (req, res) => {
     if (!idApprenant || !Number.isInteger(idTentative) || idTentative < 1) return res.status(400).json({ message: "Identifiant invalide." });
     let tentative = await TentativeQuiz.findOne({ where: { idTentative: idTentative, idApprenant: idApprenant }, include: [{ model: Quiz, as: "quiz", include: [obtenirQuestionsOptions()] }, { model: ReponseApprenant, as: "reponsesApprenant" }, { model: Evaluation, as: "evaluation" }] });
     if (!tentative) return res.status(404).json({ message: "Tentative introuvable." });
-    // ✅ NOUVEAU : si expirée, on clôture puis on recharge avec l'évaluation
     if (await cloturerSiExpiree(tentative)) {
       tentative = await TentativeQuiz.findOne({ where: { idTentative: idTentative, idApprenant: idApprenant }, include: [{ model: Quiz, as: "quiz", include: [obtenirQuestionsOptions()] }, { model: ReponseApprenant, as: "reponsesApprenant" }, { model: Evaluation, as: "evaluation" }] });
     }
@@ -395,8 +402,11 @@ exports.commencerTentative = async (req, res) => {
       if (!limite.autorise) return res.status(403).json({ message: limite.message, dejaReussi: limite.dejaReussi, limiteAtteinte: limite.limiteAtteinte, tentativesEffectuees: limite.tentativesEffectuees, nombreTentativesMax: limite.nombreTentativesMax });
     }
     const reprise = Boolean(tentative);
-    if (!tentative) tentative = await TentativeQuiz.create({ idApprenant: idApprenant, codeQuiz: codeQuiz, dateTentative: new Date(), dateDebut: new Date(), score: 0, statut: "en_cours", statutLive: "en_cours", statutSurveillance: "normal", nbSortiesEcran: 0, tempsHorsEcran: 0, estEnLigne: true, derniereActivite: new Date(), questionActuelle: 1, nbReponsesDonnees: 0 });
-    else {
+    if (!tentative) {
+      // ✅ FIX DUREE : une seule date de depart pour dateTentative ET dateDebut
+      const maintenant = new Date();
+      tentative = await TentativeQuiz.create({ idApprenant: idApprenant, codeQuiz: codeQuiz, dateTentative: maintenant, dateDebut: maintenant, score: 0, statut: "en_cours", statutLive: "en_cours", statutSurveillance: "normal", nbSortiesEcran: 0, tempsHorsEcran: 0, estEnLigne: true, derniereActivite: maintenant, questionActuelle: 1, nbReponsesDonnees: 0 });
+    } else {
       await tentative.update({ statut: "en_cours", statutLive: "en_cours", estEnLigne: true, derniereActivite: new Date() });
     }
     const expiration = obtenirDateExpiration(tentative, quiz);
@@ -479,7 +489,8 @@ exports.soumettreTentative = async (req, res) => {
     if (tentative.statut === "abandonnee") { await transaction.rollback(); transaction = null; return res.status(409).json({ message: "Cette tentative a été abandonnée. Recommence un nouveau quiz." }); }
     const acces = await verifierAccesQuiz(quiz, idApprenant, transaction);
     if (!acces.autorise) throw new Error(acces.message);
-    if (req.body.reponses !== undefined) {
+    // ✅ FIX DUREE : apres expiration, on ignore les reponses envoyees en retard
+    if (req.body.reponses !== undefined && !estExpiree(tentative, quiz)) {
       const reponses = normaliserReponses(req.body.reponses);
       const questionsVues = new Set();
       for (const item of reponses) {
@@ -504,7 +515,6 @@ exports.obtenirTentativesFormateur = async (req, res) => {
     if (!codesQuiz.length) return res.json({ tentatives: [] });
     const tentativesBrutes = await TentativeQuiz.findAll({ where: { codeQuiz: { [Op.in]: codesQuiz } }, order: [["dateTentative", "DESC"], ["idTentative", "DESC"]] });
     if (!tentativesBrutes.length) return res.json({ tentatives: [] });
-    // ✅ NOUVEAU : clôture auto des expirées avant affichage formateur
     for (const t of tentativesBrutes) await cloturerSiExpiree(t);
     const idsTentatives = tentativesBrutes.map(function (t) { return Number(t.idTentative); }).filter(function (n) { return n > 0; });
     const idsApprenants = Array.from(new Set(tentativesBrutes.map(function (t) { return Number(t.idApprenant); }).filter(function (n) { return n > 0; })));
@@ -675,7 +685,6 @@ exports.enregistrerActivite = async (req, res) => {
     const tentative = await TentativeQuiz.findOne({ where: { idTentative: idTentative, idApprenant: idApprenant } });
     if (!tentative) return res.status(404).json({ message: "Tentative introuvable." });
     if (!STATUTS_ACTIFS.includes(tentative.statut)) return res.json({ message: "Tentative deja terminee, activite ignoree." });
-    // ✅ NOUVEAU
     if (await cloturerSiExpiree(tentative)) return res.json({ message: "Temps ecoule, tentative terminee.", statutLive: "terminee", tentativeTerminee: true });
     const estSortie = TYPES_SORTIE.includes(type);
     const estRetour = type === "retour";
@@ -708,7 +717,6 @@ exports.heartbeatTentative = async (req, res) => {
     const tentative = await TentativeQuiz.findOne({ where: { idTentative: idTentative, idApprenant: idApprenant } });
     if (!tentative) return res.status(404).json({ message: "Tentative introuvable." });
     if (!STATUTS_ACTIFS.includes(tentative.statut)) return res.json({ message: "Tentative deja terminee.", statutLive: tentative.statut });
-    // ✅ NOUVEAU : le heartbeat ne doit plus ressusciter une tentative expirée
     if (await cloturerSiExpiree(tentative)) return res.json({ message: "Temps ecoule, tentative terminee.", statutLive: "terminee", tentativeTerminee: true });
     await tentative.update({ derniereActivite: new Date(), estEnLigne: true, statut: tentative.statut === "hors_ecran" ? "hors_ecran" : "en_cours", statutLive: tentative.statut === "hors_ecran" ? "hors_ecran" : "en_cours" });
     return res.json({ message: "OK", statutLive: tentative.statut === "hors_ecran" ? "hors_ecran" : "en_cours" });
@@ -746,7 +754,6 @@ exports.obtenirContexteTentativeIA = async (idTentative, idFormateur) => {
   if (!tentative) return { erreur: 404, message: "Tentative introuvable." };
   const quiz = await Quiz.findOne({ where: { codeQuiz: tentative.codeQuiz, idFormateur: idFormateur } });
   if (!quiz) return { erreur: 403, message: "Vous ne pouvez pas analyser cette tentative." };
-  // ✅ NOUVEAU : analyser une tentative expirée la clôture d'abord
   await cloturerSiExpiree(tentative);
   const quizComplet = await chargerQuiz(tentative.codeQuiz);
   const resultat = await calculerResultat(tentative, quizComplet);
@@ -770,9 +777,15 @@ exports.obtenirContexteTentativeIA = async (idTentative, idFormateur) => {
       reponsesCorrectesLibelles: d.reponsesCorrectes.map(function (id) { return mapReponses.get(Number(id)) || id; })
     });
   });
-  const dureeSecondes = tentative.dateDebut && tentative.dateFin
+  // ✅ FIX DUREE : anciennes tentatives deja a 64s en base plafonnees
+  // a la duree prevue du quiz (1 min = 60s max)
+  const dureeBrute = tentative.dateDebut && tentative.dateFin
     ? Math.round((new Date(tentative.dateFin) - new Date(tentative.dateDebut)) / 1000)
     : null;
+  const dureeMaxSecondes = Number(quiz.duree || 0) * 60;
+  const dureeSecondes = dureeBrute !== null && dureeMaxSecondes > 0
+    ? Math.min(dureeBrute, dureeMaxSecondes)
+    : dureeBrute;
   return {
     tentative: calculerStatutLive(tentative),
     quiz: { codeQuiz: quiz.codeQuiz, nomQuiz: quiz.nomQuiz, typeQuiz: quiz.typeQuiz, seuilReussite: quiz.seuilReussite, duree: quiz.duree },

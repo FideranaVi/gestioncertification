@@ -657,13 +657,6 @@ const nombreValide = (v) => {
   const n = Number(String(v).replace(",", ".").replace("%", "").trim());
   return Number.isFinite(n) ? n : null;
 };
-const formaterDuree = (secondes) => {
-  const s = nombreValide(secondes);
-  if (s === null) return null;
-  const total = Math.round(s);
-  if (total < 60) return `${total} s`;
-  return `${Math.floor(total / 60)} min ${String(total % 60).padStart(2, "0")} s`;
-};
 const extraireScoreTentative = (contexte) => {
   const officiel = nombreValide(contexte?.tentative?.score);
   if (officiel !== null && officiel > 0) return officiel;
@@ -747,7 +740,7 @@ const appliquerLogiqueSeuil = (analyse, score, seuilActuel, seuilAtteintReel = n
   return analyse;
 };
 /* Écrase tout faux chiffre / fausse phrase que l'IA écrirait quand même */
-const nettoyerTexteAnalyse = (texte, { score, seuil, numeroTentative, nbSorties, tempsHorsEcran, seuilAtteint, dureeSecondes }) => {
+const nettoyerTexteAnalyse = (texte, { score, seuil, numeroTentative, nbSorties, tempsHorsEcran, seuilAtteint }) => {
   let t = String(texte || "");
   if (seuilAtteint === true) {
     t = t.replace(/[^.]*en dessous du seuil[^.]*\.\s*/gi, "")
@@ -765,23 +758,6 @@ const nettoyerTexteAnalyse = (texte, { score, seuil, numeroTentative, nbSorties,
     t = t
       .replace(/aucune sortie( d'[ée]cran)?/gi, `${nbSorties} sortie(s) d'écran`)
       .replace(/pas de sortie( d'[ée]cran)?/gi, `${nbSorties} sortie(s) d'écran`);
-  }
-  const duree = nombreValide(dureeSecondes);
-  if (duree !== null) {
-    const dureeFormatee = formaterDuree(duree);
-    t = t
-      .replace(/(\d+)\s*(?:s|secondes?)\s*(?:<|>|<=|>=|≤|≥)\s*\d+\s*(?:min|minutes?)/gi, dureeFormatee)
-      .replace(/\(\s*([^)]*?(?:<|>|≤|≥)[^)]*?)\)/g, (m, dedans) =>
-        /\d+\s*(?:s|min)/i.test(dedans) ? `(${dureeFormatee})` : m);
-    if (duree >= 60) {
-      t = t
-        .replace(/en moins d['’]une minute/gi, `en ${dureeFormatee}`)
-        .replace(/moins d['’]une minute/gi, dureeFormatee)
-        .replace(/inf[ée]rieure? à (?:1|une) minute/gi, `de ${dureeFormatee}`);
-    }
-    if (duree < 60) {
-      t = t.replace(/plus d['’]une minute/gi, dureeFormatee);
-    }
   }
   return t
     .replace(/(\d+(?:[.,]\d+)?)\s*%/g, (m, n) => {
@@ -802,7 +778,7 @@ exports.analyserTentativeIA = async (req, res) => {
     const idTentative = Number(req.params?.id || req.body?.idTentative);
     if (!Number.isInteger(idTentative) || idTentative < 1) return res.status(400).json({ message: "Identifiant de tentative invalide." });
     const forcer = req.body?.forcer === true || req.query?.forcer === "true";
-    const cleCache = `${idTentative}:final-v9`;
+    const cleCache = `${idTentative}:final-v8`;
     if (!forcer && cacheAnalyseTentative.has(cleCache))
       return res.json({ success: true, ...cacheAnalyseTentative.get(cleCache), cache: true });
 
@@ -853,7 +829,6 @@ LOGIQUE OBLIGATOIRE, DANS CET ORDRE :
 3. PÉDAGOGIE : points forts, notions ratées, actions.
 - Le score donné est le score officiel. INTERDICTION de le contester, de parler d'erreur de calcul, ou de donner un autre pourcentage de réussite.
 - Le temps hors écran EST la durée totale des sorties d'écran : mêmes événements. INTERDICTION d'écrire une sortie de X secondes puis "aucun temps hors écran".
-- DURÉE : écris-la exactement comme fournie, ex "1 min 04 s". INTERDICTION d'écrire une comparaison ou inégalité de durée du type "64s < 1min", ni "en moins d'une minute" si ce n'est pas fourni tel quel.
 - pointsForts : uniquement des faits vrais d'après les chiffres donnés. Si sorties > 0, jamais "pas de sortie" ni "pas de temps hors écran".
 - scoreRisque = entier 0 à 100. Une sortie d'écran seule ne prouve pas une triche, croise tout.
 - Tu recommandes, le formateur décide.
@@ -876,7 +851,7 @@ FORMATION : ${contexte.formation?.titre || "—"} / MODULE : ${contexte.moduleIn
 TENTATIVE ANALYSÉE ${numeroTentative ? `(quiz terminé n°${numeroTentative} sur ${nbQuizFinis} avant l'obtention du certificat)` : "(non comptée dans les quiz finis avant le certificat, ne lui donne aucun numéro de fois)"}
 - Statut : ${contexte.tentative.statut} / surveillance : ${contexte.tentative.statutSurveillance}
 - Score officiel : ${scoreCalcule}% | résultat : ${resultatReel}
-- Durée réelle : ${contexte.dureeSecondes !== null ? `${contexte.dureeSecondes} secondes, soit ${formaterDuree(contexte.dureeSecondes)}` : "inconnue"}
+- Durée réelle : ${contexte.dureeSecondes !== null ? contexte.dureeSecondes + " secondes" : "inconnue"}
 - Sorties d'écran : ${nbSortiesEffectif} | temps hors écran TOTAL : ${tempsHorsEcranEffectif} secondes (durée de ces sorties, mêmes événements)
 - Début : ${contexte.tentative.dateDebut || "—"} | Fin : ${contexte.tentative.dateFin || "—"}
 
@@ -899,7 +874,6 @@ ${details.map((d, i) => `${i + 1}. [${d.correct ? "✅" : "❌"}] ${d.enonce}\n 
     const nettoyer = (t) => nettoyerTexteAnalyse(t, {
       score: scoreCalcule, seuil: seuilReussite, numeroTentative,
       nbSorties: nbSortiesEffectif, tempsHorsEcran: tempsHorsEcranEffectif, seuilAtteint,
-      dureeSecondes: contexte.dureeSecondes,
     });
     const analyse = {
       resume: nettoyer(a.resume),
