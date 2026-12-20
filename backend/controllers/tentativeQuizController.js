@@ -3,17 +3,7 @@ const crypto = require("crypto");
 const { db, obtenirIdUtilisateur } = require("./utilsController");
 const sequelize = require("../config/database");
 const ActiviteTentative = require("../models/ActiviteTentative");
-const Module = db.Module;
-const Formation = db.Formation;
-const Question = db.Question;
-const Reponse = db.Reponse;
-const TentativeQuiz = db.TentativeQuiz;
-const ReponseApprenant = db.ReponseApprenant;
-const Evaluation = db.Evaluation;
-const SuiviFormation = db.SuiviFormation;
-const SuiviModule = db.SuiviModule;
-const Utilisateur = db.Utilisateur;
-const Certificat = db.Certificat;
+const { Quiz, Module, Formation, Question, Reponse, TentativeQuiz, ReponseApprenant, Evaluation, SuiviFormation, SuiviModule, Utilisateur, Certificat } = db;
 
 // Colonnes DB tentativequiz :
 // idTentative, idApprenant, codeQuiz, dateTentative, score,
