@@ -10,6 +10,7 @@ const {
   genererCertificat,
   modifierStatutCertificat,
   telechargerCertificatPDF,
+  telechargerCertificatImage,
   verifierCertificatPublic
 } = require("../controllers/certificatController");
 
@@ -20,6 +21,8 @@ router.use(authMiddleware);
 router.get("/", obtenirCertificats);
 
 router.get("/:id/pdf", telechargerCertificatPDF);
+
+router.get("/:id/image", telechargerCertificatImage);
 
 router.get("/:id", obtenirCertificat);
 

@@ -486,11 +486,152 @@ exports.telechargerCertificatPDF = async (req, res) => {
 };
 
 // =====================================================
-// ✅ AJOUT — VÉRIFICATION PUBLIQUE DU QR
-// GET /certificats/verify/:numero
-// PAS DE TOKEN — le téléphone qui scanne n'est pas connecté
-// Ne change rien aux autres fonctions
+// ✅ AJOUT — TÉLÉCHARGER LE CERTIFICAT EN IMAGE
+// GET /certificats/:id/image
+// Même dessin EXACT que le PDF (mêmes coordonnées A4 paysage
+// 842x595, mêmes couleurs, signature, QR, tampon), en SVG :
+// image nette à tous les zooms, aucun package à installer.
+// À coller AVANT exports.verifierCertificatPublic
 // =====================================================
+function echapperXml(texte) {
+  return String(texte || "")
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;").replace(/'/g, "&apos;");
+}
+
+exports.telechargerCertificatImage = async (req, res) => {
+  try {
+    const role = obtenirRole(req);
+    const idUtilisateur = obtenirIdUtilisateur(req);
+    const idCertificat = Number(req.params.id);
+    if (!estApprenant(role)) return res.status(403).json({ message: "Accès réservé aux apprenants." });
+    if (!idUtilisateur) return res.status(401).json({ message: "Utilisateur non authentifié." });
+    if (!Number.isInteger(idCertificat) || idCertificat <= 0) return res.status(400).json({ message: "Identifiant de certificat invalide." });
+
+    const certificat = await Certificat.findOne({
+      where: { idCertificat, idApprenant: idUtilisateur },
+      include: [
+        { model: Formation, as: "formation" },
+        { model: Utilisateur, as: "apprenant" },
+        { model: Utilisateur, as: "formateur" }
+      ]
+    });
+    if (!certificat) return res.status(404).json({ message: "Certificat introuvable." });
+    if (certificat.statutCertificat !== "validee") {
+      return res.status(403).json({
+        message: certificat.statutCertificat === "annulee"
+          ? "Cette demande de certificat a été annulée."
+          : "Votre certificat doit d'abord être validé par le formateur."
+      });
+    }
+
+    const nomApprenant = echapperXml(obtenirNomComplet(certificat.apprenant, "Apprenant"));
+    const nomFormateur = echapperXml(obtenirNomComplet(certificat.formateur, "Formateur"));
+    const titreFormation = echapperXml(certificat.formation?.titre || "Formation LearningPro");
+    const dateObtention = certificat.dateObtention
+      ? new Date(certificat.dateObtention).toLocaleDateString("fr-FR", { day: "2-digit", month: "long", year: "numeric" })
+      : "Non disponible";
+    const numero = echapperXml(certificat.numeroCertificat);
+
+    const urlVerification = `https://gestioncertification-frontend.onrender.com/verify/${certificat.numeroCertificat}`;
+    let qrDataUrl = "";
+    try {
+      qrDataUrl = await QRCode.toDataURL(urlVerification, {
+        errorCorrectionLevel: "M", margin: 1, width: 220,
+        color: { dark: "#1c1e21", light: "#ffffff" }
+      });
+    } catch (e) { console.error("Erreur QR :", e); }
+
+    const ARDOISE = "#4a6b8a", ARDOISE_FONCE = "#3d5a73", ARDOISE_CLAIR = "#c9d4e0";
+    const FOND = "#fbfcfd", GRIS = "#65676b", GRIS_FONCE = "#1c1e21", OR = "#b8975a";
+    const W = 842, H = 595, basY = 412, sigX = 70;
+    const qrX = W / 2 - 34, qrY = basY - 4;
+    const tamponCX = W - 155, tamponCY = basY + 30;
+    const SANS = "Helvetica, Arial, sans-serif";
+    const SERIF = "'Times New Roman', Times, serif";
+
+    // Même signature manuscrite que dessinerSignature(), en chemin SVG
+    const sx = sigX + 10, sy = basY;
+    const signature = `
+      <path d="M ${sx} ${sy + 18}
+        C ${sx + 8} ${sy - 12}, ${sx + 22} ${sy - 18}, ${sx + 28} ${sy + 4}
+        C ${sx + 32} ${sy + 14}, ${sx + 22} ${sy + 22}, ${sx + 14} ${sy + 12}
+        C ${sx + 10} ${sy + 6}, ${sx + 18} ${sy + 2}, ${sx + 26} ${sy + 8}
+        M ${sx + 28} ${sy + 8}
+        C ${sx + 38} ${sy + 2}, ${sx + 44} ${sy + 12}, ${sx + 52} ${sy + 6}
+        C ${sx + 58} ${sy + 2}, ${sx + 62} ${sy + 10}, ${sx + 68} ${sy + 8}
+        C ${sx + 76} ${sy + 4}, ${sx + 82} ${sy + 12}, ${sx + 90} ${sy + 6}
+        C ${sx + 98} ${sy + 2}, ${sx + 104} ${sy + 12}, ${sx + 112} ${sy + 10}
+        M ${sx + 6} ${sy + 26}
+        C ${sx + 40} ${sy + 32}, ${sx + 90} ${sy + 30}, ${sx + 122} ${sy + 22}
+        C ${sx + 130} ${sy + 20}, ${sx + 132} ${sy + 24}, ${sx + 128} ${sy + 26}
+        M ${sx + 128} ${sy + 14} L ${sx + 130} ${sy + 16}"
+        fill="none" stroke="${ARDOISE_FONCE}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>`;
+
+    const svg = `<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
+     width="1684" height="1190" viewBox="0 0 ${W} ${H}">
+  <rect x="0" y="0" width="${W}" height="${H}" fill="${FOND}"/>
+  <rect x="18" y="18" width="${W - 36}" height="${H - 36}" fill="none" stroke="${ARDOISE}" stroke-width="2.2"/>
+  <rect x="26" y="26" width="${W - 52}" height="${H - 52}" fill="none" stroke="${OR}" stroke-width="0.6"/>
+  <g fill="none" stroke="${OR}" stroke-width="1.4">
+    <path d="M 34 48 L 34 34 L 48 34"/>
+    <path d="M ${W - 48} 34 L ${W - 34} 34 L ${W - 34} 48"/>
+    <path d="M 34 ${H - 48} L 34 ${H - 34} L 48 ${H - 34}"/>
+    <path d="M ${W - 48} ${H - 34} L ${W - 34} ${H - 34} L ${W - 34} ${H - 48}"/>
+  </g>
+
+  <rect x="52" y="42" width="28" height="28" fill="${ARDOISE}"/>
+  <text x="66" y="64" text-anchor="middle" font-family="${SANS}" font-weight="bold" font-size="17" fill="#ffffff">L</text>
+  <text x="88" y="63" font-family="${SANS}" font-weight="bold" font-size="15" fill="${GRIS_FONCE}">LearningPro</text>
+  <text x="${W - 50}" y="59" text-anchor="end" font-family="${SANS}" font-size="9" fill="${GRIS}">N° ${numero}</text>
+  <line x1="52" y1="82" x2="${W - 52}" y2="82" stroke="${ARDOISE_CLAIR}" stroke-width="0.6"/>
+
+  <text x="${W / 2}" y="113" text-anchor="middle" font-family="${SANS}" font-weight="bold" font-size="11" letter-spacing="3" fill="${OR}">CERTIFICAT DE REUSSITE</text>
+  <text x="${W / 2}" y="164" text-anchor="middle" font-family="${SERIF}" font-weight="bold" font-size="44" fill="${ARDOISE_FONCE}">Certificat</text>
+
+  <text x="${W / 2}" y="204" text-anchor="middle" font-family="${SANS}" font-style="italic" font-size="12" fill="${GRIS}">Ce certificat est decerne a</text>
+  <text x="${W / 2}" y="242" text-anchor="middle" font-family="${SERIF}" font-weight="bold" font-size="30" fill="${GRIS_FONCE}">${nomApprenant}</text>
+  <line x1="${W / 2 - 45}" y1="258" x2="${W / 2 + 45}" y2="258" stroke="${OR}" stroke-width="1.8"/>
+
+  <text x="${W / 2}" y="288" text-anchor="middle" font-family="${SANS}" font-size="12" fill="${GRIS}">Pour avoir reussi avec succes la formation</text>
+  <text x="${W / 2}" y="318" text-anchor="middle" font-family="${SANS}" font-weight="bold" font-size="20" fill="${ARDOISE_FONCE}">${titreFormation}</text>
+
+  ${signature}
+  <line x1="${sigX + 10}" y1="${basY + 34}" x2="${sigX + 180}" y2="${basY + 34}" stroke="${GRIS}" stroke-width="0.8"/>
+  <text x="${sigX + 95}" y="${basY + 50}" text-anchor="middle" font-family="${SANS}" font-weight="bold" font-size="10" fill="${GRIS_FONCE}">${nomFormateur}</text>
+  <text x="${sigX + 95}" y="${basY + 63}" text-anchor="middle" font-family="${SANS}" font-size="9" fill="${GRIS}">Formateur</text>
+  <text x="${sigX}" y="${basY + 77}" font-family="${SANS}" font-size="9" fill="${GRIS}">Date d'obtention : ${echapperXml(dateObtention)}</text>
+
+  ${qrDataUrl ? `<rect x="${qrX - 4}" y="${qrY - 4}" width="76" height="76" fill="#ffffff" stroke="${ARDOISE_CLAIR}" stroke-width="0.6"/>
+  <image x="${qrX}" y="${qrY}" width="68" height="68" xlink:href="${qrDataUrl}"/>` : ""}
+  <text x="${W / 2}" y="${qrY + 83}" text-anchor="middle" font-family="${SANS}" font-weight="bold" font-size="7" fill="${ARDOISE}">SCANNEZ POUR VERIFIER</text>
+  <text x="${W / 2}" y="${qrY + 94}" text-anchor="middle" font-family="${SANS}" font-size="6.5" fill="${GRIS}">${echapperXml(urlVerification)}</text>
+
+  <circle cx="${tamponCX}" cy="${tamponCY}" r="50" fill="none" stroke="${ARDOISE}" stroke-width="2"/>
+  <circle cx="${tamponCX}" cy="${tamponCY}" r="43" fill="none" stroke="${OR}" stroke-width="0.6"/>
+  <g transform="rotate(-12 ${tamponCX} ${tamponCY})" text-anchor="middle">
+    <text x="${tamponCX}" y="${tamponCY - 12}" font-family="${SANS}" font-weight="bold" font-size="8" fill="${ARDOISE}">LEARNING PRO</text>
+    <text x="${tamponCX}" y="${tamponCY + 10}" font-family="${SANS}" font-weight="bold" font-size="16" fill="${ARDOISE_FONCE}">Valide</text>
+    <text x="${tamponCX}" y="${tamponCY + 20}" font-family="${SANS}" font-size="7" fill="${ARDOISE}">FIN DE FORMATION</text>
+    <text x="${tamponCX}" y="${tamponCY + 32}" font-family="${SANS}" font-size="8" fill="${OR}">★  ★  ★</text>
+  </g>
+
+  <text x="${W / 2}" y="${H - 40}" text-anchor="middle" font-family="${SANS}" font-weight="bold" font-size="8.5" letter-spacing="1" fill="${ARDOISE}">LEARNING PRO  •  APPRENDRE ET REUSSIR</text>
+</svg>`;
+
+    res.setHeader("Content-Type", "image/svg+xml; charset=utf-8");
+    res.setHeader("Content-Disposition", `attachment; filename="Certificat-LearningPro-${certificat.idCertificat}.svg"`);
+    res.send(svg);
+
+    await enregistrerActivite(req, { action: "Téléchargement certificat image", description: `Certificat image téléchargé : n° ${certificat.numeroCertificat} — formation « ${certificat.formation?.titre || ""} »`, typeAction: "certificat" });
+  } catch (error) {
+    console.error("Erreur génération certificat image :", error);
+    if (!res.headersSent) return res.status(500).json({ message: "Impossible de générer le certificat en image." });
+    res.end();
+  }
+};
+
 exports.verifierCertificatPublic = async (req, res) => {
   try {
     const numero = String(req.params.numero || "").trim();
