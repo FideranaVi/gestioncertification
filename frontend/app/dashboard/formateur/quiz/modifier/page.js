@@ -1,4 +1,3 @@
-
 "use client";
 
 import { Suspense, useEffect, useState } from "react";
@@ -11,46 +10,44 @@ const API = obtenirApiFormateur();
 
 function token() {
   if (typeof window === "undefined") return null;
-
-  return (
-    localStorage.getItem("token") ||
-    sessionStorage.getItem("token")
-  );
+  return localStorage.getItem("token") || sessionStorage.getItem("token");
 }
 
 async function requete(url, options = {}) {
   const jwt = token();
+  if (!jwt) throw new Error("Votre session a expiré. Veuillez vous reconnecter.");
 
-  if (!jwt) {
-    throw new Error("Votre session a expiré. Veuillez vous reconnecter.");
-  }
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 20000);
 
-  const response = await fetch(`${API}${url}`, {
-    ...options,
-    headers: {
-      Authorization: `Bearer ${jwt}`,
-      "Content-Type": "application/json",
-      ...options.headers,
-    },
-    cache: "no-store",
-  });
+  try {
+    const response = await fetch(`${API}${url}`, {
+      ...options,
+      signal: options.signal || controller.signal,
+      headers: {
+        Authorization: `Bearer ${jwt}`,
+        "Content-Type": "application/json",
+        ...options.headers,
+      },
+      cache: "no-store",
+    });
 
-  const texte = await response.text().catch(() => "");
-  let data = {};
-
-  if (texte) {
-    try {
-      data = JSON.parse(texte);
-    } catch {
-      data = { message: texte };
+    const texte = await response.text().catch(() => "");
+    let data = {};
+    if (texte) {
+      try { data = JSON.parse(texte); }
+      catch { data = { message: texte }; }
     }
+    if (!response.ok) throw new Error(data.message || data.erreur || "Une erreur est survenue.");
+    return data;
+  } catch (e) {
+    if (e.name === "AbortError" && !options.signal) {
+      throw new Error("Le serveur met trop de temps à répondre. Réessaie.");
+    }
+    throw e;
+  } finally {
+    clearTimeout(timeout);
   }
-
-  if (!response.ok) {
-    throw new Error(data.message || data.erreur || "Une erreur est survenue.");
-  }
-
-  return data;
 }
 
 function extraireListe(data, cle) {
@@ -63,17 +60,12 @@ function extraireListe(data, cle) {
 
 function extraireIdentifiant(data, champs) {
   const sources = [data, data?.question, data?.reponse, data?.donnees, data?.data];
-
   for (const source of sources) {
     if (!source || typeof source !== "object") continue;
-
     for (const champ of champs) {
-      if (source[champ] !== undefined && source[champ] !== null) {
-        return source[champ];
-      }
+      if (source[champ] !== undefined && source[champ] !== null) return source[champ];
     }
   }
-
   return null;
 }
 
@@ -93,50 +85,26 @@ function nouvelleQuestion() {
 
 function normaliserReponse(reponse) {
   const valeur = reponse.esCorrect ?? reponse.estCorrecte;
-
   return {
     numReponse: reponse.numReponse ?? reponse.idReponse ?? null,
     libelle: reponse.libelle || "",
-    esCorrect:
-      valeur === true ||
-      valeur === 1 ||
-      valeur === "1" ||
-      valeur === "true",
+    esCorrect: valeur === true || valeur === 1 || valeur === "1" || valeur === "true",
   };
 }
 
 function normaliserQuestion(question) {
   const typeQuestion = question.typeQuestion || "choix_multiple";
-
   let reponses = (question.reponses || []).map(normaliserReponse);
 
   if (typeQuestion === "vrai_faux") {
-    const vrai = reponses.find(
-      (reponse) => reponse.libelle.trim().toLowerCase() === "vrai"
-    );
-
-    const faux = reponses.find(
-      (reponse) => reponse.libelle.trim().toLowerCase() === "faux"
-    );
-
+    const vrai = reponses.find(r => r.libelle.trim().toLowerCase() === "vrai");
+    const faux = reponses.find(r => r.libelle.trim().toLowerCase() === "faux");
     reponses = [
-      vrai || {
-        numReponse: null,
-        libelle: "Vrai",
-        esCorrect: false,
-      },
-      faux || {
-        numReponse: null,
-        libelle: "Faux",
-        esCorrect: false,
-      },
+      vrai || { numReponse: null, libelle: "Vrai", esCorrect: false },
+      faux || { numReponse: null, libelle: "Faux", esCorrect: false },
     ];
-
-    if (reponses.filter((reponse) => reponse.esCorrect).length > 1) {
-      reponses = reponses.map((reponse, index) => ({
-        ...reponse,
-        esCorrect: index === 0,
-      }));
+    if (reponses.filter(r => r.esCorrect).length > 1) {
+      reponses = reponses.map((r, i) => ({ ...r, esCorrect: i === 0 }));
     }
   }
 
@@ -152,80 +120,19 @@ function normaliserQuestion(question) {
 
 function Icon({ name, size = 20 }) {
   const icons = {
-    back: (
-      <g>
-        <path d="m15 18-6-6 6-6" />
-        <path d="M20 12H9" />
-      </g>
-    ),
-    plus: (
-      <g>
-        <path d="M12 5v14M5 12h14" />
-      </g>
-    ),
-    trash: (
-      <g>
-        <path d="M3 6h18M8 6V4h8v2" />
-        <path d="m19 6-1 14H6L5 6" />
-        <path d="M10 11v5M14 11v5" />
-      </g>
-    ),
-    check: (
-      <g>
-        <path d="m5 12 4 4L19 6" />
-      </g>
-    ),
-    alert: (
-      <g>
-        <path d="m10.3 3.9-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.7-3.1l-8-14a2 2 0 0 0-3.4 0Z" />
-        <path d="M12 9v4M12 17h.01" />
-      </g>
-    ),
-    quiz: (
-      <g>
-        <path d="M8 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8l-5-5H8Z" />
-        <path d="M14 3v6h7M8 13h8M8 17h6" />
-      </g>
-    ),
-    book: (
-      <g>
-        <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
-        <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z" />
-      </g>
-    ),
-    clock: (
-      <g>
-        <circle cx="12" cy="12" r="9" />
-        <path d="M12 7v5l3 2" />
-      </g>
-    ),
-    target: (
-      <g>
-        <circle cx="12" cy="12" r="9" />
-        <circle cx="12" cy="12" r="5" />
-        <circle cx="12" cy="12" r="1" />
-      </g>
-    ),
-    info: (
-      <g>
-        <circle cx="12" cy="12" r="9" />
-        <path d="M12 11v5M12 8h.01" />
-      </g>
-    ),
+    back: (<g><path d="m15 18-6-6 6-6" /><path d="M20 12H9" /></g>),
+    plus: (<g><path d="M12 5v14M5 12h14" /></g>),
+    trash: (<g><path d="M3 6h18M8 6V4h8v2" /><path d="m19 6-1 14H6L5 6" /><path d="M10 11v5M14 11v5" /></g>),
+    check: (<g><path d="m5 12 4 4L19 6" /></g>),
+    alert: (<g><path d="m10.3 3.9-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.7-3.1l-8-14a2 2 0 0 0-3.4 0Z" /><path d="M12 9v4M12 17h.01" /></g>),
+    quiz: (<g><path d="M8 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8l-5-5H8Z" /><path d="M14 3v6h7M8 13h8M8 17h6" /></g>),
+    book: (<g><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" /><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z" /></g>),
+    clock: (<g><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></g>),
+    target: (<g><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="5" /><circle cx="12" cy="12" r="1" /></g>),
+    info: (<g><circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 8h.01" /></g>),
   };
-
   return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       {icons[name] || icons.quiz}
     </svg>
   );
@@ -238,37 +145,23 @@ function ModifierQuizContent() {
   const [idQuiz, setIdQuiz] = useState("");
   const [formations, setFormations] = useState([]);
   const [quizInitial, setQuizInitial] = useState(null);
-
   const [numFormation, setNumFormation] = useState("");
   const [nomQuiz, setNomQuiz] = useState("");
   const [descriptionQuiz, setDescriptionQuiz] = useState("");
   const [duree, setDuree] = useState("30");
   const [seuilReussite, setSeuilReussite] = useState("50");
-
   const [questions, setQuestions] = useState([]);
-
   const [chargement, setChargement] = useState(true);
   const [enregistrement, setEnregistrement] = useState(false);
+  const [progression, setProgression] = useState("");
+  const [termine, setTermine] = useState(false);
   const [erreur, setErreur] = useState("");
   const [succes, setSucces] = useState("");
 
-  const formationSelectionnee = formations.find(
-    (formation) =>
-      String(formation.numFormation) === String(numFormation)
-  );
-
+  const formationSelectionnee = formations.find(f => String(f.numFormation) === String(numFormation));
   const nombreQuestions = questions.length;
-
-  const nombreReponses = questions.reduce(
-    (total, question) => total + question.reponses.length,
-    0
-  );
-
-  const nombreBonnesReponses = questions.reduce(
-    (total, question) =>
-      total + question.reponses.filter((reponse) => reponse.esCorrect).length,
-    0
-  );
+  const nombreReponses = questions.reduce((t, q) => t + q.reponses.length, 0);
+  const nombreBonnesReponses = questions.reduce((t, q) => t + q.reponses.filter(r => r.esCorrect).length, 0);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -276,343 +169,156 @@ function ModifierQuizContent() {
 
     async function chargerDonnees() {
       try {
-        if (!token()) {
-          router.replace("/connexion");
-          return;
-        }
-
-        const id =
-          searchParams.get("id") ||
-          searchParams.get("codeQuiz");
-
-        if (!id) {
-          throw new Error("Identifiant du quiz manquant dans l'adresse.");
-        }
+        if (!token()) { router.replace("/connexion"); return; }
+        const id = searchParams.get("id") || searchParams.get("codeQuiz");
+        if (!id) throw new Error("Identifiant du quiz manquant dans l'adresse.");
 
         const [quizData, formationsData] = await Promise.all([
-          requete(`/quiz/${encodeURIComponent(id)}`, {
-            signal: controller.signal,
-          }),
-          requete("/formations", {
-            signal: controller.signal,
-          }),
+          requete(`/quiz/${encodeURIComponent(id)}`, { signal: controller.signal }),
+          requete("/formations", { signal: controller.signal }),
         ]);
-
         if (!actif || controller.signal.aborted) return;
 
         const quiz = quizData.quiz || quizData;
+        if (!quiz.codeQuiz) throw new Error("Les informations du quiz sont introuvables.");
 
-        if (!quiz.codeQuiz) {
-          throw new Error("Les informations du quiz sont introuvables.");
-        }
+        setFormations(extraireListe(formationsData, "formations"));
 
-        const listeFormations = extraireListe(
-          formationsData,
-          "formations"
-        );
-
-        setFormations(listeFormations);
-
-        let formationId =
-          quiz.numFormation ||
-          quiz.formation?.numFormation ||
-          quiz.Formation?.numFormation ||
-          "";
+        let formationId = quiz.numFormation || quiz.formation?.numFormation || quiz.Formation?.numFormation || "";
 
         if (!formationId && quiz.codeModule) {
-          const modulesData = await requete("/modules", {
-            signal: controller.signal,
-          });
-
+          const modulesData = await requete("/modules", { signal: controller.signal });
           if (!actif || controller.signal.aborted) return;
-
           const modules = extraireListe(modulesData, "modules");
-
-          const moduleAssocie = modules.find(
-            (module) =>
-              Number(module.codeModule) === Number(quiz.codeModule)
-          );
-
-          formationId =
-            moduleAssocie?.numFormation ||
-            moduleAssocie?.formation?.numFormation ||
-            "";
+          const moduleAssocie = modules.find(m => Number(m.codeModule) === Number(quiz.codeModule));
+          formationId = moduleAssocie?.numFormation || moduleAssocie?.formation?.numFormation || "";
         }
 
         setIdQuiz(String(quiz.codeQuiz));
         setQuizInitial(quiz);
         setNumFormation(formationId ? String(formationId) : "");
-
         setNomQuiz(quiz.nomQuiz || "");
         setDescriptionQuiz(quiz.descriptionQuiz || "");
         setDuree(String(quiz.duree || 30));
         setSeuilReussite(String(quiz.seuilReussite ?? 50));
-
         setQuestions((quiz.questions || []).map(normaliserQuestion));
       } catch (error) {
-        if (actif && error?.name !== "AbortError") {
-          setErreur(error.message);
-        }
+        if (actif && error?.name !== "AbortError") setErreur(error.message);
       } finally {
-        if (actif && !controller.signal.aborted) {
-          setChargement(false);
-        }
+        if (actif && !controller.signal.aborted) setChargement(false);
       }
     }
 
     chargerDonnees();
-
-    return () => {
-      actif = false;
-      controller.abort();
-    };
+    return () => { actif = false; controller.abort(); };
   }, [router, searchParams]);
 
   function modifierQuestion(index, champ, valeur) {
-    setQuestions((current) =>
-      current.map((question, i) =>
-        i === index ? { ...question, [champ]: valeur } : question
-      )
-    );
+    setQuestions(current => current.map((q, i) => i === index ? { ...q, [champ]: valeur } : q));
   }
 
   function modifierReponse(indexQuestion, indexReponse, champ, valeur) {
-    setQuestions((current) =>
-      current.map((question, i) => {
-        if (i !== indexQuestion) return question;
-
-        if (
-          question.typeQuestion === "vrai_faux" &&
-          champ === "esCorrect"
-        ) {
-          return {
-            ...question,
-            reponses: question.reponses.map((reponse, j) => ({
-              ...reponse,
-              esCorrect: j === indexReponse ? valeur : false,
-            })),
-          };
-        }
-
-        return {
-          ...question,
-          reponses: question.reponses.map((reponse, j) =>
-            j === indexReponse
-              ? { ...reponse, [champ]: valeur }
-              : reponse
-          ),
-        };
-      })
-    );
+    setQuestions(current => current.map((question, i) => {
+      if (i !== indexQuestion) return question;
+      if (question.typeQuestion === "vrai_faux" && champ === "esCorrect") {
+        return { ...question, reponses: question.reponses.map((r, j) => ({ ...r, esCorrect: j === indexReponse ? valeur : false })) };
+      }
+      return { ...question, reponses: question.reponses.map((r, j) => j === indexReponse ? { ...r, [champ]: valeur } : r) };
+    }));
   }
 
   function changerTypeQuestion(index, type) {
-    setQuestions((current) =>
-      current.map((question, i) => {
-        if (i !== index || question.typeQuestion === type) return question;
-
-        if (type === "vrai_faux") {
-          const ancienneCorrecte = question.reponses.find(
-            (reponse) => reponse.esCorrect
-          );
-
-          const choixCorrect = ancienneCorrecte
-            ? ancienneCorrecte.libelle.trim().toLowerCase()
-            : "";
-
-          return {
-            ...question,
-            typeQuestion: "vrai_faux",
-            reponses: [
-              {
-                numReponse: null,
-                libelle: "Vrai",
-                esCorrect: choixCorrect === "vrai",
-              },
-              {
-                numReponse: null,
-                libelle: "Faux",
-                esCorrect: choixCorrect === "faux",
-              },
-            ],
-          };
-        }
-
+    setQuestions(current => current.map((question, i) => {
+      if (i !== index || question.typeQuestion === type) return question;
+      if (type === "vrai_faux") {
+        const ancienneCorrecte = question.reponses.find(r => r.esCorrect);
+        const choixCorrect = ancienneCorrecte ? ancienneCorrecte.libelle.trim().toLowerCase() : "";
         return {
-          ...question,
-          typeQuestion: "choix_multiple",
+          ...question, typeQuestion: "vrai_faux",
           reponses: [
-            {
-              numReponse: null,
-              libelle: "",
-              esCorrect: false,
-            },
-            {
-              numReponse: null,
-              libelle: "",
-              esCorrect: false,
-            },
+            { numReponse: null, libelle: "Vrai", esCorrect: choixCorrect === "vrai" },
+            { numReponse: null, libelle: "Faux", esCorrect: choixCorrect === "faux" },
           ],
         };
-      })
-    );
-
+      }
+      return {
+        ...question, typeQuestion: "choix_multiple",
+        reponses: [
+          { numReponse: null, libelle: "", esCorrect: false },
+          { numReponse: null, libelle: "", esCorrect: false },
+        ],
+      };
+    }));
     setErreur("");
   }
 
   function ajouterQuestion() {
-    setQuestions((current) => [...current, nouvelleQuestion()]);
+    setQuestions(current => [...current, nouvelleQuestion()]);
     setErreur("");
   }
 
   function supprimerQuestion(index) {
-    if (questions.length <= 1) {
-      setErreur("Le quiz doit contenir au moins une question.");
-      return;
-    }
-
-    setQuestions((current) => current.filter((_, i) => i !== index));
+    if (questions.length <= 1) { setErreur("Le quiz doit contenir au moins une question."); return; }
+    setQuestions(current => current.filter((_, i) => i !== index));
     setErreur("");
   }
 
   function ajouterReponse(indexQuestion) {
-    setQuestions((current) =>
-      current.map((question, i) => {
-        if (i !== indexQuestion) return question;
-        if (question.typeQuestion === "vrai_faux") return question;
-
-        return {
-          ...question,
-          reponses: [
-            ...question.reponses,
-            {
-              numReponse: null,
-              libelle: "",
-              esCorrect: false,
-            },
-          ],
-        };
-      })
-    );
+    setQuestions(current => current.map((question, i) => {
+      if (i !== indexQuestion || question.typeQuestion === "vrai_faux") return question;
+      return { ...question, reponses: [...question.reponses, { numReponse: null, libelle: "", esCorrect: false }] };
+    }));
   }
 
   function supprimerReponse(indexQuestion, indexReponse) {
-    setQuestions((current) =>
-      current.map((question, i) => {
-        if (i !== indexQuestion) return question;
-        if (question.typeQuestion === "vrai_faux") return question;
-        if (question.reponses.length <= 2) return question;
-
-        return {
-          ...question,
-          reponses: question.reponses.filter(
-            (_, j) => j !== indexReponse
-          ),
-        };
-      })
-    );
+    setQuestions(current => current.map((question, i) => {
+      if (i !== indexQuestion || question.typeQuestion === "vrai_faux" || question.reponses.length <= 2) return question;
+      return { ...question, reponses: question.reponses.filter((_, j) => j !== indexReponse) };
+    }));
   }
 
   function validerFormulaire() {
-    if (!numFormation) {
-      return "Sélectionne une formation pour ce quiz.";
-    }
-
-    if (
-      !formations.some(
-        (formation) =>
-          Number(formation.numFormation) === Number(numFormation)
-      )
-    ) {
-      return "La formation sélectionnée est invalide.";
-    }
-
-    if (!nomQuiz.trim()) {
-      return "Le nom du quiz est obligatoire.";
-    }
-
-    if (!Number.isInteger(Number(duree)) || Number(duree) <= 0) {
-      return "La durée doit être un nombre entier supérieur à zéro.";
-    }
-
-    if (
-      !Number.isFinite(Number(seuilReussite)) ||
-      Number(seuilReussite) < 0 ||
-      Number(seuilReussite) > 100
-    ) {
-      return "Le seuil de réussite doit être compris entre 0 et 100.";
-    }
-
-    if (questions.length === 0) {
-      return "Le quiz doit contenir au moins une question.";
-    }
+    if (!numFormation) return "Sélectionne une formation pour ce quiz.";
+    if (!formations.some(f => Number(f.numFormation) === Number(numFormation))) return "La formation sélectionnée est invalide.";
+    if (!nomQuiz.trim()) return "Le nom du quiz est obligatoire.";
+    if (!Number.isInteger(Number(duree)) || Number(duree) <= 0) return "La durée doit être un nombre entier supérieur à zéro.";
+    if (!Number.isFinite(Number(seuilReussite)) || Number(seuilReussite) < 0 || Number(seuilReussite) > 100) return "Le seuil de réussite doit être compris entre 0 et 100.";
+    if (questions.length === 0) return "Le quiz doit contenir au moins une question.";
 
     for (let i = 0; i < questions.length; i++) {
       const question = questions[i];
-
-      if (!question.enonce.trim()) {
-        return `L'énoncé de la question ${i + 1} est obligatoire.`;
-      }
-
-      if (
-        !Number.isInteger(Number(question.points)) ||
-        Number(question.points) <= 0
-      ) {
-        return `Les points de la question ${i + 1} doivent être supérieurs à zéro.`;
-      }
+      if (!question.enonce.trim()) return `L'énoncé de la question ${i + 1} est obligatoire.`;
+      if (!Number.isInteger(Number(question.points)) || Number(question.points) <= 0) return `Les points de la question ${i + 1} doivent être supérieurs à zéro.`;
 
       if (question.typeQuestion === "vrai_faux") {
-        if (question.reponses.length !== 2) {
-          return `La question ${i + 1} de type Vrai/Faux doit contenir exactement deux réponses.`;
-        }
-
-        const labels = question.reponses.map((reponse) =>
-          reponse.libelle.trim().toLowerCase()
-        );
-
-        if (labels[0] !== "vrai" || labels[1] !== "faux") {
-          return `Les propositions de la question ${i + 1} doivent être Vrai et Faux.`;
-        }
-
-        if (
-          question.reponses.filter((reponse) => reponse.esCorrect).length !== 1
-        ) {
-          return `La question Vrai/Faux ${i + 1} doit avoir une seule bonne réponse.`;
-        }
+        if (question.reponses.length !== 2) return `La question ${i + 1} de type Vrai/Faux doit contenir exactement deux réponses.`;
+        const labels = question.reponses.map(r => r.libelle.trim().toLowerCase());
+        if (labels[0] !== "vrai" || labels[1] !== "faux") return `Les propositions de la question ${i + 1} doivent être Vrai et Faux.`;
+        if (question.reponses.filter(r => r.esCorrect).length !== 1) return `La question Vrai/Faux ${i + 1} doit avoir une seule bonne réponse.`;
       } else {
-        if (question.reponses.length < 2) {
-          return `La question ${i + 1} doit avoir au moins deux réponses.`;
-        }
-
-        if (question.reponses.some((reponse) => !reponse.libelle.trim())) {
-          return `Toutes les réponses de la question ${i + 1} doivent être renseignées.`;
-        }
-
-        if (!question.reponses.some((reponse) => reponse.esCorrect)) {
-          return `Sélectionne au moins une bonne réponse pour la question ${i + 1}.`;
-        }
+        if (question.reponses.length < 2) return `La question ${i + 1} doit avoir au moins deux réponses.`;
+        if (question.reponses.some(r => !r.libelle.trim())) return `Toutes les réponses de la question ${i + 1} doivent être renseignées.`;
+        if (!question.reponses.some(r => r.esCorrect)) return `Sélectionne au moins une bonne réponse pour la question ${i + 1}.`;
       }
     }
-
     return "";
   }
 
   async function enregistrerModifications(event) {
     event.preventDefault();
-
     if (enregistrement) return;
 
-    setErreur("");
-    setSucces("");
+    setErreur(""); setSucces(""); setTermine(false);
 
     const validation = validerFormulaire();
-
     if (validation) {
       setErreur(validation);
+      window.scrollTo({ top: 0, behavior: "smooth" });
       return;
     }
 
     setEnregistrement(true);
+    setProgression("Enregistrement du quiz...");
 
     try {
       await requete(`/quiz/${encodeURIComponent(idQuiz)}`, {
@@ -629,27 +335,17 @@ function ModifierQuizContent() {
       });
 
       const anciennesQuestions = quizInitial.questions || [];
+      const idsActuels = questions.filter(q => q.numQuestion).map(q => Number(q.numQuestion));
 
-      const questionsActuellesIds = questions
-        .filter((question) => question.numQuestion)
-        .map((question) => Number(question.numQuestion));
+      setProgression("Mise à jour des questions...");
 
-      for (const ancienneQuestion of anciennesQuestions) {
-        if (
-          !questionsActuellesIds.includes(
-            Number(ancienneQuestion.numQuestion)
-          )
-        ) {
-          await requete(
-            `/questions/${encodeURIComponent(ancienneQuestion.numQuestion)}`,
-            {
-              method: "DELETE",
-            }
-          );
-        }
-      }
+      await Promise.all(
+        anciennesQuestions
+          .filter(aq => !idsActuels.includes(Number(aq.numQuestion)))
+          .map(aq => requete(`/questions/${encodeURIComponent(aq.numQuestion)}`, { method: "DELETE" }))
+      );
 
-      for (const question of questions) {
+      await Promise.all(questions.map(async (question) => {
         let numQuestion = question.numQuestion;
 
         if (!numQuestion) {
@@ -662,108 +358,74 @@ function ModifierQuizContent() {
               codeQuiz: Number(idQuiz),
             }),
           });
+          numQuestion = extraireIdentifiant(resultat, ["numQuestion", "idQuestion"]);
+          if (numQuestion === null) throw new Error("Impossible de récupérer l'identifiant de la nouvelle question.");
 
-          numQuestion = extraireIdentifiant(resultat, [
-            "numQuestion",
-            "idQuestion",
-          ]);
-
-          if (numQuestion === null) {
-            throw new Error(
-              "Impossible de récupérer l'identifiant de la nouvelle question."
-            );
-          }
-
-          for (const reponse of question.reponses) {
-            await requete(
-              `/questions/${encodeURIComponent(numQuestion)}/reponses`,
-              {
-                method: "POST",
-                body: JSON.stringify({
-                  libelle: reponse.libelle.trim(),
-                  esCorrect: Boolean(reponse.esCorrect),
-                }),
-              }
-            );
-          }
-
-          continue;
+          await Promise.all(question.reponses.map(reponse =>
+            requete(`/questions/${encodeURIComponent(numQuestion)}/reponses`, {
+              method: "POST",
+              body: JSON.stringify({ libelle: reponse.libelle.trim(), esCorrect: Boolean(reponse.esCorrect) }),
+            })
+          ));
+          return;
         }
 
-        await requete(`/questions/${encodeURIComponent(numQuestion)}`, {
-          method: "PUT",
-          body: JSON.stringify({
-            typeQuestion: question.typeQuestion,
-            enonce: question.enonce.trim(),
-            points: Number(question.points),
-          }),
-        });
+        const ancienne = anciennesQuestions.find(q => Number(q.numQuestion) === Number(numQuestion));
 
-        const ancienneQuestion = anciennesQuestions.find(
-          (item) =>
-            Number(item.numQuestion) === Number(question.numQuestion)
+        if (!ancienne || ancienne.enonce !== question.enonce.trim() ||
+            Number(ancienne.points) !== Number(question.points) ||
+            ancienne.typeQuestion !== question.typeQuestion) {
+          await requete(`/questions/${encodeURIComponent(numQuestion)}`, {
+            method: "PUT",
+            body: JSON.stringify({
+              typeQuestion: question.typeQuestion,
+              enonce: question.enonce.trim(),
+              points: Number(question.points),
+            }),
+          });
+        }
+
+        const anciennesReponses = (ancienne?.reponses || []).map(normaliserReponse);
+        const idsReponses = question.reponses.filter(r => r.numReponse).map(r => Number(r.numReponse));
+
+        await Promise.all(
+          anciennesReponses
+            .filter(ar => !idsReponses.includes(Number(ar.numReponse)))
+            .map(ar => requete(`/reponses/${encodeURIComponent(ar.numReponse)}`, { method: "DELETE" }))
         );
 
-        const anciennesReponses = ancienneQuestion?.reponses || [];
-
-        const reponsesActuellesIds = question.reponses
-          .filter((reponse) => reponse.numReponse)
-          .map((reponse) => Number(reponse.numReponse));
-
-        for (const ancienneReponse of anciennesReponses) {
-          if (
-            !reponsesActuellesIds.includes(
-              Number(ancienneReponse.numReponse)
-            )
-          ) {
-            await requete(
-              `/reponses/${encodeURIComponent(ancienneReponse.numReponse)}`,
-              {
-                method: "DELETE",
-              }
-            );
+        await Promise.all(question.reponses.map(async (reponse) => {
+          if (!reponse.numReponse) {
+            return requete(`/questions/${encodeURIComponent(numQuestion)}/reponses`, {
+              method: "POST",
+              body: JSON.stringify({ libelle: reponse.libelle.trim(), esCorrect: Boolean(reponse.esCorrect) }),
+            });
           }
-        }
+          const ancienneRep = anciennesReponses.find(r => Number(r.numReponse) === Number(reponse.numReponse));
+          if (ancienneRep && ancienneRep.libelle === reponse.libelle.trim() &&
+              Boolean(ancienneRep.esCorrect) === Boolean(reponse.esCorrect)) return;
 
-        for (const reponse of question.reponses) {
-          if (reponse.numReponse) {
-            await requete(
-              `/reponses/${encodeURIComponent(reponse.numReponse)}`,
-              {
-                method: "PUT",
-                body: JSON.stringify({
-                  libelle: reponse.libelle.trim(),
-                  esCorrect: Boolean(reponse.esCorrect),
-                }),
-              }
-            );
-          } else {
-            await requete(
-              `/questions/${encodeURIComponent(numQuestion)}/reponses`,
-              {
-                method: "POST",
-                body: JSON.stringify({
-                  libelle: reponse.libelle.trim(),
-                  esCorrect: Boolean(reponse.esCorrect),
-                }),
-              }
-            );
-          }
-        }
-      }
+          return requete(`/reponses/${encodeURIComponent(reponse.numReponse)}`, {
+            method: "PUT",
+            body: JSON.stringify({ libelle: reponse.libelle.trim(), esCorrect: Boolean(reponse.esCorrect) }),
+          });
+        }));
+      }));
 
-      setSucces(
-        "Le quiz final et ses questions ont été modifiés avec succès."
-      );
+      setTermine(true);
+      setProgression("");
+      setSucces("Le quiz final et ses questions ont été modifiés avec succès. Redirection...");
+      window.scrollTo({ top: 0, behavior: "smooth" });
 
+      await new Promise(resolve => setTimeout(resolve, 1500));
       router.push("/dashboard/formateur/quiz");
       router.refresh();
     } catch (error) {
-      setErreur(
-        `${error.message} Certaines modifications précédentes ont peut-être déjà été enregistrées.`
-      );
-    } finally {
+      setErreur(`${error.message} Certaines modifications précédentes ont peut-être déjà été enregistrées.`);
+      window.scrollTo({ top: 0, behavior: "smooth" });
       setEnregistrement(false);
+      setProgression("");
+      setTermine(false);
     }
   }
 
@@ -779,16 +441,9 @@ function ModifierQuizContent() {
   if (!quizInitial) {
     return (
       <main className={styles.page}>
-        <div className={styles.error}>
-          {erreur || "Impossible de charger ce quiz."}
-        </div>
-
-        <Link
-          href="/dashboard/formateur/quiz"
-          className={styles.back}
-        >
-          <Icon name="back" size={18} />
-          Retour aux quiz
+        <div className={styles.error}>{erreur || "Impossible de charger ce quiz."}</div>
+        <Link href="/dashboard/formateur/quiz" className={styles.back}>
+          <Icon name="back" size={18} /> Retour aux quiz
         </Link>
       </main>
     );
@@ -798,43 +453,21 @@ function ModifierQuizContent() {
     <main className={styles.page}>
       <div className={styles.header}>
         <div>
-          <Link
-            href="/dashboard/formateur/quiz"
-            className={styles.back}
-          >
-            <Icon name="back" size={18} />
-            Retour
+          <Link href="/dashboard/formateur/quiz" className={styles.back}>
+            <Icon name="back" size={18} /> Retour
           </Link>
-
-          <span className={styles.eyebrow}>
-            ESPACE FORMATEUR
-          </span>
-
+          <span className={styles.eyebrow}>ESPACE FORMATEUR</span>
           <h1>Modifier le quiz</h1>
-
-          <p>
-            Modifie la formation associée, les informations, les
-            questions et les réponses de ton évaluation.
-          </p>
+          <p>Modifie la formation associée, les informations, les questions et les réponses de ton évaluation.</p>
         </div>
-
-        <div className={styles.headerIcon}>
-          <Icon name="quiz" size={32} />
-        </div>
+        <div className={styles.headerIcon}><Icon name="quiz" size={32} /></div>
       </div>
 
       {erreur && (
         <div className={styles.error} role="alert">
           <Icon name="alert" size={19} />
           <span>{erreur}</span>
-
-          <button
-            type="button"
-            onClick={() => setErreur("")}
-            aria-label="Fermer"
-          >
-            ×
-          </button>
+          <button type="button" onClick={() => setErreur("")} aria-label="Fermer">×</button>
         </div>
       )}
 
@@ -849,53 +482,29 @@ function ModifierQuizContent() {
         <section className={styles.card}>
           <div className={styles.sectionHeading}>
             <div className={styles.sectionIcon}>01</div>
-
             <div>
               <h2>Informations du quiz</h2>
-              <p>
-                Modifie les paramètres généraux de ton évaluation.
-              </p>
+              <p>Modifie les paramètres généraux de ton évaluation.</p>
             </div>
           </div>
 
           <div className={styles.modeBanner}>
             <div>
-              <span className={styles.modeLabel}>
-                TYPE D&apos;ÉVALUATION
-              </span>
-
+              <span className={styles.modeLabel}>TYPE D&apos;ÉVALUATION</span>
               <strong>Quiz final de formation</strong>
-
-              <p>
-                Ce quiz est directement associé à une formation.
-              </p>
+              <p>Ce quiz est directement associé à une formation.</p>
             </div>
-
             <span className={styles.modeBadge}>FINAL</span>
           </div>
 
           <div className={styles.grid}>
             <label className={styles.field}>
               Formation *
-
-              <select
-                value={numFormation}
-                onChange={(e) => setNumFormation(e.target.value)}
-                required
-                disabled={enregistrement}
-              >
-                <option value="">
-                  Sélectionner une formation
-                </option>
-
-                {formations.map((formation) => (
-                  <option
-                    key={formation.numFormation}
-                    value={formation.numFormation}
-                  >
-                    {formation.titre ||
-                      formation.titreFormation ||
-                      `Formation ${formation.numFormation}`}
+              <select value={numFormation} onChange={(e) => setNumFormation(e.target.value)} required disabled={enregistrement}>
+                <option value="">Sélectionner une formation</option>
+                {formations.map(formation => (
+                  <option key={formation.numFormation} value={formation.numFormation}>
+                    {formation.titre || formation.titreFormation || `Formation ${formation.numFormation}`}
                   </option>
                 ))}
               </select>
@@ -903,125 +512,54 @@ function ModifierQuizContent() {
 
             <label className={styles.field}>
               Nom du quiz *
-
-              <input
-                value={nomQuiz}
-                onChange={(e) => setNomQuiz(e.target.value)}
-                maxLength={150}
-                required
-                disabled={enregistrement}
-              />
+              <input value={nomQuiz} onChange={(e) => setNomQuiz(e.target.value)} maxLength={150} required disabled={enregistrement} />
             </label>
 
             <label className={styles.field}>
               Durée (minutes) *
-
-              <input
-                type="number"
-                min="1"
-                step="1"
-                value={duree}
-                onChange={(e) => setDuree(e.target.value)}
-                required
-                disabled={enregistrement}
-              />
+              <input type="number" min="1" step="1" value={duree} onChange={(e) => setDuree(e.target.value)} required disabled={enregistrement} />
             </label>
 
             <label className={styles.field}>
               Seuil de réussite (%) *
-
-              <input
-                type="number"
-                min="0"
-                max="100"
-                step="0.01"
-                value={seuilReussite}
-                onChange={(e) => setSeuilReussite(e.target.value)}
-                required
-                disabled={enregistrement}
-              />
+              <input type="number" min="0" max="100" step="0.01" value={seuilReussite} onChange={(e) => setSeuilReussite(e.target.value)} required disabled={enregistrement} />
             </label>
           </div>
 
           {formationSelectionnee && (
             <div className={styles.bottomInfo}>
               <Icon name="check" size={17} />
-              Quiz associé à :{" "}
-              {formationSelectionnee.titre ||
-                formationSelectionnee.titreFormation ||
-                `Formation ${formationSelectionnee.numFormation}`}
+              Quiz associé à : {formationSelectionnee.titre || formationSelectionnee.titreFormation || `Formation ${formationSelectionnee.numFormation}`}
             </div>
           )}
 
           <label className={styles.field}>
             Description
-
-            <textarea
-              value={descriptionQuiz}
-              onChange={(e) => setDescriptionQuiz(e.target.value)}
-              maxLength={255}
-              rows={3}
-              disabled={enregistrement}
-            />
-
-            <span className={styles.counter}>
-              {descriptionQuiz.length}/255 caractères
-            </span>
+            <textarea value={descriptionQuiz} onChange={(e) => setDescriptionQuiz(e.target.value)} maxLength={255} rows={3} disabled={enregistrement} />
+            <span className={styles.counter}>{descriptionQuiz.length}/255 caractères</span>
           </label>
         </section>
 
         <div className={styles.questionHeader}>
           <div>
-            <span className={styles.eyebrow}>
-              CONTENU DE L&apos;ÉVALUATION
-            </span>
-
+            <span className={styles.eyebrow}>CONTENU DE L&apos;ÉVALUATION</span>
             <h2>Questions et réponses</h2>
-
-            <p>
-              {nombreQuestions} question(s) · {nombreReponses} réponse(s) ·{" "}
-              {nombreBonnesReponses} correcte(s)
-            </p>
+            <p>{nombreQuestions} question(s) · {nombreReponses} réponse(s) · {nombreBonnesReponses} correcte(s)</p>
           </div>
-
-          <button
-            type="button"
-            className={styles.secondaryButton}
-            onClick={ajouterQuestion}
-            disabled={enregistrement}
-          >
-            <Icon name="plus" size={18} />
-            Ajouter une question
+          <button type="button" className={styles.secondaryButton} onClick={ajouterQuestion} disabled={enregistrement}>
+            <Icon name="plus" size={18} /> Ajouter une question
           </button>
         </div>
 
         {questions.map((question, index) => (
-          <section
-            className={styles.questionCard}
-            key={question.clientId}
-          >
+          <section className={styles.questionCard} key={question.clientId}>
             <div className={styles.questionTitle}>
-              <div className={styles.questionNumber}>
-                {String(index + 1).padStart(2, "0")}
-              </div>
-
+              <div className={styles.questionNumber}>{String(index + 1).padStart(2, "0")}</div>
               <div className={styles.questionTitleText}>
                 <h3>Question {index + 1}</h3>
-
-                <span>
-                  {question.typeQuestion === "vrai_faux"
-                    ? "Question Vrai/Faux"
-                    : "Question à choix multiples"}
-                </span>
+                <span>{question.typeQuestion === "vrai_faux" ? "Question Vrai/Faux" : "Question à choix multiples"}</span>
               </div>
-
-              <button
-                type="button"
-                className={styles.deleteButton}
-                onClick={() => supprimerQuestion(index)}
-                disabled={enregistrement || questions.length <= 1}
-                title="Supprimer la question"
-              >
+              <button type="button" className={styles.deleteButton} onClick={() => supprimerQuestion(index)} disabled={enregistrement || questions.length <= 1} title="Supprimer la question">
                 <Icon name="trash" size={17} />
               </button>
             </div>
@@ -1029,189 +567,74 @@ function ModifierQuizContent() {
             <div className={styles.grid}>
               <label className={styles.field}>
                 Type de question
-
-                <select
-                  value={question.typeQuestion}
-                  onChange={(e) =>
-                    changerTypeQuestion(index, e.target.value)
-                  }
-                  disabled={enregistrement}
-                >
-                  <option value="choix_multiple">
-                    Choix multiples
-                  </option>
-
-                  <option value="vrai_faux">
-                    Vrai / Faux
-                  </option>
+                <select value={question.typeQuestion} onChange={(e) => changerTypeQuestion(index, e.target.value)} disabled={enregistrement}>
+                  <option value="choix_multiple">Choix multiples</option>
+                  <option value="vrai_faux">Vrai / Faux</option>
                 </select>
               </label>
 
               <label className={styles.field}>
                 Points
-
-                <input
-                  type="number"
-                  min="1"
-                  step="1"
-                  value={question.points}
-                  onChange={(e) =>
-                    modifierQuestion(index, "points", e.target.value)
-                  }
-                  required
-                  disabled={enregistrement}
-                />
+                <input type="number" min="1" step="1" value={question.points} onChange={(e) => modifierQuestion(index, "points", e.target.value)} required disabled={enregistrement} />
               </label>
             </div>
 
             <label className={styles.field}>
               Énoncé *
-
-              <textarea
-                value={question.enonce}
-                onChange={(e) =>
-                  modifierQuestion(index, "enonce", e.target.value)
-                }
-                maxLength={500}
-                rows={3}
-                required
-                disabled={enregistrement}
-              />
-
-              <span className={styles.counter}>
-                {question.enonce.length}/500 caractères
-              </span>
+              <textarea value={question.enonce} onChange={(e) => modifierQuestion(index, "enonce", e.target.value)} maxLength={500} rows={3} required disabled={enregistrement} />
+              <span className={styles.counter}>{question.enonce.length}/500 caractères</span>
             </label>
 
             <div className={styles.answersHeader}>
               <div>
                 <h4>Propositions de réponses</h4>
-
-                <p>
-                  {question.typeQuestion === "vrai_faux"
-                    ? "Sélectionne une seule réponse correcte."
-                    : "Coche toutes les bonnes réponses. Plusieurs choix sont autorisés."}
-                </p>
+                <p>{question.typeQuestion === "vrai_faux" ? "Sélectionne une seule réponse correcte." : "Coche toutes les bonnes réponses. Plusieurs choix sont autorisés."}</p>
               </div>
-
               <span className={styles.answerCount}>
-                {question.reponses.filter((reponse) => reponse.esCorrect).length}{" "}
-                correcte(s)
+                {question.reponses.filter(r => r.esCorrect).length} correcte(s)
               </span>
             </div>
 
             <div className={styles.answersList}>
               {question.reponses.map((reponse, j) => (
-                <div
-                  className={`${styles.answer} ${
-                    reponse.esCorrect ? styles.correctAnswer : ""
-                  }`}
-                  key={
-                    reponse.numReponse ||
-                    `${question.clientId}-${j}`
-                  }
-                >
-                  <label
-                    className={styles.radioLabel}
-                    title="Sélectionner comme bonne réponse"
-                  >
+                <div className={`${styles.answer} ${reponse.esCorrect ? styles.correctAnswer : ""}`} key={reponse.numReponse || `${question.clientId}-${j}`}>
+                  <label className={styles.radioLabel} title="Sélectionner comme bonne réponse">
                     {question.typeQuestion === "vrai_faux" ? (
-                      <input
-                        type="radio"
-                        name={`correct-${question.clientId}`}
-                        checked={Boolean(reponse.esCorrect)}
-                        onChange={() =>
-                          modifierReponse(
-                            index,
-                            j,
-                            "esCorrect",
-                            true
-                          )
-                        }
-                        disabled={enregistrement}
-                      />
+                      <input type="radio" name={`correct-${question.clientId}`} checked={Boolean(reponse.esCorrect)} onChange={() => modifierReponse(index, j, "esCorrect", true)} disabled={enregistrement} />
                     ) : (
-                      <input
-                        type="checkbox"
-                        checked={Boolean(reponse.esCorrect)}
-                        onChange={(e) =>
-                          modifierReponse(
-                            index,
-                            j,
-                            "esCorrect",
-                            e.target.checked
-                          )
-                        }
-                        disabled={enregistrement}
-                      />
+                      <input type="checkbox" checked={Boolean(reponse.esCorrect)} onChange={(e) => modifierReponse(index, j, "esCorrect", e.target.checked)} disabled={enregistrement} />
                     )}
-
-                    <span className={styles.radioCustom}>
-                      {reponse.esCorrect && (
-                        <Icon name="check" size={14} />
-                      )}
-                    </span>
+                    <span className={styles.radioCustom}>{reponse.esCorrect && <Icon name="check" size={14} />}</span>
                   </label>
 
                   <span className={styles.answerLetter}>
-                    {question.typeQuestion === "vrai_faux"
-                      ? j === 0
-                        ? "V"
-                        : "F"
-                      : String.fromCharCode(65 + j)}
+                    {question.typeQuestion === "vrai_faux" ? (j === 0 ? "V" : "F") : String.fromCharCode(65 + j)}
                   </span>
 
                   <input
                     className={styles.answerInput}
                     value={reponse.libelle}
-                    onChange={(e) =>
-                      modifierReponse(
-                        index,
-                        j,
-                        "libelle",
-                        e.target.value
-                      )
-                    }
+                    onChange={(e) => modifierReponse(index, j, "libelle", e.target.value)}
                     maxLength={300}
                     placeholder={`Réponse ${j + 1}`}
                     required
-                    disabled={
-                      enregistrement ||
-                      question.typeQuestion === "vrai_faux"
-                    }
+                    disabled={enregistrement || question.typeQuestion === "vrai_faux"}
                   />
 
-                  {reponse.esCorrect && (
-                    <span className={styles.correctLabel}>
-                      Bonne réponse
-                    </span>
-                  )}
+                  {reponse.esCorrect && <span className={styles.correctLabel}>Bonne réponse</span>}
 
-                  {question.typeQuestion !== "vrai_faux" &&
-                    question.reponses.length > 2 && (
-                      <button
-                        type="button"
-                        className={styles.removeAnswer}
-                        onClick={() => supprimerReponse(index, j)}
-                        disabled={enregistrement}
-                        title="Supprimer cette réponse"
-                      >
-                        <Icon name="trash" size={16} />
-                      </button>
-                    )}
+                  {question.typeQuestion !== "vrai_faux" && question.reponses.length > 2 && (
+                    <button type="button" className={styles.removeAnswer} onClick={() => supprimerReponse(index, j)} disabled={enregistrement} title="Supprimer cette réponse">
+                      <Icon name="trash" size={16} />
+                    </button>
+                  )}
                 </div>
               ))}
             </div>
 
             {question.typeQuestion !== "vrai_faux" && (
-              <button
-                type="button"
-                className={styles.addAnswer}
-                onClick={() => ajouterReponse(index)}
-                disabled={enregistrement}
-              >
-                <Icon name="plus" size={17} />
-                Ajouter une réponse
+              <button type="button" className={styles.addAnswer} onClick={() => ajouterReponse(index)} disabled={enregistrement}>
+                <Icon name="plus" size={17} /> Ajouter une réponse
               </button>
             )}
           </section>
@@ -1219,33 +642,24 @@ function ModifierQuizContent() {
 
         <div className={styles.bottomInfo}>
           <Icon name="info" size={17} />
-          <span>
-            Les modifications seront enregistrées dans la base de données.
-          </span>
+          <span>Les modifications seront enregistrées dans la base de données.</span>
         </div>
 
         <div className={styles.actions}>
-          <Link
-            href="/dashboard/formateur/quiz"
-            className={styles.cancelButton}
-          >
-            Annuler
-          </Link>
+          <Link href="/dashboard/formateur/quiz" className={styles.cancelButton}>Annuler</Link>
 
-          <button
-            type="submit"
-            className={styles.submitButton}
-            disabled={enregistrement}
-          >
-            {enregistrement ? (
+          <button type="submit" className={styles.submitButton} disabled={enregistrement}>
+            {termine ? (
               <span className={styles.loadingContent}>
-                <span className={styles.spinner} />
-                Enregistrement...
+                <Icon name="check" size={19} /> Modifié avec succès
+              </span>
+            ) : enregistrement ? (
+              <span className={styles.loadingContent}>
+                <span className={styles.spinner} /> {progression || "Enregistrement..."}
               </span>
             ) : (
               <span className={styles.loadingContent}>
-                <Icon name="check" size={19} />
-                Enregistrer les modifications
+                <Icon name="check" size={19} /> Enregistrer les modifications
               </span>
             )}
           </button>
@@ -1257,14 +671,12 @@ function ModifierQuizContent() {
 
 export default function ModifierQuizPage() {
   return (
-    <Suspense
-      fallback={
-        <div className={styles.loading}>
-          <div className={styles.spinner}></div>
-          Chargement du quiz...
-        </div>
-      }
-    >
+    <Suspense fallback={
+      <div className={styles.loading}>
+        <div className={styles.spinner}></div>
+        Chargement du quiz...
+      </div>
+    }>
       <ModifierQuizContent />
     </Suspense>
   );
