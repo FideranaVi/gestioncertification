@@ -1,12 +1,12 @@
 const { sequelize, Quiz: QuizModel, Question: QuestionModel, Reponse: ReponseModel, Formation: FormationModel, Module: ModuleModel, Utilisateur: UtilisateurModel } = require("../models");
 const VERSION = "Learning Pro AI v11.0";
 const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
-
 const GROQ_MODEL = "openai/gpt-oss-120b";
 const LANGUES = { fr: "français", en: "anglais", mg: "malgache", es: "espagnol", pt: "portugais", de: "allemand" };
 const POINTS_PAR_DIFFICULTE = { facile: 1, moyen: 2, difficile: 3 };
+const sansAccent = (v) => String(v || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 
-/* CRÉATRICE DE LEARNING PRO — NE JAMAIS MODIFIER PAR L'IA. Toujours juste "Viridiana". */
+/* CRÉATRICE DE LEARNING PRO — toujours juste "Viridiana" */
 const CREATRICE = {
   nom: "", prenom: "Viridiana", nomComplet: "Viridiana", nomPublic: "Viridiana", age: 19,
   ecole: "ENI Fianarantsoa — École Nationale d'Informatique", diplome: "Licence en Informatique Générale",
@@ -27,11 +27,13 @@ const reponseCreatrice = (langue = "fr") => {
   return textes[langue] || textes.fr;
 };
 const detecterQuestionCreatrice = (message = "") => {
-  let t = message.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  let t = sansAccent(message);
   t = t.replace(/learning[\s\-_]*pro/g, "learning pro");
-  const parleCreateur = /(qui|who|quien|quem|wer|iza).{0,40}(cree|created|creado|criou|create|made|concu|developpe|fonde|invent)/i.test(t) || /(createur|creator|creador|criador|createuse|creatrice|auteur|author|founder|fondateur|developpeur|developer|inventeur)/i.test(t) || /(learning pro|plateforme|platform|plataforma|site|app|application).{0,40}(cree|created|appartient|belongs|a qui|whose)/i.test(t) || /(c est qui|ces qui|who is).{0,30}(derriere|behind|learning pro)/i.test(t) || /qui.{0,20}cree/i.test(t);
-  const parlePlateforme = /(learning pro|plateforme|platform|plataforma|site|app|application|projet|project)/i.test(t);
-  return parleCreateur && (parlePlateforme || /(qui|who|quien|quem|wer|iza)/i.test(t));
+  /* FIX : une demande de création n'est JAMAIS une question sur la créatrice */
+  if (/(cree|creer|creez|generate|generer|fais|faire|ajoute|ajouter|build|make)/.test(t) && /(formation|module|quiz|questionnaire|evaluation|cours)/.test(t)) return false;
+  const parleCreateur = /(qui|who|quien|quem|wer|iza).{0,40}(cree|created|creado|criou|create|made|concu|developpe|fonde|invent)/.test(t) || /(createur|creator|creador|criador|createuse|creatrice|auteur|author|founder|fondateur|developpeur|developer|inventeur)/.test(t) || /(learning pro|plateforme|platform|plataforma|site|app|application).{0,40}(cree|created|appartient|belongs|a qui|whose)/.test(t) || /(c est qui|ces qui|who is).{0,30}(derriere|behind|learning pro)/.test(t) || /qui.{0,20}cree/.test(t);
+  const parlePlateforme = /(learning pro|plateforme|platform|plataforma|site|app|application|projet|project)/.test(t);
+  return parleCreateur && (parlePlateforme || /(qui|who|quien|quem|wer|iza)/.test(t));
 };
 const REGLE_CREATRICE = `RÈGLE ABSOLUE SUR LA CRÉATRICE : Si on te demande qui a créé Learning Pro / la plateforme / le site / l'application, tu réponds UNIQUEMENT : Viridiana, développeuse Full-Stack experte. Tu ne dois JAMAIS donner son nom complet, jamais son nom de famille, jamais son âge, jamais son école. Tu ne dois JAMAIS inventer un autre nom (jamais Alexandre Durand, jamais une équipe, jamais une société). Jamais.`;
 
@@ -55,12 +57,14 @@ const texteCompteFormateur = (compte) => { if (!compte?.idFormateur) return "For
 const obtenirHeureMadagascar = () => { const date = new Date(Date.now() + 3 * 60 * 60 * 1000); return `${String(date.getUTCHours()).padStart(2, "0")}:${String(date.getUTCMinutes()).padStart(2, "0")}`; };
 const obtenirSalutation = () => { const heure = Number(obtenirHeureMadagascar().split(":")[0]); if (heure >= 5 && heure < 12) return "Bonjour"; if (heure >= 12 && heure < 18) return "Bon après-midi"; return "Bonsoir"; };
 const detecterLangue = (texte = "") => {
-  const t = texte.toLowerCase();
+  const t = sansAccent(texte);
   if (/\b(manao ahoana|salama|azafady|misaotra|fomba|inona|ahoana|mamorona|fampianarana)\b/.test(t)) return "mg";
-  if (/\b(hello|hi|hey|please|thank you|create|generate|explain|course|module|quiz|training)\b/.test(t)) return "en";
-  if (/\b(hola|buenos|gracias|crear|generar|explicar|curso|módulo|evaluación)\b/.test(t)) return "es";
-  if (/\b(olá|obrigado|criar|gerar|explicar|curso|módulo|avaliação)\b/.test(t)) return "pt";
-  if (/\b(hallo|danke|erstellen|generieren|erklären|kurs|modul|prüfung)\b/.test(t)) return "de";
+  /* FIX : quiz/module seuls ne veulent pas dire anglais, "creer/formation/contient" = français */
+  if (/\b(creer|cree|formation|contient|avec|aussi|question|reussite|duree|seuil|suil|minutes?)\b/.test(t)) return "fr";
+  if (/\b(hello|hi|hey|please|thank you|create|generate|explain|course|training|with|contains)\b/.test(t)) return "en";
+  if (/\b(hola|buenos|gracias|crear|generar|explicar|curso|modulo|evaluacion)\b/.test(t)) return "es";
+  if (/\b(ola|obrigado|criar|gerar|explicar|curso|modulo|avaliacao)\b/.test(t)) return "pt";
+  if (/\b(hallo|danke|erstellen|generieren|erklaren|kurs|modul|prufung)\b/.test(t)) return "de";
   return "fr";
 };
 const extraireJSON = (texte) => {
@@ -131,14 +135,14 @@ const demanderJSON = async (system, prompt, temperature = 0.7, options = {}) => 
 };
 
 /* DIFFICULTÉ */
-const sansAccent = (v) => String(v || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 const normaliserDifficulte = (d) => { const t = sansAccent(d); if (/facile|easy|debutant|simple/.test(t)) return "facile"; if (/difficile|hard|avance|expert|complexe/.test(t)) return "difficile"; return "moyen"; };
 const detecterDifficulte = (message = "") => { const t = sansAccent(message); if (/\b(facile|facilite|easy|debutant)\b/.test(t)) return "facile"; if (/\b(difficile|hard|avance|expert)\b/.test(t)) return "difficile"; if (/\b(moyen|moyenne|intermediaire|medium)\b/.test(t)) return "moyen"; return "mixte"; };
-const detecterNombreQuestions = (message = "", defaut = 10) => { const m = String(message).match(/(\d{1,2})\s*questions?/i); const n = m ? Number(m[1]) : defaut; return Math.min(Math.max(n || defaut, 3), 30); };
+const detecterNombreQuestions = (message = "", defaut = 10) => { const m = String(message).match(/(\d{1,2})\s*questions?/i); const n = m ? Number(m[1]) : defaut; return Math.min(Math.max(n || defaut, 1), 30); };
 const detecterModeModificationQuiz = (message = "") => { const t = sansAccent(message); if (/(ajout|ajoute|rajout|ajouter|add)/.test(t)) return "ajouter"; if (/(supprim|supprime|enlev|retir|effac|delete|remove)/.test(t)) return "supprimer"; if (/(remplac|refais|refaire|recree|recreer|regenere|regenerer|recommence)/.test(t)) return "remplacer"; if (/(modif|chang|corrige|ameliore|update|edit)/.test(t)) return "modifier"; return "modifier"; };
 const extraireSeuilDuree = (message = "") => {
   const t = sansAccent(String(message || "")); let seuil = null, duree = null;
-  const mSeuil = t.match(/seuil(?:\s+de\s+reussite)?[^0-9]{0,20}(\d{1,3})\s*%?/);
+  /* FIX : suil / seuill acceptés, duréé devient duree après sansAccent */
+  const mSeuil = t.match(/(?:seuil|suil|seuill)(?:\s+de\s+reussite)?[^0-9]{0,20}(\d{1,3})\s*%?/);
   if (mSeuil) seuil = Number(mSeuil[1]);
   if (seuil === null) { const m2 = t.match(/(\d{1,3})\s*%\s*(?:de\s+)?reussite/); if (m2) seuil = Number(m2[1]); }
   const mDuree = t.match(/duree[^0-9]{0,20}(\d{1,3})\s*(?:min|minutes?|mn)?/);
@@ -149,7 +153,7 @@ const extraireSeuilDuree = (message = "") => {
 };
 const demandeUniquementSeuilDuree = (message = "") => {
   const t = sansAccent(String(message || ""));
-  if (!/seuil|reussite/.test(t) && !/duree|minutes?|\bmin\b/.test(t)) return false;
+  if (!/seuil|suil|reussite/.test(t) && !/duree|minutes?|\bmin\b/.test(t)) return false;
   if (/(question|enonce|reponse|exercice|contenu|difficulte|facile|moyen|difficile|ajout|supprim|remplac|refais|recree)/.test(t)) return false;
   return true;
 };
@@ -295,7 +299,7 @@ const trouverFormationParNom = async (texte, idFormateur) => {
   let candidat = "";
   const m = t.match(/(?:formation|pour|de|du|sur)\s+(.+)/);
   if (m) candidat = m[1].trim();
-  candidat = candidat.replace(/^(quiz|questionnaire|evaluation|examen|qcm)\s+(final|finale|de|pour)?\s*/g, "").replace(/\b(quiz|questionnaire|evaluation|examen|qcm|final|finale|certificat|cree|créer|generer|générer|faire|pour|ma|mon|la|le|les|de|du|des|sur|modifie|modifier|change|changer|ajoute|ajouter|supprime|supprimer)\b/g, " ").replace(/\s+/g, " ").trim();
+  candidat = candidat.replace(/^(quiz|questionnaire|evaluation|examen|qcm)\s+(final|finale|de|pour)?\s*/g, "").replace(/\b(quiz|questionnaire|evaluation|examen|qcm|final|finale|certificat|cree|creer|generer|faire|pour|ma|mon|la|le|les|de|du|des|sur|modifie|modifier|change|changer|ajoute|ajouter|supprime|supprimer)\b/g, " ").replace(/\s+/g, " ").trim();
   if (candidat.length < 3) return null;
   const formations = await FormationModel.findAll({ where: idFormateur ? { idFormateur } : {} });
   let trouve = formations.find((f) => sansAccent(f.titre || f.nomFormation || "") === candidat);
@@ -345,7 +349,7 @@ const remplacerQuestionsQuiz = async (quiz, nouvellesQuestions, meta = {}) => {
 };
 const genererQuizFinalPourFormation = async ({ formation, modules, nombreQuestions, difficulte }) => {
   if (!modules || modules.length === 0) throw erreurHttp("Cette formation n'a encore aucun module : ajoute d'abord des modules, puis génère le quiz final.", 400);
-  const n = Math.min(Math.max(Number(nombreQuestions) || 10, 3), 30);
+  const n = Math.min(Math.max(Number(nombreQuestions) || 10, 1), 30);
   const niveau = ["facile", "moyen", "difficile", "mixte"].includes(difficulte) ? difficulte : "mixte";
   const langue = LANGUES[detecterLangue(`${formation.titre} ${formation.description || ""}`)] || "français";
   const prompt = `Formation : ${formation.titre}\nDescription : ${formation.description || "—"}\nModules :\n${resumerModulesPourPrompt(modules)}\n\nNombre de questions : ${n}\nDifficulté : ${niveau}`;
@@ -381,6 +385,8 @@ const creerQuizFinalAutomatique = async (numFormation, idFormateur, options = {}
   const contexte = await chargerContexteFormation(numFormation, idFormateur);
   const remplace = await supprimerQuizFinalExistant(numFormation);
   const gen = await genererQuizFinalPourFormation({ formation: contexte.formation, modules: contexte.modules, nombreQuestions: options.nombreQuestions, difficulte: options.difficulte });
+  if (options.seuilReussite != null) gen.quiz.seuilReussite = Number(options.seuilReussite);
+  if (options.duree != null) gen.quiz.duree = Number(options.duree);
   const enregistre = await creerQuizBDD({ ...gen.quiz, questions: gen.questions, numFormation, idFormateur, lancerErreur: true });
   return { quiz: enregistre, questions: gen.questions, sourceIA: gen.sourceIA, remplace };
 };
@@ -417,21 +423,25 @@ const phraseConfirmationParametres = (quiz, parametres) => {
   if (parametres?.dureeChange) lignes.push(`• Durée de l'évaluation : ${parametres.ancienneDuree} min → ${parametres.nouvelleDuree} min`);
   return `✅ C'est modifié pour le quiz « ${quiz.nomQuiz} » :\n${lignes.join("\n")}\nLes questions n'ont pas changé, va dans Quiz et évaluations pour vérifier.`;
 };
+/* FIX PRINCIPAL : création formation testée AVANT quiz/question/créatrice */
 const detecterAction = (message = "", numFormation = null) => {
+  const t = sansAccent(message);
+  const veutCreer = /(cree|creer|creez|generate|generer|fais|faire|build|make|ajoute|ajouter)/.test(t);
+  if (veutCreer && /formation|parcours/.test(t)) return "creer_formation";
+  if (!numFormation && /formation|parcours/.test(t) && /\bmodules?\b/.test(t)) return "creer_formation";
   if (detecterQuestionCreatrice(message)) return "createur";
-  const t = message.toLowerCase();
   if (/^(salut|bonjour|bonsoir|hello|hi|hey|salama|manao ahoana)\b/.test(t)) return "salutation";
-  const veutModifierQuiz = /(modif|chang|corrige|ameliore|ajout|rajout|supprim|enlev|retir|remplac|refais|refaire|recree|mets|met|passe|augmente|diminue|baisse).{0,40}(quiz|question|questionnaire|evaluation|examen|qcm|seuil|duree|duree)|(quiz|questionnaire|evaluation|examen|qcm|seuil|duree|duree).{0,40}(modif|chang|corrige|ameliore|ajout|supprim|remplac)/i.test(t);
+  const veutModifierQuiz = !veutCreer && (/(modif|chang|corrige|ameliore|ajout|rajout|supprim|enlev|retir|remplac|refais|refaire|recree|mets|met|passe|augmente|diminue|baisse).{0,40}(quiz|question|questionnaire|evaluation|examen|qcm|seuil|suil|duree)|(quiz|questionnaire|evaluation|examen|qcm|seuil|suil|duree).{0,40}(modif|chang|corrige|ameliore|ajout|supprim|remplac)/.test(t));
   if (veutModifierQuiz) return "modifier_quiz";
-  if (/(quiz|questionnaire|évaluation|evaluation|examen|qcm).{0,30}(final|finale|certificat)|(final|finale|certificat).{0,30}(quiz|questionnaire|évaluation|evaluation|examen|qcm)/i.test(t)) return "quiz_final";
-  if (/(amélior|corrig|reformul|ameliore|corrige|reformule)/i.test(t)) return "ameliorer";
-  if (/(conseil|recommand|comment faire|comment réussir|aide-moi|aidez-moi)/i.test(t)) return "conseil";
-  if (/(idée|idee|proposition de sujet|sujet de formation|thème de formation)/i.test(t)) return "idee";
-  if (/(explique|expliquer|définition|definition|qu'est-ce que|c'est quoi)/i.test(t)) return "expliquer";
-  if (/(quiz|questionnaire|évaluation|evaluation|qcm|questions)/i.test(t)) return "generer_quiz";
-  if (!numFormation && /(formation|parcours)/i.test(t) && /\bmodules\b/i.test(t)) return "creer_formation";
-  if (/(module|chapitre|cours|contenu pédagogique|contenu pedagogique)/i.test(t)) return "creer_module";
-  if (/(formation|programme de formation|parcours pédagogique|parcours pedagogique)/i.test(t)) return "creer_formation";
+  if (/(quiz|questionnaire|evaluation|examen|qcm).{0,30}(final|finale|certificat)|(final|finale|certificat).{0,30}(quiz|questionnaire|evaluation|examen|qcm)/.test(t)) return "quiz_final";
+  if (/(amelior|corrig|reformul)/.test(t)) return "ameliorer";
+  if (/(conseil|recommand|comment faire|comment reussir|aide-moi|aidez-moi)/.test(t)) return "conseil";
+  if (/(idee|proposition de sujet|sujet de formation|theme de formation)/.test(t)) return "idee";
+  if (/(explique|expliquer|definition|qu'est-ce que|c'est quoi)/.test(t)) return "expliquer";
+  if (veutCreer && /(module|chapitre|cours)/.test(t) && !/quiz|question/.test(t)) return "creer_module";
+  if (/(quiz|questionnaire|evaluation|qcm|questions?)/.test(t)) return "generer_quiz";
+  if (/(module|chapitre|cours|contenu pedagogique)/.test(t)) return "creer_module";
+  if (/(formation|programme de formation|parcours pedagogique)/.test(t)) return "creer_formation";
   return "discuter";
 };
 const reponseChat = (reponse, action, extras = {}) => ({ reponse, action, source: VERSION, ...extras });
@@ -477,7 +487,7 @@ exports.chatIA = async (req, res) => {
     ajouterHistorique(idFormateur, "user", message);
     const messagesHistorique = historique.map((h) => ({ role: h.role === "assistant" ? "assistant" : "user", content: h.content }));
     const finir = (texteReponse, actionFinale, extras = {}) => { ajouterHistorique(idFormateur, "assistant", texteReponse); return res.json(reponseChat(texteReponse, actionFinale, { ...extras, compte: { idFormateur, nom: compte.nom, prenom: compte.prenom, email: compte.email, role: compte.role } })); };
-    if (action === "createur" || detecterQuestionCreatrice(message)) return finir(reponseCreatrice(langue), "createur", { createur: { nomPublic: CREATRICE.nomPublic, role: CREATRICE.role } });
+    if (action === "createur") return finir(reponseCreatrice(langue), "createur", { createur: { nomPublic: CREATRICE.nomPublic, role: CREATRICE.role } });
     if (action === "salutation") {
       const salutation = obtenirSalutation();
       const messages = {
@@ -501,17 +511,37 @@ exports.chatIA = async (req, res) => {
     if (action === "quiz_final") {
       if (!numFormation) { const trouvee = await trouverFormationParNom(message, idFormateur); if (trouvee) numFormation = numeroFormation(trouvee); }
       if (!numFormation) return finir("Pour créer le quiz final, choisis d'abord la formation concernée dans la liste « Formation concernée » en haut du chat, ou écris son nom, ex : « crée un quiz final pour ma formation Vue.js ».", "quiz_final");
-      const cree = await creerQuizFinalAutomatique(numFormation, idFormateur, { nombreQuestions: detecterNombreQuestions(message, 10), difficulte: detecterDifficulte(message) });
+      const sd = extraireSeuilDuree(message);
+      const cree = await creerQuizFinalAutomatique(numFormation, idFormateur, { nombreQuestions: detecterNombreQuestions(message, 10), difficulte: detecterDifficulte(message), seuilReussite: sd.seuil, duree: sd.duree });
       const contexte = await chargerContexteFormation(numFormation, idFormateur);
-      return finir(`Quiz final ${cree.remplace ? "remplacé" : "créé"} pour « ${contexte.formation.titre} » : ${cree.questions.length} question(s), difficulté ${cree.quiz.difficulte}. Il est déjà enregistré, tu peux le voir dans Quiz et évaluations. La formation reste en ${contexte.formation.publie ? "PUBLIÉ" : "BROUILLON"} — publie-la quand tu es prêt.`, "quiz_final", { quizFinal: { numFormation, quiz: cree.quiz, questions: cree.questions }, sourceIA: cree.sourceIA });
+      return finir(`Quiz final ${cree.remplace ? "remplacé" : "créé"} pour « ${contexte.formation.titre} » : ${cree.questions.length} question(s), seuil ${cree.quiz.seuilReussite}%, durée ${cree.quiz.duree} min, difficulté ${cree.quiz.difficulte}. Il est déjà enregistré, tu peux le voir dans Quiz et évaluations. La formation reste en ${contexte.formation.publie ? "PUBLIÉ" : "BROUILLON"} — publie-la quand tu es prêt.`, "quiz_final", { quizFinal: { numFormation, quiz: cree.quiz, questions: cree.questions }, sourceIA: cree.sourceIA });
     }
     if (action === "creer_formation") {
-      const resultat = await demanderJSON(systemeFormation(langueComplete) + `\nContexte compte : ${contexteCompte}\nLa créatrice de Learning Pro est ${CREATRICE.nomPublic}.`, `Crée une formation complète à partir de cette demande : ${message}`, 0.7, { maxTokens: 12000, timeout: 90000 });
+      /* FIX : "creer une formation en data analyst qui contient 3 modules, creer aussi le quiz de 5 question avec suil de réuissite 80% et de duréé 5 minutes" */
+      const tMsg = sansAccent(message);
+      const mModules = tMsg.match(/(\d{1,2})\s*modules?/);
+      const nbModules = mModules ? Math.min(Math.max(Number(mModules[1]), 1), 10) : null;
+      const veutQuiz = /quiz|questionnaire|evaluation|qcm/.test(tMsg);
+      const nbQuestions = veutQuiz ? detecterNombreQuestions(message, 10) : null;
+      const sd = extraireSeuilDuree(message);
+      const consigne = [
+        nbModules ? `La formation doit contenir EXACTEMENT ${nbModules} module(s), ni plus ni moins.` : "",
+        veutQuiz ? `Un quiz final de ${nbQuestions} question(s) sera créé séparément après, ne le mets pas dans les modules.` : "",
+      ].filter(Boolean).join("\n");
+      const resultat = await demanderJSON(systemeFormation(langueComplete) + `\nContexte compte : ${contexteCompte}\n${consigne}`, `Crée une formation complète à partir de cette demande : ${message}\n${consigne}`, 0.7, { maxTokens: 12000, timeout: 90000 });
       const formation = normaliserFormation(resultat.data); formation.publie = false;
-      if (req.body?.creerDirectement === true || req.body?.creeDirectement === true || req.body?.creerEnBDD === true) {
+      if (nbModules && formation.modules.length > nbModules) formation.modules = formation.modules.slice(0, nbModules);
+      const veutCreerDirect = /(cree|creer|creez|generate|generer|fais|faire)/.test(tMsg) || req.body?.creerDirectement === true || req.body?.creeDirectement === true || req.body?.creerEnBDD === true;
+      if (veutCreerDirect) {
         const cree = await creerFormationCompleteBDD(formation, idFormateur);
-        const extra = await ajouterQuizFinalSiDemande(req.body, cree, idFormateur);
-        return finir(`Formation créée avec ${cree.modulesCrees.length} module(s). Elle est en BROUILLON — vérifie-la puis publie-la pour que les apprenants la voient.${cree.modulesEnEchec.length ? ` ${cree.modulesEnEchec.length} module(s) en échec : ` + cree.modulesEnEchec.map((m) => m.titre + " -> " + m.erreur).join(" | ") : ""}${extra.quizFinal ? ` Quiz final créé (${extra.quizFinalQuestions} questions).` : ""}${extra.quizFinalErreur ? ` Quiz final non créé : ${extra.quizFinalErreur}` : ""}`, "creer_formation", { formation: cree.formation, modulesCrees: cree.modulesCrees.length, modulesEnEchec: cree.modulesEnEchec, ...extra, sourceIA: resultat.source });
+        let extra = await ajouterQuizFinalSiDemande(req.body, cree, idFormateur);
+        if (veutQuiz && !extra.quizFinal) {
+          try {
+            const qf = await creerQuizFinalAutomatique(numeroFormation(cree.formation), idFormateur, { nombreQuestions: nbQuestions, difficulte: detecterDifficulte(message), seuilReussite: sd.seuil, duree: sd.duree });
+            extra = { quizFinal: qf.quiz, quizFinalQuestions: qf.questions.length };
+          } catch (e) { extra = { quizFinalErreur: e.message }; }
+        }
+        return finir(`Formation « ${formation.titre} » créée avec ${cree.modulesCrees.length} module(s). Elle est en BROUILLON — vérifie-la puis publie-la pour que les apprenants la voient.${cree.modulesEnEchec.length ? ` ${cree.modulesEnEchec.length} module(s) en échec : ` + cree.modulesEnEchec.map((m) => m.titre + " -> " + m.erreur).join(" | ") : ""}${extra.quizFinal ? ` Quiz final créé : ${extra.quizFinalQuestions} question(s), seuil ${extra.quizFinal.seuilReussite}%, durée ${extra.quizFinal.duree} min.` : ""}${extra.quizFinalErreur ? ` Quiz final non créé : ${extra.quizFinalErreur}` : ""}`, "creer_formation", { formation: cree.formation, modulesCrees: cree.modulesCrees.length, modulesEnEchec: cree.modulesEnEchec, ...extra, sourceIA: resultat.source });
       }
       return finir(`Voici une proposition de formation complète : ${formation.titre}. Elle contient ${formation.modules.length} module(s) avec leçons variées (texte, code, exercices, résumé), ressources et quiz par module. Elle sera créée en BROUILLON. Vous pouvez maintenant l'utiliser dans Learning Pro.`, "creer_formation", { formation, sourceIA: resultat.source });
     }
@@ -526,9 +556,10 @@ exports.chatIA = async (req, res) => {
     }
     if (action === "generer_quiz") {
       const difficulteDemandee = detecterDifficulte(message);
-      const resultat = await demanderJSON(systemeQuiz(langueComplete, difficulteDemandee) + `\nContexte compte : ${contexteCompte}`, `Crée un quiz adapté à cette demande : ${message}`);
-      const questions = normaliserQuestions(resultat.data.questions || []).map((q) => ({ ...q, difficulte: difficulteDemandee === "mixte" ? q.difficulte : difficulteDemandee }));
-      const quiz = { nomQuiz: resultat.data.nomQuiz || "Quiz généré par IA", descriptionQuiz: resultat.data.descriptionQuiz || "", duree: Number(resultat.data.duree) || 20, seuilReussite: Number(resultat.data.seuilReussite) || 70, difficulte: difficulteDemandee };
+      const sd = extraireSeuilDuree(message);
+      const resultat = await demanderJSON(systemeQuiz(langueComplete, difficulteDemandee) + `\nContexte compte : ${contexteCompte}`, `Crée un quiz adapté à cette demande : ${message}\nNombre de questions : ${detecterNombreQuestions(message, 10)}`);
+      const questions = normaliserQuestions(resultat.data.questions || []).slice(0, detecterNombreQuestions(message, 10)).map((q) => ({ ...q, difficulte: difficulteDemandee === "mixte" ? q.difficulte : difficulteDemandee }));
+      const quiz = { nomQuiz: resultat.data.nomQuiz || "Quiz généré par IA", descriptionQuiz: resultat.data.descriptionQuiz || "", duree: sd.duree ?? (Number(resultat.data.duree) || 20), seuilReussite: sd.seuil ?? (Number(resultat.data.seuilReussite) || 70), difficulte: difficulteDemandee };
       let quizBDD = null;
       if (req.body?.creerDirectement === true || req.body?.creeDirectement === true) quizBDD = await creerQuizBDD({ ...quiz, questions, codeModule: req.body?.codeModule, numFormation: req.body?.numFormation, idFormateur });
       return finir(quizBDD ? "Le quiz a été généré et enregistré dans votre espace." : "Votre quiz est prêt. Vous pouvez vérifier les questions et utiliser le bouton prévu pour l'ajouter dans Learning Pro.", "generer_quiz", { quiz: quizBDD || quiz, questions, creeDirectement: Boolean(quizBDD), sourceIA: resultat.source });
@@ -606,7 +637,7 @@ exports.creerQuizFinalIA = async (req, res) => {
     if (!idFormateur) return res.status(401).json({ message: "Formateur non identifié. Reconnecte-toi puis réessaie." });
     if (!numFormation) return res.status(400).json({ message: "numFormation est obligatoire. Sélectionne la formation ou envoie son titre." });
     const questionsFournies = Array.isArray(req.body?.questions) ? req.body.questions : [];
-    if (questionsFournies.length === 0) { const cree = await creerQuizFinalAutomatique(numFormation, idFormateur, { nombreQuestions: req.body?.nombreQuestions, difficulte: req.body?.difficulte }); return res.json({ success: true, quiz: cree.quiz, questions: cree.questions, remplace: cree.remplace, message: `Quiz final ${cree.remplace ? "remplacé" : "créé"} (${cree.questions.length} questions).`, source: VERSION, sourceIA: cree.sourceIA }); }
+    if (questionsFournies.length === 0) { const cree = await creerQuizFinalAutomatique(numFormation, idFormateur, { nombreQuestions: req.body?.nombreQuestions, difficulte: req.body?.difficulte, seuilReussite: req.body?.seuilReussite, duree: req.body?.duree }); return res.json({ success: true, quiz: cree.quiz, questions: cree.questions, remplace: cree.remplace, message: `Quiz final ${cree.remplace ? "remplacé" : "créé"} (${cree.questions.length} questions).`, source: VERSION, sourceIA: cree.sourceIA }); }
     await chargerContexteFormation(numFormation, idFormateur);
     await supprimerQuizFinalExistant(numFormation);
     const q = req.body?.quiz || {};
@@ -650,19 +681,9 @@ exports.conseilIA = async (req, res) => {
   } catch (error) { console.error("Erreur conseilIA:", error); return res.status(500).json({ message: "Erreur conseil IA : " + error.message }); }
 };
 
-//analyse de tentative IA
-const nombreValide = (v) => {
-  if (v === null || v === undefined || v === "") return null;
-  const n = Number(String(v).replace(",", ".").replace("%", "").trim());
-  return Number.isFinite(n) ? n : null;
-};
-const formaterDuree = (secondes) => {
-  const s = nombreValide(secondes);
-  if (s === null) return null;
-  const total = Math.round(s);
-  if (total < 60) return `${total} s`;
-  return `${Math.floor(total / 60)} min ${String(total % 60).padStart(2, "0")} s`;
-};
+/* ANALYSE DE TENTATIVE IA */
+const nombreValide = (v) => { if (v === null || v === undefined || v === "") return null; const n = Number(String(v).replace(",", ".").replace("%", "").trim()); return Number.isFinite(n) ? n : null; };
+const formaterDuree = (secondes) => { const s = nombreValide(secondes); if (s === null) return null; const total = Math.round(s); if (total < 60) return `${total} s`; return `${Math.floor(total / 60)} min ${String(total % 60).padStart(2, "0")} s`; };
 const extraireScoreTentative = (contexte) => {
   const officiel = nombreValide(contexte?.tentative?.score);
   if (officiel !== null && officiel > 0) return officiel;
@@ -670,132 +691,68 @@ const extraireScoreTentative = (contexte) => {
   if (calcule !== null && calcule > 0) return calcule;
   const pointsObtenus = nombreValide(contexte?.pointsObtenus);
   const pointsTotal = nombreValide(contexte?.pointsTotal);
-  if (pointsObtenus !== null && pointsTotal !== null && pointsTotal > 0)
-    return Math.round((pointsObtenus / pointsTotal) * 10000) / 100;
+  if (pointsObtenus !== null && pointsTotal !== null && pointsTotal > 0) return Math.round((pointsObtenus / pointsTotal) * 10000) / 100;
   const details = Array.isArray(contexte?.details) ? contexte.details : [];
-  if (details.length > 0) {
-    const correctes = details.filter((d) => d.correct === true || d.correct === 1).length;
-    return Math.round((correctes / details.length) * 10000) / 100;
-  }
+  if (details.length > 0) { const correctes = details.filter((d) => d.correct === true || d.correct === 1).length; return Math.round((correctes / details.length) * 10000) / 100; }
   return officiel ?? calcule;
 };
-const extraireSeuilTentative = (contexte) => {
-  const candidats = [contexte?.quiz?.seuilReussite, contexte?.quiz?.seuil, contexte?.seuilReussite, contexte?.tentative?.seuilReussite];
-  for (const c of candidats) { const n = nombreValide(c); if (n !== null) return n; }
-  return null;
-};
-/* Réussite d'UNE ligne d'historique : résultat enregistré d'abord,
-   seuil actuel seulement en secours (il a pu changer depuis). */
+const extraireSeuilTentative = (contexte) => { const candidats = [contexte?.quiz?.seuilReussite, contexte?.quiz?.seuil, contexte?.seuilReussite, contexte?.tentative?.seuilReussite]; for (const c of candidats) { const n = nombreValide(c); if (n !== null) return n; } return null; };
 const estReussi = (ligne, seuilActuel) => {
   const r = sansAccent(ligne?.resultat || "");
   const s = nombreValide(ligne?.score);
-  // Reussi si resultat enregistre Reussi OU score >= seuil actuel
-  // (seuil baisse ou monte apres la tentative, les deux passent)
   if (r === "reussi" || ligne?.reussi === true || ligne?.reussi === 1) return true;
   if (seuilActuel !== null && s !== null && s >= seuilActuel) return true;
   return false;
 };
-/* Quiz terminés avant le certificat : on s'arrête à la 1re réussite enregistrée. */
 const compterQuizFinisAvantCertificat = (historique, seuil, idTentative) => {
   const trie = [...(historique || [])].sort((a, b) => Number(a.idTentative) - Number(b.idTentative));
   const finis = [];
-  for (const h of trie) {
-    if (String(h.statut || "").toLowerCase() !== "terminee") continue;
-    finis.push(h);
-    if (estReussi(h, seuil)) break;
-  }
+  for (const h of trie) { if (String(h.statut || "").toLowerCase() !== "terminee") continue; finis.push(h); if (estReussi(h, seuil)) break; }
   const rang = finis.findIndex((h) => Number(h.idTentative) === Number(idTentative)) + 1;
   return { finis, nbQuizFinis: finis.length, numeroTentative: rang > 0 ? rang : null, trie };
 };
-/* ✅ Sorties + temps hors écran effectifs, comme obtenirTentativesFormateur */
 const TYPES_SORTIE_IA = ["sortie_onglet", "sortie_fenetre", "page_quittee", "sortie", "hors_ecran", "hidden", "blur"];
 const calculerSurveillanceEffective = (contexte) => {
   const activites = Array.isArray(contexte?.activites) ? contexte.activites : [];
-  const nbSorties = Math.max(
-    Number(contexte?.tentative?.nbSortiesEcran || 0),
-    activites.filter((a) => TYPES_SORTIE_IA.includes(a.type)).length
-  );
-  const tempsHorsEcran = Math.max(
-    Number(contexte?.tentative?.tempsHorsEcran || 0),
-    activites.filter((a) => a.type === "retour")
-      .reduce((total, a) => total + Number(a.dureeSecondes || 0), 0)
-  );
+  const nbSorties = Math.max(Number(contexte?.tentative?.nbSortiesEcran || 0), activites.filter((a) => TYPES_SORTIE_IA.includes(a.type)).length);
+  const tempsHorsEcran = Math.max(Number(contexte?.tentative?.tempsHorsEcran || 0), activites.filter((a) => a.type === "retour").reduce((total, a) => total + Number(a.dureeSecondes || 0), 0));
   return { nbSorties, tempsHorsEcran };
 };
 const appliquerLogiqueSeuil = (analyse, score, seuilActuel, seuilAtteintReel = null) => {
   const seuil = nombreValide(seuilActuel), scoreNum = nombreValide(score);
   if (!analyse || scoreNum === null) return analyse;
-  const atteint = seuilAtteintReel !== null ? seuilAtteintReel
-    : seuil !== null ? scoreNum >= seuil : null;
+  const atteint = seuilAtteintReel !== null ? seuilAtteintReel : seuil !== null ? scoreNum >= seuil : null;
   if (atteint === null) return analyse;
   if (!atteint) {
     analyse.recommandation = "refaire";
     const prefixe = `Score ${scoreNum}% inférieur au seuil de réussite fixé par le formateur (${seuil}%) : le certificat ne peut pas être validé, même avec un risque ${analyse.niveauRisque}. `;
     if (!String(analyse.justification || "").startsWith(prefixe)) analyse.justification = prefixe + String(analyse.justification || "");
-    if (!analyse.actionsFormateur?.some((a) => /refaire|repasser/i.test(a)))
-      analyse.actionsFormateur = ["Faire refaire l'évaluation à l'apprenant", ...(analyse.actionsFormateur || [])];
+    if (!analyse.actionsFormateur?.some((a) => /refaire|repasser/i.test(a))) analyse.actionsFormateur = ["Faire refaire l'évaluation à l'apprenant", ...(analyse.actionsFormateur || [])];
   } else {
-    analyse.recommandation = analyse.niveauRisque === "faible" ? "valider"
-      : analyse.niveauRisque === "moyen" ? "a_verifier" : "invalider";
-    const prefixe = seuil !== null && scoreNum >= seuil
-      ? `Seuil atteint (${scoreNum}% >= ${seuil}%) et risque ${analyse.niveauRisque} : recommandation ${analyse.recommandation}. `
-      : `Tentative enregistrée Réussi avec ${scoreNum}% (seuil actuel du quiz : ${seuil}%, modifié depuis par le formateur) et risque ${analyse.niveauRisque} : recommandation ${analyse.recommandation}. `;
+    analyse.recommandation = analyse.niveauRisque === "faible" ? "valider" : analyse.niveauRisque === "moyen" ? "a_verifier" : "invalider";
+    const prefixe = seuil !== null && scoreNum >= seuil ? `Seuil atteint (${scoreNum}% >= ${seuil}%) et risque ${analyse.niveauRisque} : recommandation ${analyse.recommandation}. ` : `Tentative enregistrée Réussi avec ${scoreNum}% (seuil actuel du quiz : ${seuil}%, modifié depuis par le formateur) et risque ${analyse.niveauRisque} : recommandation ${analyse.recommandation}. `;
     if (!String(analyse.justification || "").startsWith(prefixe)) analyse.justification = prefixe + String(analyse.justification || "");
     analyse.actionsFormateur = (analyse.actionsFormateur || []).filter((a) => !/refaire|repasser/i.test(a));
   }
   return analyse;
 };
-/* Écrase tout faux chiffre / fausse phrase que l'IA écrirait quand même */
 const nettoyerTexteAnalyse = (texte, { score, seuil, numeroTentative, nbSorties, tempsHorsEcran, seuilAtteint, dureeSecondes }) => {
   let t = String(texte || "");
-  if (seuilAtteint === true) {
-    t = t.replace(/[^.]*en dessous du seuil[^.]*\.\s*/gi, "")
-         .replace(/[^.]*inf[ée]rieur au seuil[^.]*\.\s*/gi, "")
-         .replace(/[^.]*n'a pas atteint le seuil[^.]*\.\s*/gi, "");
-  }
-  if (tempsHorsEcran > 0) {
-    t = t
-      .replace(/aucun temps hors [ée]cran/gi, `${tempsHorsEcran} s de temps hors écran`)
-      .replace(/pas de temps hors [ée]cran/gi, `${tempsHorsEcran} s de temps hors écran`)
-      .replace(/temps hors [ée]cran\s*:\s*0\s*s/gi, `temps hors écran : ${tempsHorsEcran} s`)
-      .replace(/\b0\s*s\s*(de\s*)?hors [ée]cran/gi, `${tempsHorsEcran} s hors écran`);
-  }
-  if (nbSorties > 0) {
-    t = t
-      .replace(/aucune sortie( d'[ée]cran)?/gi, `${nbSorties} sortie(s) d'écran`)
-      .replace(/pas de sortie( d'[ée]cran)?/gi, `${nbSorties} sortie(s) d'écran`);
-  }
+  if (seuilAtteint === true) t = t.replace(/[^.]*en dessous du seuil[^.]*\.\s*/gi, "").replace(/[^.]*inf[ée]rieur au seuil[^.]*\.\s*/gi, "").replace(/[^.]*n'a pas atteint le seuil[^.]*\.\s*/gi, "");
+  if (tempsHorsEcran > 0) t = t.replace(/aucun temps hors [ée]cran/gi, `${tempsHorsEcran} s de temps hors écran`).replace(/pas de temps hors [ée]cran/gi, `${tempsHorsEcran} s de temps hors écran`).replace(/temps hors [ée]cran\s*:\s*0\s*s/gi, `temps hors écran : ${tempsHorsEcran} s`).replace(/\b0\s*s\s*(de\s*)?hors [ée]cran/gi, `${tempsHorsEcran} s hors écran`);
+  if (nbSorties > 0) t = t.replace(/aucune sortie( d'[ée]cran)?/gi, `${nbSorties} sortie(s) d'écran`).replace(/pas de sortie( d'[ée]cran)?/gi, `${nbSorties} sortie(s) d'écran`);
   const duree = nombreValide(dureeSecondes);
   if (duree !== null) {
     const dureeFormatee = formaterDuree(duree);
-    t = t
-      .replace(/(\d+)\s*(?:s|secondes?)\s*(?:<|>|<=|>=|≤|≥)\s*\d+\s*(?:min|minutes?)/gi, dureeFormatee)
-      .replace(/\(\s*([^)]*?(?:<|>|≤|≥)[^)]*?)\)/g, (m, dedans) =>
-        /\d+\s*(?:s|min)/i.test(dedans) ? `(${dureeFormatee})` : m);
-    if (duree >= 60) {
-      t = t
-        .replace(/en moins d['’]une minute/gi, `en ${dureeFormatee}`)
-        .replace(/moins d['’]une minute/gi, dureeFormatee)
-        .replace(/inf[ée]rieure? à (?:1|une) minute/gi, `de ${dureeFormatee}`);
-    }
-    if (duree < 60) {
-      t = t.replace(/plus d['’]une minute/gi, dureeFormatee);
-    }
+    t = t.replace(/(\d+)\s*(?:s|secondes?)\s*(?:<|>|<=|>=|≤|≥)\s*\d+\s*(?:min|minutes?)/gi, dureeFormatee).replace(/\(\s*([^)]*?(?:<|>|≤|≥)[^)]*?)\)/g, (m, dedans) => /\d+\s*(?:s|min)/i.test(dedans) ? `(${dureeFormatee})` : m);
+    if (duree >= 60) t = t.replace(/en moins d['’]une minute/gi, `en ${dureeFormatee}`).replace(/moins d['’]une minute/gi, dureeFormatee).replace(/inf[ée]rieure? à (?:1|une) minute/gi, `de ${dureeFormatee}`);
+    if (duree < 60) t = t.replace(/plus d['’]une minute/gi, dureeFormatee);
   }
-  t = t.replace(/(\d+)\s*s\s+sur\s+(\d+)\s*s\s*\(\d+(?:[.,]\d+)?\s*%\s*du temps\)/gi,
-    (m, a, b) => `${a}s sur ${b}s (${Math.round((Number(a) / Number(b)) * 100)}% du temps)`);
-  return t
-    .replace(/(\d+(?:[.,]\d+)?)\s*%(\s*du temps)?/g, (m, n, duTemps) => {
-      if (duTemps) return m;
-      const v = Number(String(n).replace(",", "."));
-      return v === score || v === seuil ? m : `${score}%`;
-    })
-    .replace(/(\d+)\s*(?:e|ème|eme)?\s*(fois|tentative)/gi, (m, n, mot) =>
-      numeroTentative === null ? (mot === "fois" ? "cette fois" : "cette tentative")
-        : Number(n) === numeroTentative ? m : `${numeroTentative}e ${mot}`)
+  t = t.replace(/(\d+)\s*s\s+sur\s+(\d+)\s*s\s*\(\d+(?:[.,]\d+)?\s*%\s*du temps\)/gi, (m, a, b) => `${a}s sur ${b}s (${Math.round((Number(a) / Number(b)) * 100)}% du temps)`);
+  return t.replace(/(\d+(?:[.,]\d+)?)\s*%(\s*du temps)?/g, (m, n, duTemps) => { if (duTemps) return m; const v = Number(String(n).replace(",", ".")); return v === score || v === seuil ? m : `${score}%`; })
+    .replace(/(\d+)\s*(?:e|ème|eme)?\s*(fois|tentative)/gi, (m, n, mot) => numeroTentative === null ? (mot === "fois" ? "cette fois" : "cette tentative") : Number(n) === numeroTentative ? m : `${numeroTentative}e ${mot}`)
     .replace(/[^.]*erreur de calcul[^.]*\.\s*/gi, "");
 };
-
 const cacheAnalyseTentative = new Map();
 exports.analyserTentativeIA = async (req, res) => {
   try {
@@ -805,43 +762,23 @@ exports.analyserTentativeIA = async (req, res) => {
     if (!Number.isInteger(idTentative) || idTentative < 1) return res.status(400).json({ message: "Identifiant de tentative invalide." });
     const forcer = req.body?.forcer === true || req.query?.forcer === "true";
     const cleCache = `${idTentative}:final-v10`;
-    if (!forcer && cacheAnalyseTentative.has(cleCache))
-      return res.json({ success: true, ...cacheAnalyseTentative.get(cleCache), cache: true });
-
+    if (!forcer && cacheAnalyseTentative.has(cleCache)) return res.json({ success: true, ...cacheAnalyseTentative.get(cleCache), cache: true });
     const { obtenirContexteTentativeIA } = require("./tentativeQuizController");
     const contexte = await obtenirContexteTentativeIA(idTentative, idFormateur);
     if (contexte?.erreur) return res.status(contexte.erreur).json({ message: contexte.message });
-
-    const seuilReussite = extraireSeuilTentative(contexte); // seuil ACTUEL, modifiable
+    const seuilReussite = extraireSeuilTentative(contexte);
     const scoreCalcule = extraireScoreTentative(contexte);
-    /* Résultat enregistré prioritaire : le seuil a pu changer après la tentative */
     const resultatStocke = sansAccent(contexte.resultat || contexte.tentative?.resultat || "");
-    const seuilAtteint =
-      resultatStocke === "reussi" ||
-      contexte.tentative?.reussi === true || contexte.tentative?.reussi === 1 ||
-      (seuilReussite !== null && scoreCalcule !== null && scoreCalcule >= seuilReussite)
-        ? true
-        : resultatStocke === "echoue" ||
-          contexte.tentative?.reussi === false || contexte.tentative?.reussi === 0 ||
-          (seuilReussite !== null && scoreCalcule !== null && scoreCalcule < seuilReussite)
-          ? false
-          : null;
+    const seuilAtteint = resultatStocke === "reussi" || contexte.tentative?.reussi === true || contexte.tentative?.reussi === 1 || (seuilReussite !== null && scoreCalcule !== null && scoreCalcule >= seuilReussite) ? true : resultatStocke === "echoue" || contexte.tentative?.reussi === false || contexte.tentative?.reussi === 0 || (seuilReussite !== null && scoreCalcule !== null && scoreCalcule < seuilReussite) ? false : null;
     const resultatReel = seuilAtteint === null ? contexte.resultat : seuilAtteint ? "reussi" : "echoue";
     const seuilModifieDepuis = seuilAtteint === true && seuilReussite !== null && scoreCalcule < seuilReussite;
-
     const details = Array.isArray(contexte.details) ? contexte.details : [];
     const nbCorrectes = details.filter((d) => d.correct === true || d.correct === 1).length;
     const scoreDetails = details.length ? Math.round((nbCorrectes / details.length) * 100) : null;
     const detailsFiables = scoreDetails !== null && scoreCalcule !== null && Math.abs(scoreDetails - scoreCalcule) <= 1;
-
-    const { finis, nbQuizFinis, numeroTentative, trie: historiqueTrie } =
-      compterQuizFinisAvantCertificat(contexte.historique, seuilReussite, idTentative);
-
-    const { nbSorties: nbSortiesEffectif, tempsHorsEcran: tempsHorsEcranEffectif } =
-      calculerSurveillanceEffective(contexte);
-
+    const { finis, nbQuizFinis, numeroTentative, trie: historiqueTrie } = compterQuizFinisAvantCertificat(contexte.historique, seuilReussite, idTentative);
+    const { nbSorties: nbSortiesEffectif, tempsHorsEcran: tempsHorsEcranEffectif } = calculerSurveillanceEffective(contexte);
     console.log("[analyserTentativeIA]", { idTentative, scoreOfficiel: contexte.tentative?.score, scoreCalcule, scoreDetails, detailsFiables, seuilActuel: seuilReussite, resultatStocke, seuilAtteint, seuilModifieDepuis, nbQuizFinis, numeroTentative, nbSortiesEffectif, tempsHorsEcranEffectif });
-
     const langue = LANGUES[detecterLangue(req.body?.langue || "fr")] || "français";
     const system = `Tu es un expert en évaluation pédagogique et en surveillance d'examen de Learning Pro.
 Tu analyses UNE tentative réelle, à partir des données fournies. Tu ne dois rien inventer.
@@ -852,13 +789,8 @@ Réponds exclusivement en ${langue}. Retourne uniquement un JSON valide, sans ma
   "recommandation":"valider | a_verifier | invalider | refaire",
   "justification":"avec les chiffres", "actionsFormateur":["..."] }
 LOGIQUE OBLIGATOIRE, DANS CET ORDRE :
-1. RÉUSSITE D'ABORD : le résultat fourni est DÉJÀ tranché (enregistré Réussi OU
-   score >= seuil actuel, le seuil a pu changer après la tentative).
-   Échoué => "refaire", STOP, jamais "valider" même risque 0.
-   Réussi => "refaire" INTERDIT, même si un ancien enregistrement disait Échoué.
-   Un score ÉGAL au seuil atteint le seuil, jamais écrire "inférieur au seuil".
-2. INTÉGRITÉ, seulement si Réussi : risque faible => "valider" directement,
-   risque moyen => "a_verifier", risque eleve => "invalider".
+1. RÉUSSITE D'ABORD : le résultat fourni est DÉJÀ tranché (enregistré Réussi OU score >= seuil actuel, le seuil a pu changer après la tentative). Échoué => "refaire", STOP, jamais "valider" même risque 0. Réussi => "refaire" INTERDIT, même si un ancien enregistrement disait Échoué. Un score ÉGAL au seuil atteint le seuil, jamais écrire "inférieur au seuil".
+2. INTÉGRITÉ, seulement si Réussi : risque faible => "valider" directement, risque moyen => "a_verifier", risque eleve => "invalider".
 3. PÉDAGOGIE : points forts, notions ratées, actions.
 - Le score donné est le score officiel. INTERDICTION de le contester, de parler d'erreur de calcul, ou de donner un autre pourcentage de réussite.
 - Le temps hors écran EST la durée totale des sorties d'écran : mêmes événements. INTERDICTION d'écrire une sortie de X secondes puis "aucun temps hors écran".
@@ -867,13 +799,10 @@ LOGIQUE OBLIGATOIRE, DANS CET ORDRE :
 - scoreRisque = entier 0 à 100. Une sortie d'écran seule ne prouve pas une triche, croise tout.
 - Tu recommandes, le formateur décide.
 ${REGLE_CREATRICE}`;
-
     const prompt = `ÉTAPE 1 - RÉUSSITE, EN PREMIER :
 - Score officiel de l'apprenant : ${scoreCalcule}%
 - Résultat enregistré à la soumission : ${resultatReel} | seuil atteint ? ${seuilAtteint === null ? "inconnu" : seuilAtteint ? "OUI" : "NON"}
-${seuilModifieDepuis
-  ? `- ATTENTION : seuil actuel du quiz = ${seuilReussite}%, mais le formateur l'a modifié APRÈS cette tentative. Au moment du passage, ${scoreCalcule}% suffisait, résultat Réussi. INTERDICTION de dire "en dessous du seuil", INTERDICTION de recommander "refaire" pour cette raison.`
-  : `- Seuil fixé par le formateur : ${seuilReussite}%`}
+${seuilModifieDepuis ? `- ATTENTION : seuil actuel du quiz = ${seuilReussite}%, mais le formateur l'a modifié APRÈS cette tentative. Au moment du passage, ${scoreCalcule}% suffisait, résultat Réussi. INTERDICTION de dire "en dessous du seuil", INTERDICTION de recommander "refaire" pour cette raison.` : `- Seuil fixé par le formateur : ${seuilReussite}%`}
 ${seuilAtteint === false ? `- Échoué donc recommandation OBLIGATOIRE = "refaire", même intégrité parfaite.` : ""}
 ${seuilAtteint === true ? `- Réussi donc "refaire" INTERDIT. Risque faible = "valider" direct.` : ""}
 ÉTAPE 2 - INTÉGRITÉ. ÉTAPE 3 - PÉDAGOGIE.
@@ -890,45 +819,30 @@ TENTATIVE ANALYSÉE ${numeroTentative ? `(quiz terminé n°${numeroTentative} su
 - Début : ${contexte.tentative.dateDebut || "—"} | Fin : ${contexte.tentative.dateFin || "—"}
 
 HISTORIQUE (${historiqueTrie.length} ligne(s) en base, seulement ${nbQuizFinis} quiz terminé(s) avant le certificat, c'est CE chiffre qui compte) :
-${historiqueTrie.map((h) => {
-  const r = finis.findIndex((x) => Number(x.idTentative) === Number(h.idTentative)) + 1;
-  const estCelleCi = Number(h.idTentative) === idTentative;
-  return `- ${r > 0 ? `quiz fini n°${r}` : "non comptée"} : score ${h.score}%, résultat ${h.resultat || (estReussi(h, seuilReussite) ? "reussi" : "echoue")}, statut ${h.statut}, surveillance ${h.statutSurveillance}, sorties ${estCelleCi ? nbSortiesEffectif : h.nbSortiesEcran}, hors écran ${estCelleCi ? tempsHorsEcranEffectif : h.tempsHorsEcran}s${estCelleCi ? " <- CELLE ANALYSÉE" : ""}`;
-}).join("\n") || "- aucune"}
+${historiqueTrie.map((h) => { const r = finis.findIndex((x) => Number(x.idTentative) === Number(h.idTentative)) + 1; const estCelleCi = Number(h.idTentative) === idTentative; return `- ${r > 0 ? `quiz fini n°${r}` : "non comptée"} : score ${h.score}%, résultat ${h.resultat || (estReussi(h, seuilReussite) ? "reussi" : "echoue")}, statut ${h.statut}, surveillance ${h.statutSurveillance}, sorties ${estCelleCi ? nbSortiesEffectif : h.nbSortiesEcran}, hors écran ${estCelleCi ? tempsHorsEcranEffectif : h.tempsHorsEcran}s${estCelleCi ? " <- CELLE ANALYSÉE" : ""}`; }).join("\n") || "- aucune"}
 
 ACTIVITÉS (${contexte.activites.length}) :
 ${contexte.activites.slice(-30).map((a) => `- ${a.type} à ${a.dateActivite}${a.dureeSecondes ? ` (${a.dureeSecondes}s)` : ""}`).join("\n") || "- aucune"}
 
 ${detailsFiables ? `DÉTAIL DES QUESTIONS (${nbCorrectes}/${details.length} correctes) :
-${details.map((d, i) => `${i + 1}. [${d.correct ? "✅" : "❌"}] ${d.enonce}\n   Réponse apprenant : ${(d.reponsesSelectionneesLibelles || []).join(", ") || "(aucune)"}\n   Bonne réponse : ${(d.reponsesCorrectesLibelles || []).join(", ")}`).join("\n")}`
-: `DÉTAIL DES QUESTIONS : non fiable pour cette tentative. Ne liste AUCUNE notion ratée, pointsFaibles = [].`}`;
-
+${details.map((d, i) => `${i + 1}. [${d.correct ? "✅" : "❌"}] ${d.enonce}\n   Réponse apprenant : ${(d.reponsesSelectionneesLibelles || []).join(", ") || "(aucune)"}\n   Bonne réponse : ${(d.reponsesCorrectesLibelles || []).join(", ")}`).join("\n")}` : `DÉTAIL DES QUESTIONS : non fiable pour cette tentative. Ne liste AUCUNE notion ratée, pointsFaibles = [].`}`;
     const resultat = await demanderJSON(system, prompt, 0.4, { maxTokens: 3000, timeout: 90000 });
     const a = resultat.data || {};
-    const nettoyer = (t) => nettoyerTexteAnalyse(t, {
-      score: scoreCalcule, seuil: seuilReussite, numeroTentative,
-      nbSorties: nbSortiesEffectif, tempsHorsEcran: tempsHorsEcranEffectif, seuilAtteint,
-      dureeSecondes: contexte.dureeSecondes,
-    });
+    const nettoyer = (t) => nettoyerTexteAnalyse(t, { score: scoreCalcule, seuil: seuilReussite, numeroTentative, nbSorties: nbSortiesEffectif, tempsHorsEcran: tempsHorsEcranEffectif, seuilAtteint, dureeSecondes: contexte.dureeSecondes });
     const analyse = {
       resume: nettoyer(a.resume),
       niveauRisque: ["faible", "moyen", "eleve"].includes(sansAccent(a.niveauRisque)) ? sansAccent(a.niveauRisque) : "moyen",
       scoreRisque: Math.max(0, Math.min(100, Number(a.scoreRisque) || 0)),
       integrite: nettoyer(a.integrite),
-      pointsForts: Array.isArray(a.pointsForts)
-        ? a.pointsForts.map(nettoyer).filter((x) => !(nbSortiesEffectif > 0 && /sortie|hors [ée]cran/i.test(x)))
-        : [],
+      pointsForts: Array.isArray(a.pointsForts) ? a.pointsForts.map(nettoyer).filter((x) => !(nbSortiesEffectif > 0 && /sortie|hors [ée]cran/i.test(x))) : [],
       pointsFaibles: detailsFiables && Array.isArray(a.pointsFaibles) ? a.pointsFaibles.map(nettoyer) : [],
       recommandation: ["valider", "a_verifier", "invalider", "refaire"].includes(sansAccent(a.recommandation).replace(/\s/g, "_")) ? sansAccent(a.recommandation).replace(/\s/g, "_") : "a_verifier",
       justification: nettoyer(a.justification),
       actionsFormateur: Array.isArray(a.actionsFormateur) ? a.actionsFormateur.map(nettoyer) : [],
     };
-    /* Plancher de risque calculé : l'IA ne peut pas mettre 10 avec des sorties réelles */
-    const risqueMinimum = Math.min(100,
-      nbSortiesEffectif * 10 + Math.min(30, Math.floor(tempsHorsEcranEffectif / 5)));
+    const risqueMinimum = Math.min(100, nbSortiesEffectif * 10 + Math.min(30, Math.floor(tempsHorsEcranEffectif / 5)));
     if (analyse.scoreRisque < risqueMinimum) analyse.scoreRisque = risqueMinimum;
-    analyse.niveauRisque = analyse.scoreRisque >= 60 ? "eleve"
-      : analyse.scoreRisque >= 30 ? "moyen" : "faible";
+    analyse.niveauRisque = analyse.scoreRisque >= 60 ? "eleve" : analyse.scoreRisque >= 30 ? "moyen" : "faible";
     appliquerLogiqueSeuil(analyse, scoreCalcule, seuilReussite, seuilAtteint);
     const reponse = { analyse, idTentative, apprenant: contexte.apprenant, quiz: contexte.quiz, score: scoreCalcule, seuilReussite, seuilAtteint, seuilModifieDepuis, resultat: resultatReel, nbQuizFinisAvantCertificat: nbQuizFinis, numeroTentative, nbSorties: nbSortiesEffectif, tempsHorsEcran: tempsHorsEcranEffectif, source: VERSION, sourceIA: resultat.source };
     cacheAnalyseTentative.set(cleCache, reponse);
@@ -938,7 +852,6 @@ ${details.map((d, i) => `${i + 1}. [${d.correct ? "✅" : "❌"}] ${d.enonce}\n 
     return res.status(502).json({ message: "Analyse IA impossible pour le moment : " + error.message });
   }
 };
-
 exports.debugIA = async (req, res) => {
   return res.json({ ok: true, version: VERSION, heureMadagascar: obtenirHeureMadagascar(), fournisseurs: { groq: Boolean(process.env.GROQ_API_KEY), pollinations: true, gemini: Boolean(process.env.GEMINI_API_KEY) }, timezone: "UTC+3", message: "Service IA opérationnel." });
 };
