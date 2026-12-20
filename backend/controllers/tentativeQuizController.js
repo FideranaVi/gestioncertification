@@ -3,7 +3,17 @@ const crypto = require("crypto");
 const { db, obtenirIdUtilisateur } = require("./utilsController");
 const sequelize = require("../config/database");
 const ActiviteTentative = require("../models/ActiviteTentative");
-const { Quiz, Module, Formation, Question, Reponse, TentativeQuiz, ReponseApprenant, Evaluation, SuiviFormation, SuiviModule, Utilisateur, Certificat } = db;
+const Module = db.Module;
+const Formation = db.Formation;
+const Question = db.Question;
+const Reponse = db.Reponse;
+const TentativeQuiz = db.TentativeQuiz;
+const ReponseApprenant = db.ReponseApprenant;
+const Evaluation = db.Evaluation;
+const SuiviFormation = db.SuiviFormation;
+const SuiviModule = db.SuiviModule;
+const Utilisateur = db.Utilisateur;
+const Certificat = db.Certificat;
 
 // Colonnes DB tentativequiz :
 // idTentative, idApprenant, codeQuiz, dateTentative, score,
@@ -90,8 +100,6 @@ function normaliserReponses(reponses) {
   });
 }
 
-// ✅ FIX PROGRESSION : compte les questions DISTINCTES répondues, pas les lignes
-// Ex : Q1 avec 2 cases cochées = 1 question répondue, pas 2
 async function compterQuestionsRepondues(idTentative, transaction) {
   const lignes = await ReponseApprenant.findAll({
     where: { idTentative: idTentative },
@@ -271,6 +279,40 @@ async function terminerEtEnregistrer(tentative, quiz, transaction) {
   return Object.assign({}, resultat, { certificat: certificat, statutSurveillance: statutSurveillance });
 }
 
+// ✅ NOUVEAU : clôture auto si temps écoulé, même si l'apprenant a fermé l'onglet
+// Utilise les réponses déjà sauvegardées. Ne casse rien si pas expirée.
+async function cloturerSiExpiree(tentative) {
+  try {
+    if (!tentative || !STATUTS_ACTIFS.includes(tentative.statut)) return false;
+    const quiz = await chargerQuiz(tentative.codeQuiz);
+    if (!quiz || !estExpiree(tentative, quiz)) return false;
+    const transaction = await sequelize.transaction();
+    try {
+      const verrouillee = await TentativeQuiz.findByPk(tentative.idTentative, { transaction: transaction, lock: transaction.LOCK.UPDATE });
+      if (!verrouillee || !STATUTS_ACTIFS.includes(verrouillee.statut)) {
+        await transaction.commit();
+        return false;
+      }
+      await terminerEtEnregistrer(verrouillee, quiz, transaction);
+      await transaction.commit();
+      tentative.statut = "terminee";
+      tentative.statutLive = "terminee";
+      tentative.estEnLigne = false;
+      tentative.score = verrouillee.score;
+      tentative.dateFin = verrouillee.dateFin;
+      tentative.derniereActivite = verrouillee.derniereActivite;
+      return true;
+    } catch (error) {
+      if (!transaction.finished) await transaction.rollback();
+      console.error("Erreur cloturerSiExpiree :", error.message);
+      return false;
+    }
+  } catch (error) {
+    console.error("Erreur cloturerSiExpiree :", error.message);
+    return false;
+  }
+}
+
 function construireReponseResultat(params) {
   return { message: params.message, tentative: params.tentative, nomQuiz: params.quiz.nomQuiz, score: params.resultat.score, resultat: params.resultat.resultat, pointsObtenus: params.resultat.pointsObtenus, pointsTotal: params.resultat.pointsTotal, seuilReussite: Number(params.quiz.seuilReussite !== undefined && params.quiz.seuilReussite !== null ? params.quiz.seuilReussite : 0), statutSurveillance: params.tentative.statutSurveillance || "normal", certificat: params.certificat || null, details: params.resultat.details };
 }
@@ -289,6 +331,8 @@ exports.obtenirTentatives = async (req, res) => {
     const idApprenant = obtenirIdApprenant(req);
     if (!idApprenant) return res.status(401).json({ message: "Utilisateur non identifie." });
     const tentatives = await TentativeQuiz.findAll({ where: { idApprenant: idApprenant }, include: [{ model: Quiz, as: "quiz" }, { model: Evaluation, as: "evaluation" }], order: [["idTentative", "DESC"]] });
+    // ✅ NOUVEAU
+    for (const t of tentatives) await cloturerSiExpiree(t);
     const avecLive = [];
     for (const t of tentatives) {
       const live = calculerStatutLive(t);
@@ -311,8 +355,12 @@ exports.obtenirTentative = async (req, res) => {
     const idApprenant = obtenirIdApprenant(req);
     const idTentative = Number(req.params.id);
     if (!idApprenant || !Number.isInteger(idTentative) || idTentative < 1) return res.status(400).json({ message: "Identifiant invalide." });
-    const tentative = await TentativeQuiz.findOne({ where: { idTentative: idTentative, idApprenant: idApprenant }, include: [{ model: Quiz, as: "quiz", include: [obtenirQuestionsOptions()] }, { model: ReponseApprenant, as: "reponsesApprenant" }, { model: Evaluation, as: "evaluation" }] });
+    let tentative = await TentativeQuiz.findOne({ where: { idTentative: idTentative, idApprenant: idApprenant }, include: [{ model: Quiz, as: "quiz", include: [obtenirQuestionsOptions()] }, { model: ReponseApprenant, as: "reponsesApprenant" }, { model: Evaluation, as: "evaluation" }] });
     if (!tentative) return res.status(404).json({ message: "Tentative introuvable." });
+    // ✅ NOUVEAU : si expirée, on clôture puis on recharge avec l'évaluation
+    if (await cloturerSiExpiree(tentative)) {
+      tentative = await TentativeQuiz.findOne({ where: { idTentative: idTentative, idApprenant: idApprenant }, include: [{ model: Quiz, as: "quiz", include: [obtenirQuestionsOptions()] }, { model: ReponseApprenant, as: "reponsesApprenant" }, { model: Evaluation, as: "evaluation" }] });
+    }
     const donnees = calculerStatutLive(tentative); donnees.quiz = quizPourApprenant(donnees.quiz);
     const nbQuestions = Array.isArray(tentative.quiz?.questions) ? tentative.quiz.questions.length : await compterQuestionsQuiz(tentative.codeQuiz);
     const nbReponses = await compterQuestionsRepondues(idTentative);
@@ -405,7 +453,6 @@ exports.enregistrerReponses = async (req, res) => {
       return res.status(409).json(Object.assign({}, base, { tentativeTerminee: true }));
     }
     for (const item of reponsesNormalisees) await enregistrerUneQuestion({ idTentative: idTentative, numQuestion: item.numQuestion, numReponses: item.numReponses, quiz: quiz, transaction: transaction });
-    // ✅ FIX : nbReponses = questions distinctes, pas lignes
     const nbReponses = await compterQuestionsRepondues(idTentative, transaction);
     const nbQuestions = quiz.questions ? quiz.questions.length : await compterQuestionsQuiz(tentative.codeQuiz, transaction);
     await tentative.update({ statut: "en_cours", statutLive: "en_cours", derniereActivite: new Date(), estEnLigne: true, questionActuelle: reponsesNormalisees[reponsesNormalisees.length - 1].numQuestion, nbReponsesDonnees: nbReponses }, { transaction: transaction });
@@ -467,6 +514,8 @@ exports.obtenirTentativesFormateur = async (req, res) => {
     if (!codesQuiz.length) return res.json({ tentatives: [] });
     const tentativesBrutes = await TentativeQuiz.findAll({ where: { codeQuiz: { [Op.in]: codesQuiz } }, order: [["dateTentative", "DESC"], ["idTentative", "DESC"]] });
     if (!tentativesBrutes.length) return res.json({ tentatives: [] });
+    // ✅ NOUVEAU : clôture auto des expirées avant affichage formateur
+    for (const t of tentativesBrutes) await cloturerSiExpiree(t);
     const idsTentatives = tentativesBrutes.map(function (t) { return Number(t.idTentative); }).filter(function (n) { return n > 0; });
     const idsApprenants = Array.from(new Set(tentativesBrutes.map(function (t) { return Number(t.idApprenant); }).filter(function (n) { return n > 0; })));
     const codesQuizTentatives = Array.from(new Set(tentativesBrutes.map(function (t) { return Number(t.codeQuiz); }).filter(function (n) { return n > 0; })));
@@ -476,7 +525,6 @@ exports.obtenirTentativesFormateur = async (req, res) => {
       Evaluation.findAll({ where: { idTentative: { [Op.in]: idsTentatives } } }),
       ReponseApprenant.findAll({ where: { idTentative: { [Op.in]: idsTentatives } }, attributes: ["idTentative", "numQuestion"] }),
       Module.findAll(),
-      // ✅ FIX : vrai nombre de questions par quiz, depuis la table Question
       Question.findAll({ where: { codeQuiz: { [Op.in]: codesQuizTentatives } }, attributes: ["codeQuiz", "numQuestion"], raw: true }),
     ]);
     const quizzes = resultats[0];
@@ -489,7 +537,6 @@ exports.obtenirTentativesFormateur = async (req, res) => {
     const mapApprenants = new Map(apprenants.map(function (a) { return [Number(a.idUtilisateur), a]; }));
     const mapEvaluations = new Map(evaluations.map(function (e) { return [Number(e.idTentative), e]; }));
     const mapModules = new Map(modules.map(function (m) { return [Number(m.codeModule), m]; }));
-    // ✅ nbQuestions par quiz
     const mapNbQuestions = new Map();
     for (const lq of lignesQuestions) {
       const cq = Number(lq.codeQuiz);
@@ -524,7 +571,6 @@ exports.obtenirTentativesFormateur = async (req, res) => {
       const module = quiz && quiz.codeModule ? mapModules.get(Number(quiz.codeModule)) : null;
       const numFormation = Number((quiz && quiz.numFormation) || (module && module.numFormation)) || null;
       const formation = numFormation ? mapFormations.get(numFormation) : null;
-      // ✅ FIX : ne plus lire quiz.nbQuestions (colonne inexistante), mais le vrai comptage
       const nbQuestions = mapNbQuestions.get(Number(tentative.codeQuiz)) || 0;
       const reponsesTentative = repondues.get(Number(tentative.idTentative)) || new Set();
       const nbReponses = reponsesTentative.size;
@@ -639,6 +685,8 @@ exports.enregistrerActivite = async (req, res) => {
     const tentative = await TentativeQuiz.findOne({ where: { idTentative: idTentative, idApprenant: idApprenant } });
     if (!tentative) return res.status(404).json({ message: "Tentative introuvable." });
     if (!STATUTS_ACTIFS.includes(tentative.statut)) return res.json({ message: "Tentative deja terminee, activite ignoree." });
+    // ✅ NOUVEAU
+    if (await cloturerSiExpiree(tentative)) return res.json({ message: "Temps ecoule, tentative terminee.", statutLive: "terminee", tentativeTerminee: true });
     const estSortie = TYPES_SORTIE.includes(type);
     const estRetour = type === "retour";
     let dureeSecondes = Number((body && body.dureeSecondes) || 0);
@@ -670,8 +718,10 @@ exports.heartbeatTentative = async (req, res) => {
     const tentative = await TentativeQuiz.findOne({ where: { idTentative: idTentative, idApprenant: idApprenant } });
     if (!tentative) return res.status(404).json({ message: "Tentative introuvable." });
     if (!STATUTS_ACTIFS.includes(tentative.statut)) return res.json({ message: "Tentative deja terminee.", statutLive: tentative.statut });
-    await tentative.update({ derniereActivite: new Date(), estEnLigne: true, statut: "en_cours", statutLive: "en_cours" });
-    return res.json({ message: "OK", statutLive: "en_cours" });
+    // ✅ NOUVEAU : le heartbeat ne doit plus ressusciter une tentative expirée
+    if (await cloturerSiExpiree(tentative)) return res.json({ message: "Temps ecoule, tentative terminee.", statutLive: "terminee", tentativeTerminee: true });
+    await tentative.update({ derniereActivite: new Date(), estEnLigne: true, statut: tentative.statut === "hors_ecran" ? "hors_ecran" : "en_cours", statutLive: tentative.statut === "hors_ecran" ? "hors_ecran" : "en_cours" });
+    return res.json({ message: "OK", statutLive: tentative.statut === "hors_ecran" ? "hors_ecran" : "en_cours" });
   } catch (error) { console.error("Erreur heartbeat :", error); return res.json({ message: "Heartbeat ignore." }); }
 };
 
@@ -701,13 +751,13 @@ exports.obtenirTentativesLive = async (req, res) => {
   }
 };
 
-// ===== AJOUT IA : contexte pour aiController.analyserTentativeIA =====
-// Ne modifie rien, lecture seule. aiController fait la vraie analyse LLM.
 exports.obtenirContexteTentativeIA = async (idTentative, idFormateur) => {
   const tentative = await TentativeQuiz.findByPk(idTentative);
   if (!tentative) return { erreur: 404, message: "Tentative introuvable." };
   const quiz = await Quiz.findOne({ where: { codeQuiz: tentative.codeQuiz, idFormateur: idFormateur } });
   if (!quiz) return { erreur: 403, message: "Vous ne pouvez pas analyser cette tentative." };
+  // ✅ NOUVEAU : analyser une tentative expirée la clôture d'abord
+  await cloturerSiExpiree(tentative);
   const quizComplet = await chargerQuiz(tentative.codeQuiz);
   const resultat = await calculerResultat(tentative, quizComplet);
   const apprenant = await Utilisateur.findByPk(tentative.idApprenant, { attributes: ["idUtilisateur", "nom", "prenom", "email"] });
@@ -720,7 +770,6 @@ exports.obtenirContexteTentativeIA = async (idTentative, idFormateur) => {
   try {
     activites = await ActiviteTentative.findAll({ where: { idTentative: idTentative }, order: [["dateActivite", "ASC"]] });
   } catch (e) { activites = []; }
-  // enrichir details avec les libelles, sinon l'IA voit que des IDs
   const mapReponses = new Map();
   for (const q of quizComplet.questions || []) {
     for (const r of q.reponses || []) mapReponses.set(Number(r.numReponse), r.libelle);
@@ -752,3 +801,4 @@ exports.obtenirContexteTentativeIA = async (idTentative, idFormateur) => {
 };
 
 exports.verifierAccesQuiz = verifierAccesQuiz;
+exports.cloturerSiExpiree = cloturerSiExpiree;

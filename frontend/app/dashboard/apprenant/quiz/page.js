@@ -9,8 +9,6 @@ import {
 import styles from "./quiz.module.css";
 import { obtenirApiApprenant } from "@/lib/api";
 const API = obtenirApiApprenant();
-// ✅ FIX : les tentatives sont montées sur /api/tentatives dans server.js,
-// pas sur /api/apprenant/tentatives
 const API_BASE = API.replace(/\/apprenant\/?$/, "");
 const API_TENTATIVES = `${API_BASE}/tentatives`;
 
@@ -76,7 +74,7 @@ function extraireListe(data) {
 function envoyerActivite(idTentative, type, extra = {}) {
   try {
     const token = obtenirToken();
-    fetch(`${API_TENTATIVES}/${idTentative}/activite`, {
+    return fetch(`${API_TENTATIVES}/${idTentative}/activite`, {
       method: "POST",
       keepalive: true,
       headers: {
@@ -84,15 +82,8 @@ function envoyerActivite(idTentative, type, extra = {}) {
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
       body: JSON.stringify({ type, ...extra }),
-    }).catch(() => {});
-  } catch {}
-}
-
-function envoyerActiviteBeacon(idTentative, type) {
-  // ✅ FIX : sendBeacon ne peut pas envoyer le header Authorization,
-  // et authMiddleware ne lit pas ?token= dans l'URL.
-  // On garde fetch + keepalive, qui garde le header et survit à la fermeture.
-  envoyerActivite(idTentative, type);
+    }).then(async (r) => { try { return await r.json(); } catch { return {}; } }).catch(() => ({}));
+  } catch { return Promise.resolve({}); }
 }
 
 const estObjet = (valeur) => valeur !== null && typeof valeur === "object" && !Array.isArray(valeur);
@@ -111,7 +102,6 @@ function estValide(item) {
   return s === "validee" || s === "valide" || s === "accepte";
 }
 
-// ===== NAVIGATION BAS PRO - SANS EMOJI =====
 function BottomNav({ actif = "quiz" }) {
   const liens = [
     { href: "/dashboard/apprenant", label: "Accueil", key: "accueil", Icon: LayoutDashboard },
@@ -121,7 +111,6 @@ function BottomNav({ actif = "quiz" }) {
     { href: "/dashboard/apprenant/certificats", label: "Certificats", key: "certificats", Icon: Trophy },
     { href: "/dashboard/apprenant/profil", label: "Profil", key: "profil", Icon: User },
   ];
-
   return (
     <nav className={styles.bottomNav}>
       {liens.map(({ href, label, key, Icon }) => (
@@ -159,8 +148,14 @@ function QuizContent() {
   const quizLanceRef = useRef("");
   const resultatRef = useRef(false);
   const demarrageRef = useRef(false);
+  const tentativeRef = useRef(null);
+  const reponsesRef = useRef({});
+  const expirationRef = useRef(null);
+  const tempsEcouleRef = useRef(false);
 
   useEffect(() => { resultatRef.current = Boolean(resultat); }, [resultat]);
+  useEffect(() => { tentativeRef.current = tentative; }, [tentative]);
+  useEffect(() => { reponsesRef.current = reponses; }, [reponses]);
 
   const chargerQuiz = useCallback(async () => {
     try {
@@ -178,27 +173,47 @@ function QuizContent() {
     return () => { annule = true; clearTimeout(timer); };
   }, [chargerQuiz]);
 
-  // ✅ CORRIGÉ : affiche le résultat ET nettoie l'URL pour ne jamais relancer le quiz
   const afficherResultat = useCallback((data) => {
     const interne = [data?.evaluation, data?.data, estObjet(data?.resultat) ? data.resultat : null].find(estObjet) || {};
     setResultat({ ...interne, ...data });
     setTentative(null);
+    tentativeRef.current = null;
+    expirationRef.current = null;
+    tempsEcouleRef.current = false;
     setQuiz(null);
     setDureeRestante(null);
     setMessage("");
     resultatRef.current = true;
     soumissionRef.current = false;
-    // On enlève ?codeQuiz= de l'URL, sinon le useEffect relance le quiz
     router.replace("/dashboard/apprenant/quiz", { scroll: false });
   }, [router]);
 
+  // Le controller renvoie expiration + dureeRestante (en secondes).
+  // On se cale dessus, pas sur un compteur local qui derive.
+  const calerTimer = useCallback((data, tentativeData, quizData) => {
+    const expiration = data?.expiration || tentativeData?.expiration || null;
+    const duree = data?.dureeRestante ?? tentativeData?.dureeRestante;
+    if (expiration && !Number.isNaN(new Date(expiration).getTime())) {
+      expirationRef.current = new Date(expiration).getTime();
+    } else if (duree !== undefined && duree !== null) {
+      expirationRef.current = Date.now() + Math.max(0, Number(duree)) * 1000;
+    } else if (quizData?.duree !== undefined && quizData?.duree !== null) {
+      expirationRef.current = Date.now() + Math.max(0, Number(quizData.duree)) * 60 * 1000;
+    } else {
+      expirationRef.current = null;
+    }
+    if (expirationRef.current) {
+      setDureeRestante(Math.max(0, Math.ceil((expirationRef.current - Date.now()) / 1000)));
+    } else {
+      setDureeRestante(null);
+    }
+  }, []);
+
   const commencerQuiz = useCallback(async (codeQuiz) => {
     if (!codeQuiz || demarrageRef.current) return;
-    // ✅ CORRIGÉ : si un résultat est déjà affiché, on ne recommence jamais
     if (resultatRef.current) return;
     if (soumissionRef.current) return;
     if (quizLanceRef.current === String(codeQuiz)) return;
-
     const quizDansListe = quizListe.find((item) => String(item.codeQuiz) === String(codeQuiz));
     const certificatRefuse = estRefuse(quizDansListe);
     const accessibleBase = quizDansListe?.accessible !== false && quizDansListe?.disponible !== false && quizDansListe?.estDisponible !== false;
@@ -210,7 +225,10 @@ function QuizContent() {
     quizLanceRef.current = String(codeQuiz);
     setDernierCodeQuiz(codeQuiz);
     setDemarrage(true);
-    setErreur(""); setMessage(""); setResultat(null); setReponses({}); setQuiz(null); setTentative(null); setDureeRestante(null); setNbSorties(0); setAvertissement("");
+    setErreur(""); setMessage(""); setResultat(null); setReponses({}); reponsesRef.current = {};
+    setQuiz(null); setTentative(null); tentativeRef.current = null;
+    setDureeRestante(null); expirationRef.current = null; tempsEcouleRef.current = false;
+    setNbSorties(0); setAvertissement("");
     resultatRef.current = false; soumissionRef.current = false;
     try {
       const data = await requeteTentatives("", { method: "POST", body: JSON.stringify({ codeQuiz: Number(codeQuiz) }) });
@@ -219,7 +237,8 @@ function QuizContent() {
       const quizData = data.quiz || data.data?.quiz || null;
       if (!tentativeData?.idTentative) throw new Error("L'identifiant de la tentative est introuvable.");
       if (!quizData) throw new Error("Les informations du quiz sont introuvables.");
-      setTentative(tentativeData); setQuiz(quizData);
+      setTentative(tentativeData); tentativeRef.current = tentativeData;
+      setQuiz(quizData);
       if (data.reprise) envoyerActivite(tentativeData.idTentative, "retour");
       const anciennesReponses = data.reponsesSauvegardees || tentativeData.reponsesSauvegardees || [];
       if (Array.isArray(anciennesReponses)) {
@@ -230,18 +249,15 @@ function QuizContent() {
           const valeurs = Array.isArray(item.numReponses) ? item.numReponses.map(Number) : item.numReponse !== undefined && item.numReponse !== null ? [Number(item.numReponse)] : [];
           regroupees[cle] = [...new Set([...(regroupees[cle] || []), ...valeurs])];
         });
-        setReponses(regroupees);
+        setReponses(regroupees); reponsesRef.current = regroupees;
       }
-      const duree = data.dureeRestante ?? tentativeData.dureeRestante;
-      if (duree !== undefined && duree !== null) setDureeRestante(Math.max(0, Number(duree)));
-      else if (quizData.duree !== undefined && quizData.duree !== null) setDureeRestante(Math.max(0, Number(quizData.duree) * 60));
+      calerTimer(data, tentativeData, quizData);
     } catch (error) {
       if (error.status === 409 && error.data?.tentativeTerminee) afficherResultat(error.data);
       else { setErreur(error.message || "Impossible de demarrer le quiz."); quizLanceRef.current = ""; }
     } finally { demarrageRef.current = false; setDemarrage(false); }
-  }, [afficherResultat, quizListe]);
+  }, [afficherResultat, quizListe, calerTimer]);
 
-  // ✅ CORRIGÉ : ne lance le quiz que si pas de résultat et pas déjà lancé
   useEffect(() => {
     if (!codeQuizParam || chargement) return;
     if (resultatRef.current) return;
@@ -270,97 +286,130 @@ function QuizContent() {
   }, []);
 
   const soumettreQuiz = useCallback(async (automatique = false) => {
-    if (!tentative?.idTentative || soumissionRef.current || resultatRef.current) return;
+    const tentativeActuelle = tentativeRef.current;
+    if (!tentativeActuelle?.idTentative || soumissionRef.current || resultatRef.current) return;
     soumissionRef.current = true; setSoumission(true); setErreur("");
-    setMessage(automatique ? "Le temps est ecoule. Soumission du quiz..." : "Soumission de vos reponses...");
-    const reponsesFinales = Object.entries(reponses).map(([numQuestion, numReponses]) => ({ numQuestion: Number(numQuestion), numReponses: Array.isArray(numReponses) ? numReponses.map(Number) : [] }));
+    setMessage(automatique ? "Le temps est ecoule. Soumission automatique du quiz..." : "Soumission de vos reponses...");
+    const reponsesFinales = Object.entries(reponsesRef.current).map(([numQuestion, numReponses]) => ({ numQuestion: Number(numQuestion), numReponses: Array.isArray(numReponses) ? numReponses.map(Number) : [] }));
     try {
-      const data = await requeteTentatives(`/${tentative.idTentative}/soumettre`, { method: "POST", body: JSON.stringify({ reponses: reponsesFinales }) });
+      const data = await requeteTentatives(`/${tentativeActuelle.idTentative}/soumettre`, { method: "POST", body: JSON.stringify({ reponses: reponsesFinales }) });
       afficherResultat(data); await chargerQuiz();
     } catch (error) {
       if (error.status === 409 && error.data?.tentativeTerminee) { afficherResultat(error.data); await chargerQuiz(); }
+      else if (automatique) {
+        // Temps fini cote serveur : le controller a deja cloture.
+        // /soumettre renvoie alors le resultat deja enregistre.
+        try {
+          const data = await requeteTentatives(`/${tentativeActuelle.idTentative}/soumettre`, { method: "POST", body: JSON.stringify({}) });
+          afficherResultat(data); await chargerQuiz();
+        } catch {
+          soumissionRef.current = false;
+          setErreur(error.message || "Impossible de soumettre le quiz.");
+          setMessage("");
+        }
+      }
       else { soumissionRef.current = false; setErreur(error.message || "Impossible de soumettre le quiz."); setMessage(""); }
     } finally { setSoumission(false); }
-  }, [tentative, reponses, afficherResultat, chargerQuiz]);
+  }, [afficherResultat, chargerQuiz]);
 
   const abandonnerQuiz = useCallback(async () => {
     if (!tentative?.idTentative || soumissionRef.current) return;
     const confirmer = window.confirm("Voulez-vous vraiment abandonner ce quiz ? Votre progression sera enregistree comme abandonnee.");
     if (!confirmer) return;
-    try {
-      await requeteTentatives(`/${tentative.idTentative}/abandonner`, { method: "POST" });
-    } catch {}
+    try { await requeteTentatives(`/${tentative.idTentative}/abandonner`, { method: "POST" }); } catch {}
     quizLanceRef.current = "";
     resultatRef.current = false;
     soumissionRef.current = false;
-    setResultat(null);
-    setQuiz(null);
-    setTentative(null);
-    setReponses({});
-    setDureeRestante(null);
-    setNbSorties(0);
-    setAvertissement("");
+    expirationRef.current = null;
+    tempsEcouleRef.current = false;
+    setResultat(null); setQuiz(null); setTentative(null); tentativeRef.current = null;
+    setReponses({}); reponsesRef.current = {};
+    setDureeRestante(null); setNbSorties(0); setAvertissement("");
     setMessage("Quiz abandonne.");
     await chargerQuiz();
     router.replace("/dashboard/apprenant/quiz");
   }, [tentative, chargerQuiz, router]);
 
+  // TIMER : recalcule depuis expiration du controller.
+  // A 0 -> soumission automatique, meme si pas toutes les questions repondues.
   useEffect(() => {
-    if (dureeRestante === null || dureeRestante <= 0 || !tentative || resultat || soumission) return;
-    const interval = setInterval(() => { setDureeRestante((v) => v === null ? null : Math.max(0, v - 1)); }, 1000);
+    if (!tentative?.idTentative || resultat) return;
+    if (!expirationRef.current) return;
+    const verifier = () => {
+      const resteMs = expirationRef.current - Date.now();
+      const reste = Math.max(0, Math.ceil(resteMs / 1000));
+      setDureeRestante(reste);
+      if (resteMs <= 0 && !tempsEcouleRef.current) {
+        tempsEcouleRef.current = true;
+        setDureeRestante(0);
+        soumettreQuiz(true);
+      }
+    };
+    verifier();
+    const interval = setInterval(verifier, 250);
     return () => clearInterval(interval);
-  }, [dureeRestante, tentative, resultat, soumission]);
-
-  useEffect(() => {
-    if (dureeRestante !== 0 || !tentative || resultat || soumission || soumissionRef.current) return;
-    const timer = setTimeout(() => soumettreQuiz(true), 0);
-    return () => clearTimeout(timer);
-  }, [dureeRestante, tentative, resultat, soumission, soumettreQuiz]);
+  }, [tentative, resultat, soumettreQuiz]);
 
   useEffect(() => {
     if (!tentative?.idTentative || resultat) return;
     const idTentative = tentative.idTentative;
     let sortie = null; let timerBlur = null;
-    const commencerSortie = (type) => { if (sortie) return; sortie = { type, debut: Date.now() }; envoyerActivite(idTentative, type); setNbSorties((n) => n + 1); };
+    const commencerSortie = (type) => { if (sortie || tempsEcouleRef.current) return; sortie = { type, debut: Date.now() }; envoyerActivite(idTentative, type); setNbSorties((n) => n + 1); };
     const terminerSortie = () => { if (!sortie) return; const d = Math.round((Date.now() - sortie.debut) / 1000); sortie = null; envoyerActivite(idTentative, "retour", { dureeSecondes: d }); setAvertissement(`Vous avez quitte l'ecran du quiz pendant ${d} s.`); };
     const surVisibilite = () => { if (document.hidden) { clearTimeout(timerBlur); commencerSortie("sortie_onglet"); } else terminerSortie(); };
     const surBlur = () => { clearTimeout(timerBlur); timerBlur = setTimeout(() => { if (!document.hidden) commencerSortie("sortie_fenetre"); }, 300); };
     const surFocus = () => { clearTimeout(timerBlur); if (!document.hidden) terminerSortie(); };
-    const surQuitter = () => { envoyerActiviteBeacon(idTentative, "page_quittee"); };
+    const surQuitter = () => { envoyerActivite(idTentative, "page_quittee"); };
     document.addEventListener("visibilitychange", surVisibilite);
     window.addEventListener("blur", surBlur); window.addEventListener("focus", surFocus); window.addEventListener("pagehide", surQuitter); window.addEventListener("beforeunload", surQuitter);
     return () => { clearTimeout(timerBlur); document.removeEventListener("visibilitychange", surVisibilite); window.removeEventListener("blur", surBlur); window.removeEventListener("focus", surFocus); window.removeEventListener("pagehide", surQuitter); window.removeEventListener("beforeunload", surQuitter); };
   }, [tentative, resultat]);
 
-  // HEARTBEAT toutes les 10s = preuve qu'il est en ligne, meme sans repondre
+  // HEARTBEAT : si le controller repond tentativeTerminee (temps fini
+  // pendant que l'onglet etait en arriere-plan), on recupere le resultat.
   useEffect(() => {
     if (!tentative?.idTentative || resultat) return;
     const idTentative = tentative.idTentative;
-    const envoyerHeartbeat = () => {
-      const token = obtenirToken();
-      fetch(`${API_TENTATIVES}/${idTentative}/heartbeat`, {
-        method: "POST",
-        keepalive: true,
-        headers: {
-          "Content-Type": "application/json",
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
-      }).catch(() => {});
+    const envoyerHeartbeat = async () => {
+      try {
+        const token = obtenirToken();
+        const r = await fetch(`${API_TENTATIVES}/${idTentative}/heartbeat`, {
+          method: "POST",
+          keepalive: true,
+          headers: {
+            "Content-Type": "application/json",
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          },
+        });
+        const data = await r.json().catch(() => ({}));
+        if (data.tentativeTerminee && !resultatRef.current) {
+          tempsEcouleRef.current = true;
+          setDureeRestante(0);
+          soumettreQuiz(true);
+        }
+      } catch {}
     };
     envoyerHeartbeat();
     const interval = setInterval(envoyerHeartbeat, 10000);
     return () => clearInterval(interval);
-  }, [tentative, resultat]);
+  }, [tentative, resultat, soumettreQuiz]);
 
   const estQuestionMultiple = useCallback((q) => { const t = String(q.typeQuestion || q.type || "").toLowerCase(); return t.includes("multiple") || t.includes("plusieurs") || t.includes("checkbox"); }, []);
 
   const changerReponse = useCallback((numQuestion, numReponse, multiple) => {
-    if (soumission || resultat || soumissionRef.current || !tentative?.idTentative) return;
-    const actuelles = reponses[numQuestion] || []; const numero = Number(numReponse);
+    if (soumission || resultat || soumissionRef.current || tempsEcouleRef.current || !tentative?.idTentative) return;
+    if (expirationRef.current && Date.now() >= expirationRef.current) { soumettreQuiz(true); return; }
+    const actuelles = reponsesRef.current[numQuestion] || []; const numero = Number(numReponse);
     const nouvelles = !multiple ? [numero] : actuelles.includes(numero) ? actuelles.filter((i) => i !== numero) : [...actuelles, numero];
-    setReponses((a) => ({ ...a, [numQuestion]: nouvelles }));
-    requeteTentatives(`/${tentative.idTentative}/reponses`, { method: "POST", body: JSON.stringify({ reponses: [{ numQuestion: Number(numQuestion), numReponses: nouvelles }] }) }).catch((e) => { if (e.status === 409 && e.data?.tentativeTerminee) afficherResultat(e.data); });
-  }, [soumission, resultat, tentative, reponses, afficherResultat]);
+    const maj = { ...reponsesRef.current, [numQuestion]: nouvelles };
+    reponsesRef.current = maj;
+    setReponses(maj);
+    requeteTentatives(`/${tentative.idTentative}/reponses`, { method: "POST", body: JSON.stringify({ reponses: [{ numQuestion: Number(numQuestion), numReponses: nouvelles }] }) })
+      .catch((e) => {
+        if (e.status === 409 && e.data?.tentativeTerminee) afficherResultat(e.data);
+        else if (e.status === 409) soumettreQuiz(true);
+      });
+  }, [soumission, resultat, tentative, afficherResultat, soumettreQuiz]);
 
   const obtenirChoix = (q) => { if (Array.isArray(q.reponses)) return q.reponses; if (Array.isArray(q.Reponses)) return q.Reponses; if (Array.isArray(q.options)) return q.options; return []; };
   const obtenirNumeroQuestion = (q, i) => q.numQuestion ?? q.idQuestion ?? i + 1;
@@ -370,8 +419,8 @@ function QuizContent() {
   const obtenirSeuil = () => { const n = Number(resultat?.seuilReussite ?? resultat?.quiz?.seuilReussite ?? quiz?.seuilReussite ?? 0); return Number.isFinite(n) ? n : 0; };
   const obtenirReussite = () => { if (resultat?.resultat === "reussi") return true; if (resultat?.resultat === "echoue") return false; if (resultat?.reussi !== undefined) return Boolean(resultat.reussi); if (resultat?.estReussi !== undefined) return Boolean(resultat.estReussi); if (resultat?.success !== undefined) return Boolean(resultat.success); return obtenirSeuil() > 0 && obtenirScore() >= obtenirSeuil(); };
 
-  const retournerListe = () => { quizLanceRef.current = ""; resultatRef.current = false; soumissionRef.current = false; setResultat(null); setQuiz(null); setTentative(null); setReponses({}); setDureeRestante(null); setErreur(""); setMessage(""); setChargement(true); chargerQuiz(); router.replace("/dashboard/apprenant/quiz"); };
-  const reprendreQuiz = () => { const code = dernierCodeQuiz || codeQuizParam || quiz?.codeQuiz; if (!code) { retournerListe(); return; } quizLanceRef.current = ""; resultatRef.current = false; soumissionRef.current = false; setResultat(null); setQuiz(null); setTentative(null); setReponses({}); setDureeRestante(null); setErreur(""); setMessage(""); setTimeout(() => commencerQuiz(code), 50); };
+  const retournerListe = () => { quizLanceRef.current = ""; resultatRef.current = false; soumissionRef.current = false; expirationRef.current = null; tempsEcouleRef.current = false; setResultat(null); setQuiz(null); setTentative(null); tentativeRef.current = null; setReponses({}); reponsesRef.current = {}; setDureeRestante(null); setErreur(""); setMessage(""); setChargement(true); chargerQuiz(); router.replace("/dashboard/apprenant/quiz"); };
+  const reprendreQuiz = () => { const code = dernierCodeQuiz || codeQuizParam || quiz?.codeQuiz; if (!code) { retournerListe(); return; } quizLanceRef.current = ""; resultatRef.current = false; soumissionRef.current = false; expirationRef.current = null; tempsEcouleRef.current = false; setResultat(null); setQuiz(null); setTentative(null); tentativeRef.current = null; setReponses({}); reponsesRef.current = {}; setDureeRestante(null); setErreur(""); setMessage(""); setTimeout(() => commencerQuiz(code), 50); };
   const allerDashboard = () => { router.push("/dashboard/apprenant"); };
 
   if (chargement && !codeQuizParam) return (
@@ -419,6 +468,7 @@ function QuizContent() {
 
   if (quiz && tentative) {
     const urgent = dureeRestante !== null && dureeRestante <= 60;
+    const tempsFini = dureeRestante === 0;
     return (
       <main className={styles.page}>
         <header className={styles.quizHeader}><div className={styles.quizHeaderText}>
@@ -434,10 +484,10 @@ function QuizContent() {
           const numero = obtenirNumeroQuestion(question, index); const choix = obtenirChoix(question); const multiple = estQuestionMultiple(question); const selection = reponses[numero] || [];
           return (
             <section key={numero} className={styles.questionCard}><div className={styles.questionHeader}><span className={styles.questionNumber}>{index + 1}</span><div className={styles.questionTextBlock}><h3 className={styles.questionTitle}>{question.enonce || question.libelleQuestion || question.texteQuestion || question.question || `Question ${index + 1}`}</h3><span className={styles.questionType}>{multiple ? "Plusieurs reponses possibles" : "Une seule reponse"}</span></div></div>
-            <div className={styles.optionsList}>{choix.map((reponse, indexReponse) => { const numeroReponse = obtenirNumeroReponse(reponse, indexReponse); const coche = selection.includes(Number(numeroReponse)); return (<label key={numeroReponse} className={`${styles.option} ${coche ? styles.optionSelected : ""} ${soumission ? styles.optionDisabled : ""}`}><input type={multiple ? "checkbox" : "radio"} name={`question-${numero}`} checked={coche} disabled={soumission} onChange={() => changerReponse(numero, numeroReponse, multiple)} className={styles.optionInput} /><span className={styles.optionText}>{obtenirTexteReponse(reponse)}</span></label>); })}</div></section>
+            <div className={styles.optionsList}>{choix.map((reponse, indexReponse) => { const numeroReponse = obtenirNumeroReponse(reponse, indexReponse); const coche = selection.includes(Number(numeroReponse)); return (<label key={numeroReponse} className={`${styles.option} ${coche ? styles.optionSelected : ""} ${soumission || tempsFini ? styles.optionDisabled : ""}`}><input type={multiple ? "checkbox" : "radio"} name={`question-${numero}`} checked={coche} disabled={soumission || tempsFini} onChange={() => changerReponse(numero, numeroReponse, multiple)} className={styles.optionInput} /><span className={styles.optionText}>{obtenirTexteReponse(reponse)}</span></label>); })}</div></section>
           );
         }))}
-        <section className={styles.submitCard}><div className={styles.submitInfo}><strong>{nombreReponses} reponse(s) selectionnee(s)</strong><p>Verifiez vos reponses avant de terminer.</p></div><div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}><button className={styles.secondaryButton} disabled={soumission} onClick={abandonnerQuiz}>Abandonner</button><button className={`${styles.primaryButton} ${soumission ? styles.buttonDisabled : ""}`} disabled={soumission || questions.length === 0} onClick={() => soumettreQuiz(false)}>{soumission ? "Soumission..." : "Terminer le quiz"}</button></div></section>
+        <section className={styles.submitCard}><div className={styles.submitInfo}><strong>{nombreReponses} reponse(s) selectionnee(s)</strong><p>{tempsFini ? "Temps ecoule, soumission automatique..." : "Verifiez vos reponses avant de terminer."}</p></div><div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}><button className={styles.secondaryButton} disabled={soumission || tempsFini} onClick={abandonnerQuiz}>Abandonner</button><button className={`${styles.primaryButton} ${soumission || tempsFini ? styles.buttonDisabled : ""}`} disabled={soumission || tempsFini || questions.length === 0} onClick={() => soumettreQuiz(false)}>{soumission ? "Soumission..." : "Terminer le quiz"}</button></div></section>
         <BottomNav actif="quiz" />
       </main>
     );
